@@ -102,7 +102,11 @@ function makeScreen(screen){
 const filenameIndicator=createMapFilenameIndicator($('panel-'+screen.toLowerCase()));
 let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,labels,edit=null,frame=0,ready=false,busy=false;
 let activeSource=null,activeTile=null,activeBackend=null,previewInitializing=null;
-let loadFailed=false;
+let loadFailed=false,loadController=null;
+function desiredConfig(){return {map:state.worldId==='free'?'old':state.screens[screen].map,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};}
+function isCurrentMap(){const c=desiredConfig();return activeSource===c.map&&activeTile===c.tile;}
+function cancelStaleLoad(){if(!isCurrentMap()){loadController?.abort();labels?.setViewportVisible(false);canvas.style.visibility='hidden';}}
+
 function captureLogin({environment,state,editor}){
  const game={world:'builder',screen,source:activeSource,tile:activeTile,backend:'A',renderMode:editorModeBefore||state.renderMode,x:poseState.x,z:poseState.z,distance:poseState.distance,yaw:poseState.yaw,pitch:poseState.pitch,altitude:poseState.altitude,gesture:editorGesture};
  const ownerKey=edit?.building?edit.building.osmType+':'+edit.building.osmId:editor.ownerKey;
@@ -223,26 +227,30 @@ async function ensureEditorRenderer(){
 }
 async function load(config){
  if(busy||edit||previewInitializing)return;busy=true;ready=false;loadFailed=false;
+ const controller=new AbortController();loadController=controller;
+ const checkCurrent=()=>{if(controller.signal.aborted||!isCurrentMap())throw new DOMException('Map request superseded','AbortError');};
  try{
   labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
-  canvas=view.replaceCanvas(screen);
+  canvas=view.replaceCanvas(screen);canvas.style.visibility='';
   world=null;deferredReviewKeys.clear();registryDirty=true;filenameIndicator.setFilename('');
   const source=activeSource=config.map;activeTile=config.tile;activeBackend='A';
   renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
-  await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});
+  await renderer.initialize({canvas});checkCurrent();facades=createMapFacadeTextureLayer(renderer,{workQueue});
   labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>{editorGesture={...editorGesture,...g};},onEditorDraftChange:onEditorDraft,onOsmLoginRedirect:captureLogin,onReviewStorageChange:syncReviewStorage,onConfirmedOsmTagSave:confirmedOsmSaved,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
   labels.setDebugAnchors(state.labelDebugVisible);
   labels.setTagHidden(buildingTagHidden);
   labels.setViewportVisible(isVisible(screen));labels.setPreviewActive(Boolean(editorScreen));
-  ready=true;if(resume?.editor?.preview)restoreLogin();await prepareFacadeImageMetadata();
-  const map=await loadMap({source,tileId:activeTile,onLog:status});
+  ready=true;if(resume?.editor?.preview)restoreLogin();await prepareFacadeImageMetadata();checkCurrent();
+  const map=await loadMap({source,tileId:activeTile,onLog:status,signal:controller.signal});checkCurrent();
   applyFreeOpening(map);
+  canvas.style.visibility='';
   filenameIndicator.setFilename(map.tileFilename);
   world={sourceMap:map,ready:false,meshes:[],texturedFaces:[],buildingSlices:new Map(),liveMeshes:new Map(),genericReady:new Map(),genericPending:new Map(),genericFallbacks:new Map(),genericLogoPriority:{centers:new Map()},mapFeatures:[],labels:[]};
   void loadLogoRegistryCatalog().then(()=>{registryDirty=true;}).catch(error=>console.warn('Registry unavailable',error));
   const steps=createMapBuildSteps(map,{halfSize:1000,timeBatched:true,splitPreparation:true});
   let control,started=performance.now(),index=0;
   for(;;){
+   checkCurrent();
    const result=steps.next(control);control=undefined;
    if(result.done){world.ready=true;world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.reconcileLabels(result.value.labels);for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
    const step=result.value;
@@ -257,11 +265,11 @@ async function load(config){
    if(step.type==='feature'&&performance.now()-started>=6){control={flush:true,playerX:poseState.x,playerZ:poseState.z};}
    if(step.type==='batch'||step.type==='preparation'||performance.now()-started>=6){await yieldFrame();started=performance.now();}
   }
- }catch(error){ready=false;loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}
- finally{busy=false;sync();}
+ }catch(error){ready=false;if(error.name==='AbortError'){activeSource=null;activeTile=null;world=null;loadFailed=false;}else{loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}}
+ finally{loadController=null;busy=false;sync();}
 }
 function render(){
- if(!ready||!renderer||!isVisible(screen))return;
+ if(!ready||!renderer||!isVisible(screen)||(!editorScreen&&!isCurrentMap()))return;
  try{
   const preview=currentPreview();
   const shared=editorComparison?{...editorComparison.before,height:Math.max(editorComparison.before.height,editorComparison.after.height)}:null;
@@ -275,7 +283,7 @@ function render(){
  }catch(error){ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}
 }
 
-return {load,render,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){if(!facades||!ready)return false;if(failed(id)||facades.genericFailure(id))return false;return facades.preloadGeneric(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){labels?.setViewportVisible(value);labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+return {load,render,cancelStaleLoad,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){if(!facades||!ready)return false;if(failed(id)||facades.genericFailure(id))return false;return facades.preloadGeneric(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){labels?.setViewportVisible(value&&(Boolean(editorScreen)||isCurrentMap()));labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 const screens={A:makeScreen('A'),B:makeScreen('B')};
 function syncReviewStorage(change){
@@ -308,6 +316,7 @@ function sync(){
  paintVisibleMaps();
  for(const screen of ['A','B'])screens[screen].setVisible(isVisible(screen));
  if(editorScreen){for(const screen of ['A','B'])void screens[screen].ensureEditorRenderer();return;}
+ for(const target of Object.values(screens))target.cancelStaleLoad();
  for(const screen of ['A','B']){
   if(!isVisible(screen))continue;
   const config={...state.screens[screen],tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};
