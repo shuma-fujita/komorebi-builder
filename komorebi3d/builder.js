@@ -19,7 +19,7 @@ function refreshPreview(draft=null){preview=edit?.building?createBuildingEditorP
 function bindCanvas(){
  canvas.addEventListener('pointerdown',e=>{if(edit)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
  canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>2)drag.moved=true;if(drag.moved){x=Math.max(-1000,Math.min(1000,x-dx*distance/400));z=Math.max(-1000,Math.min(1000,z-dy*distance/400));drag.x=e.clientX;drag.y=e.clientY;}});
- canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.moved){const hit=labels?.hitTest(e.clientX,e.clientY);if(hit)labels.openHit(hit);else labels?.selectTappedBuildingAt(e.clientX,e.clientY);}drag=null;});
+ canvas.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.moved&&!busy){const hit=labels?.hitTest(e.clientX,e.clientY);if(hit)labels.openHit(hit);else labels?.selectTappedBuildingAt(e.clientX,e.clientY);}drag=null;});
  canvas.addEventListener('pointercancel',()=>{drag=null});
  canvas.addEventListener('wheel',e=>{if(edit)return;e.preventDefault();distance=Math.max(15,Math.min(800,distance*Math.exp(e.deltaY*.001)));},{passive:false});
 }
@@ -56,7 +56,7 @@ function render(){
  try{
   const pose=preview?{...buildingEditorCamera(preview,canvas.clientWidth/Math.max(1,canvas.clientHeight),gesture),fovDegrees:45,near:.1,far:2200}:camera();
   const items=preview?[...preview.meshes,...preview.liveMeshes.values()].map((g,i)=>drawItem(g,'preview:'+i)):objects;
-  renderer.resize();renderer.render(createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items}),facades.prepare(preview?preview.texturedFaces:faces));facades.releaseRetired();
+  const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}renderer.render(createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items}),facades.prepare(preview?preview.texturedFaces:faces));facades.releaseRetired();
   if(!edit)labels?.update(pose,{x,y:distance*.65,z});
  }catch(error){ready=false;status('描画失敗: '+error.message);console.error(error);}
 }

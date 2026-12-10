@@ -1,7 +1,9 @@
 # Komorebi Builder
 
-現実世界の地図整備・OSM編集を担当する独立プロジェクト。
+現実世界の地図整備・OSM編集を担当する独立プロジェクト。移行元の [Komorebi](https://github.com/shuma-fujita/komorebi) は維持する。
 
-移行元: [Komorebi](https://github.com/shuma-fujita/komorebi)（旧環境は維持）。現在は段階移行中で、まだ実行可能な製品ではない。Engineは独立リポジトリの既存バージョンを利用する予定。天体・ゲーム固有機能は対象外。
+現在は段階移行中。開発入口は `komorebi3d/dev.html`。新旧2km地図、描画A/B、段階生成、編集プレビューを接続する初期実装を追加済み。実機・性能・非同期ロゴ再生成・OAuth復帰・保存後の描画更新は未検証または未接続。旧環境との機能同等性は未確立。
 
-初期段階では移行元との比較のため既存パスを維持する。OSM認証・書き込み、定期更新、Pages配信は設定と検証が完了するまで有効化しない。
+Engine固定参照: [aeb84fc](https://github.com/shuma-fujita/komorebi-engine/commit/aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e)。天体表示・ゲーム固有機能は対象外。OSM認証・書き込み、定期更新、Pages配信は設定と検証が完了するまで有効化しない。
+
+静的確認: `node scripts/check-builder.mjs`（構文と相対importの存在のみ）。
