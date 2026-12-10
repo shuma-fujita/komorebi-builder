@@ -21,7 +21,7 @@ import {applyOsmTagChanges,recordConfirmedOsmTagChanges} from './maps/osm-pendin
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@eb2f457a74f4acaffd9c5f206d93c488b442bfc8/engine/controller/input/InputManager.js';
-import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js';
+import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=builder-minimap-20261210';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
@@ -275,7 +275,7 @@ function render(){
  }catch(error){ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}
 }
 
-return {load,render,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){if(!facades||!ready)return false;if(failed(id)||facades.genericFailure(id))return false;return facades.preloadGeneric(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){labels?.setViewportVisible(value);labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){if(world?.ready)view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:world.mapFeatures,mapSpan:2000});}};
+return {load,render,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){if(!facades||!ready)return false;if(failed(id)||facades.genericFailure(id))return false;return facades.preloadGeneric(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){labels?.setViewportVisible(value);labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 const screens={A:makeScreen('A'),B:makeScreen('B')};
 function syncReviewStorage(change){
@@ -301,8 +301,11 @@ window.addEventListener('komorebi:local-storage-deleted',event=>{
 });
 // Layout is synchronous; each screen owns its in-flight load. A stale request
 // finishes on its own screen, then the latest desired configuration is applied.
+function paintVisibleMaps(){if(state.mapVisible)for(const side of ['A','B'])if(isVisible(side))screens[side].paint();}
 function sync(){
  view.setRenderMode(state.renderMode);
+ view.setMapVisible(state.mapVisible);
+ paintVisibleMaps();
  for(const screen of ['A','B'])screens[screen].setVisible(isVisible(screen));
  if(editorScreen){for(const screen of ['A','B'])void screens[screen].ensureEditorRenderer();return;}
  for(const screen of ['A','B']){
@@ -314,7 +317,7 @@ function sync(){
  }
 }
 function change(fn){if(editorScreen)return;fn();saveBuilderSettings(state);notify();void sync();}
-Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);resetWorldPose();});},setWorld(v){if(!['matsudo','free'].includes(v))return;change(()=>{if(state.worldId!==v){state.worldId=v;resetWorldPose();clearTappedBuildings();}});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){if(setting==='map')change(()=>state.screens[screen].map=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});
+Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);resetWorldPose();});},setWorld(v){if(!['matsudo','free'].includes(v))return;change(()=>{if(state.worldId!==v){state.worldId=v;resetWorldPose();clearTappedBuildings();}});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){if(setting==='map')change(()=>state.screens[screen].map=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);paintVisibleMaps();notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});
 if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=g.tile===FREE_TILE_ID?'free':'matsudo';if(['old','new'].includes(g.source))state.screens[screen].map=g.source;if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;for(const key of ['yaw','pitch','altitude'])if(Number.isFinite(g[key]))poseState[key]=g[key];freeOpeningApplied=state.worldId==='free';}}else resume=null;
 mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelector('[data-panel-id="runtime"]'),api);mountLocalStorageManager(document);mountDefaultPanelLayoutEditor(document);
 // Preserve upstream building selection, shared suppression and label editing.

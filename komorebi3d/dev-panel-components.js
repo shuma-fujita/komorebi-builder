@@ -74,8 +74,8 @@ export function createGameView(root){
    const wx=x=>(x+half)*w/span,wz=z=>(z+half)*h/span;
    const title=map.querySelector('.debug-map-title');
    const legend=map.querySelector('.debug-map-legend');
-   if(title)title.textContent=town?'🗺️ 松戸 '+span+'m × '+span+'m':'🗺️ 100m × 100m / 全NPC位置';
-   if(legend)legend.textContent=town?'🔴 おばけヘリ　▧ 建物　━ 道路・鉄道':'🔴 主人公　🟡 ハム全員（3D非表示も）';
+   if(title)title.textContent=town?'🗺️ '+(worldId==='free'?'上野':'松戸')+' '+span+'m × '+span+'m':'🗺️ 100m × 100m / 全NPC位置';
+   if(legend)legend.textContent=town?'🔴 現在位置　▧ 建物　━ 道路・鉄道':'🔴 主人公　🟡 ハム全員（3D非表示も）';
    ctx.clearRect(0,0,w,h);
    ctx.fillStyle='rgba(15,36,27,.74)';ctx.fillRect(0,0,w,h);
    ctx.strokeStyle='rgba(225,248,228,.20)';ctx.lineWidth=1;
