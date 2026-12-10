@@ -1,4 +1,4 @@
-import {TouchStick} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@1e8f95fcbc4238f693f27ad85a182c8270c7a17d/engine/controller/input/TouchStick.js';
+import {TouchStick} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@4a1cb37a4cbbbfd65916d12a48245900dfea6b27/engine/controller/input/TouchStick.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const MIN_ZOOM_FACTOR=15/160,MAX_ZOOM_FACTOR=800/160;
 export class InvisibleTouchAdapter {
