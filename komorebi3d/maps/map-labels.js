@@ -10,7 +10,7 @@ import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-lay
 import {guardSheetScroll} from './sheet-scroll-guard.js?v=ios-scroll-containment-20261120';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=copy-auth-error-under-action-20261121';
-import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@98a3727c76dd523c6f01245449b5977d328552c2/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=oauth-preview-20261206';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
@@ -23,8 +23,8 @@ import {sendOsmProductionTags} from './osm-production-write.js?v=oauth-resume-20
 const osmTestOAuthReturn=finishOsmTestLogin();
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
-import {pickFocusedBuilding,pickBuildingAtScreen} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/map-focus.js?v=tap-unlimited-20261119';
-import {shopsInFocusedBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
+import {pickFocusedBuilding,pickBuildingAtScreen} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@98a3727c76dd523c6f01245449b5977d328552c2/komorebi3d/maps/map-focus.js?v=tap-unlimited-20261119';
+import {shopsInFocusedBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@98a3727c76dd523c6f01245449b5977d328552c2/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=emission-settings-20261208';
 
 export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null}={}){
