@@ -1,0 +1,50 @@
+name: One-time Builder UI migration
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-builder-ui.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: import-builder-ui
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Copy and verify original UI assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r sha p; do
+            mkdir -p "$(dirname "$p")"
+            curl --fail --silent --show-error --location --retry 3 'https://raw.githubusercontent.com/shuma-fujita/komorebi/e6c7c6af063ecfae0708c80867df939dbf0e0c1e/'"$p" -o "$p.tmp"
+            test "$(git hash-object "$p.tmp")" = "$sha"
+            if test -e "$p"; then test "$(git hash-object "$p")" = "$sha"; fi
+            mv "$p.tmp" "$p"
+            git add -- "$p"
+          done <<'MANIFEST'
+          15fbed6b3752c94aac49da57fee9db81fdf7661f komorebi3d/common.css
+          158eac326f0b0733adb063bf4751a08e58cfb0a8 komorebi3d/dev-panel-components.js
+          17ec769a1c3e5af3c5c264c18c536c99f266da57 komorebi3d/dev-panel-layout.js
+          2632ced7c532b3ac9de3626ff18e7dc53b488db6 komorebi3d/layout.css
+          b69820bc2b5f63b3cf7e1b0e9bccf301c0fe9784 komorebi3d/local-storage-panel.js
+          513af85a7a50f0878b3ee83e22c9a6d6390bc95a komorebi3d/page-shell.html
+          ce91fa1a7ac07a05f51e9bda9a6d74e0d9f06012 komorebi3d/panels/build.css
+          f3a9d0dfd76852b50c2fa9007cfdd05581079ee4 komorebi3d/panels/build.html
+          e187b3b276f423c23767ba1299ab99862ce69d05 komorebi3d/panels/game.css
+          fefa7b2ff2f4d85fc369111081cde635e8b2bcd1 komorebi3d/panels/game.frame.html
+          f6aba34ba6f05ba70efe60525a45a7f7c855bd53 komorebi3d/panels/game.touch.html
+          ff3e4fcabda7c7206ae0df03854a04fcb4f48ea7 komorebi3d/panels/storage.css
+          3e8a687fd85e3f619b2b3f13176f35f04150ce85 komorebi3d/panels/storage.html
+          957fd4aed88314b7894b162a84c27fd928a44a0c komorebi3d/theme.css
+          MANIFEST
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Migrate original Builder editing and shared control UI assets'
+          git push origin HEAD:main
