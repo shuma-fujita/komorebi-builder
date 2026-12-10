@@ -1,0 +1,207 @@
+/* Gaming black-green theme for dev and mock pages.
+   Appended after all component and @media CSS so it overrides base colors;
+   each panel keeps a darkened version of its original color. */
+:root{
+ --g-bg:#050806;--g-surface:#0b130e;--g-surface-2:#101b14;--g-surface-3:#152419;
+ --g-border:#1d3325;--g-border-2:#2b5238;
+ --g-text:#d3ead7;--g-text-dim:#86a98f;--g-text-mute:#5d7a65;
+ --g-accent:#3ee07f;--g-accent-soft:rgba(62,224,127,.14);--g-glow:0 0 14px rgba(62,224,127,.22);
+ --g-warn:#ffb547;--g-warn-soft:rgba(255,181,71,.10);--g-danger:#ff6b5e;--g-danger-soft:rgba(255,107,94,.10);
+ --ui-ab-seam-bg:var(--g-border);
+ --ui-test-border:var(--g-border);--ui-test-bg:var(--g-surface);--ui-test-text:var(--g-text);--ui-test-divider:var(--g-border);
+ --ui-test-button-bg:var(--g-surface-2);--ui-test-button-border:var(--g-border-2);
+ --ui-test-selected-bg:var(--g-accent-soft);--ui-test-selected-border:var(--g-accent);--ui-test-selected-text:var(--g-accent);
+ color-scheme:dark;
+}
+body,.mock-root .mock-frame{background:var(--g-bg);color:var(--g-text)}
+.mock-root .mock-frame{background:radial-gradient(ellipse at 50% -10%,#0f2416 0,var(--g-bg) 60%)}
+.mock-root .site-heading{color:var(--g-accent);letter-spacing:.04em;text-shadow:var(--g-glow)}
+button{background:var(--g-surface-2);border-color:var(--g-border-2);color:var(--g-text)}
+button:hover{border-color:var(--g-accent)}
+
+/* Panel chrome */
+.build-info,.landscape-game,.test-panel,.runtime-status,.storage-panel,
+.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game{
+ background:var(--g-surface);border:1px solid var(--g-border);color:var(--g-text);
+ box-shadow:inset 0 1px 0 rgba(62,224,127,.06),0 0 0 1px rgba(0,0,0,.4)}
+/* Build info keeps the original soft sage-green character, shifted dark. */
+.build-info{background:linear-gradient(180deg,#1d3324,#172a1d);border-color:#4f7a57;color:#b4d1b4;}
+.build-info strong{color:#e3f2df}
+.build-info code{color:#31563b;background:#cfe3c9;padding:1px 5px;border-radius:4px}
+.test-panel-heading,.runtime-status-heading{color:var(--g-accent)}
+.test-panel-header{background:var(--g-surface)}
+.landscape-game .play-surface{background:#000}
+/* Game panel frame: as visible as the other panels' borders. */
+.landscape-game,.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game{border-color:#4a7656}
+
+/* Help (ⓘ) overlays */
+.build-info,.landscape-game,.test-panel,.runtime-status{
+ --help-button-color:var(--g-text-dim);--help-overlay-bg:rgba(2,6,3,.72);
+ --help-label-bg:var(--g-surface-3);--help-label-color:var(--g-accent);
+ --help-focus-outline:2px solid var(--g-accent)}
+.panel-help-label{border:1px solid var(--g-border-2);box-shadow:var(--g-glow)}
+
+/* Test panel controls */
+.test-panel button.test-reset{background:var(--g-danger-soft);border-color:#6a2c27;color:var(--g-danger)}
+.test-panel .test-panel-body button:hover{border-color:var(--g-accent)}
+.test-panel .buttons button.selected,.test-panel .mode-buttons button.selected{background:var(--g-accent-soft);border-color:var(--g-accent);color:var(--g-accent);box-shadow:var(--g-glow)}
+.test-section-title{color:var(--g-text)}
+.test-panel #mode-status{color:var(--g-text-mute)}
+.test-separator{background:var(--g-border)}
+.screen-card{background:var(--g-surface-2);border-color:var(--g-border)}
+.screen-title{background:var(--g-surface-3);color:var(--g-accent)}
+.setting-group{background:var(--g-surface);border-color:var(--g-border)}
+.setting-group legend{color:var(--g-text-dim)}
+.setting-group input{accent-color:var(--g-accent)}
+.setting-group.is-different{background:var(--g-warn-soft);border-color:#7a5520}
+.setting-group.is-different legend{color:var(--g-warn)}
+.test-panel .debug-controls input[type=range]::-webkit-slider-runnable-track{background:var(--g-surface-3);border-color:var(--g-border-2)}
+.test-panel .debug-controls input[type=range]::-webkit-slider-thumb{background:var(--g-accent);border-color:var(--g-bg);box-shadow:var(--g-glow)}
+.test-panel .debug-controls input[type=range]::-moz-range-track{background:var(--g-surface-3);border-color:var(--g-border-2)}
+.test-panel .debug-controls input[type=range]::-moz-range-thumb{background:var(--g-accent);border-color:var(--g-bg)}
+.test-panel button.slider-step{background:var(--g-surface-3);border-color:var(--g-border-2);color:var(--g-accent)}
+.test-panel button.slider-step:active{background:var(--g-accent-soft)}
+.debug-controls output{color:var(--g-accent)}
+
+/* Runtime status (overrides inline light styles) */
+.runtime-status{color:var(--g-text-dim)}
+.runtime-status #collision-status{color:var(--g-text)}
+.runtime-status #label-status{color:var(--g-text-mute)!important}
+.runtime-status p[style]{background:var(--g-surface-2)!important;color:var(--g-text-dim)!important;border:1px solid var(--g-border)}
+.runtime-status p[style*="font-size:10px"]{background:none!important;border:0;color:var(--g-text-mute)!important}
+.runtime-status .stats span{color:var(--g-accent);font-variant-numeric:tabular-nums}
+
+/* Layout editor */
+button.panel-add-button{color:var(--g-accent)}
+.panel-add-menu{background:var(--g-surface-3);border-color:var(--g-border-2);color:var(--g-text);box-shadow:0 8px 24px #000a}
+.panel-add-menu-title{color:var(--g-text-mute)}
+.panel-add-menu button{background:var(--g-surface-2);color:var(--g-text)}
+.panel-slot.panel-drop-target{outline-color:var(--g-accent);box-shadow:0 0 0 5px rgba(62,224,127,.18)}
+
+/* Test panel keeps the original warm beige/brown character, shifted dark. */
+.test-panel{
+ --ui-test-border:#6b5a45;--ui-test-bg:#251f18;--ui-test-text:#e3d5c1;--ui-test-divider:#4a3d2f;
+ --ui-test-button-bg:#30281f;--ui-test-button-border:#6f5c46;
+ --help-button-color:#d8c7ae;
+ background:#251f18;border-color:#6b5a45;color:#e3d5c1}
+.test-panel-header{background:#251f18}
+.test-panel-heading,.test-section-title{color:#f3e7d6}
+.test-panel #mode-status{color:#b3a28c}
+.test-separator{background:#4a3d2f}
+.test-panel button.test-reset{background:#3a221b;border-color:#8a5a46;color:#f0a58f}
+.test-panel .test-panel-body button:hover{border-color:#c9a57e}
+.screen-card{background:#2c241c;border-color:#5a4a38}
+.screen-title{background:#3c3126;color:#f0e2cc}
+.setting-group{background:#231d16;border-color:#5a4a38}
+.setting-group legend{color:#d8c7ae}
+.test-panel .debug-controls input[type=range]::-webkit-slider-runnable-track{background:#4a3d2f;border-color:#6f5c46}
+.test-panel .debug-controls input[type=range]::-webkit-slider-thumb{background:#c9a57e;border-color:#251f18;box-shadow:0 2px 7px #0008}
+.test-panel .debug-controls input[type=range]::-moz-range-track{background:#4a3d2f;border-color:#6f5c46}
+.test-panel .debug-controls input[type=range]::-moz-range-thumb{background:#c9a57e;border-color:#251f18}
+.test-panel button.slider-step{background:#3c3126;border-color:#6f5c46;color:#f0e2cc}
+.test-panel button.slider-step:active{background:#4a3d2f}
+.test-panel .debug-controls output{color:#f0e2cc}
+
+/* Runtime status keeps the original cool grey-green character, shifted dark. */
+.runtime-status{background:#18201b;border-color:#56695b;color:#b9c8bc;
+ --help-button-color:#b9c8bc}
+.runtime-status-heading,.runtime-status #collision-status{color:#e4eee5}
+.runtime-status #label-status{color:#8fb4b9!important}
+.runtime-status p[style]{background:#20302a!important;border-color:#3e5446;color:#b9d4bd!important}
+.runtime-status p[style*="font-size:10px"]{background:none!important;border:0;color:#a8987f!important}
+.runtime-status .stats span{color:#cfe0d0}
+
+/* Launch diagnostic banner (dev only): its inline light-yellow background
+   needs dark-theme text to stay readable. */
+#launch-diagnostic{background:#2a2410!important;border:1px solid #7a5520;color:#ffd77a}
+
+/* Map JSON log box (dev only) is created with inline light border styles. */
+.runtime-status div:has(> #map-debug-log){border-color:#3e5446!important;background:#141b16}
+
+/* ================= Modern layout proposal (CSS only) =================
+   Same markup and scripts; flatter surfaces, segmented controls,
+   metric tiles and a clearer type hierarchy. */
+:root{--m-r:14px;--m-r-sm:10px;--m-hair:rgba(255,255,255,.06);--m-well:rgba(0,0,0,.28)}
+
+/* Page heading */
+.mock-root .site-heading{font-size:14px;padding:2px 2px 4px;text-shadow:none}
+.mock-root .site-heading strong{font-weight:800;letter-spacing:.02em}
+
+/* Panel surfaces: rounder, lighter borders, soft depth */
+.build-info,.landscape-game,.test-panel,.runtime-status,.storage-panel,
+.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game{border-radius:var(--m-r);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35)}
+.landscape-game .play-surface,.mock-root .landscape-game .play-surface.ab-compare{border-radius:calc(var(--m-r) - 1px)}
+
+/* ---- Build info: key/value chips ---- */
+.build-info{padding:12px 14px}
+.build-info .build-line{display:inline-flex;align-items:center;gap:0;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;background:var(--m-well);border:1px solid var(--m-hair);font-size:11px;line-height:1.5;max-width:100%}
+@container (min-width:1000px){.mock-root .panel-slot-top>.build-info{gap:6px}.mock-root .panel-slot-top>.build-info .build-line{margin:0}}
+
+/* ---- Test panel ---- */
+.test-panel-header{display:flex;align-items:center;gap:10px;padding:10px 44px 10px 14px;border-bottom:1px solid var(--m-hair)}
+/* Sticky header: a lighter brown band, like build info, so it reads as fixed */
+.test-panel-header{background:linear-gradient(180deg,#3a2e21,#2f261c);border-bottom:1px solid #7a6650;box-shadow:0 4px 10px rgba(0,0,0,.3);border-radius:calc(var(--m-r) - 1px) calc(var(--m-r) - 1px) 0 0}
+.test-panel-heading{flex:none;min-height:0!important;padding-right:0!important;white-space:nowrap}
+.test-panel button.test-reset{flex:1;min-width:0;width:auto!important;min-height:44px!important;padding:6px 10px!important;border-radius:10px!important;white-space:nowrap}
+.test-panel-body{padding:14px}
+.test-section-title{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.06em;color:#b3a28c}
+.test-separator{height:0;background:none;margin:18px 0 0}
+
+/* Segmented controls: world + display mode */
+.test-panel .buttons[role="group"],.test-panel .mode-buttons{display:grid;gap:3px;padding:3px;border-radius:12px;background:var(--m-well);border:1px solid var(--m-hair)}
+.test-panel .buttons[role="group"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.test-panel .buttons[role="group"] button,.test-panel .mode-buttons button{min-height:40px!important;border:0!important;border-radius:9px!important;background:transparent!important;color:#cdbfa9!important;box-shadow:none!important;transition:background .15s,color .15s}
+.test-panel .buttons[role="group"] button:hover,.test-panel .mode-buttons button:hover{color:#f3e7d6!important}
+.test-panel .buttons[role="group"] button.selected,.test-panel .mode-buttons button.selected{background:#1d3324!important;color:var(--g-accent)!important;box-shadow:inset 0 0 0 1px rgba(62,224,127,.35),0 2px 8px rgba(0,0,0,.4)!important}
+.test-panel #mode-status{margin-top:6px;font-size:10.5px}
+/* Joined segments: straight inner edges, rounded outer corners only */
+.test-panel .buttons[role="group"],.test-panel .mode-buttons{gap:0!important;padding:0!important;border-radius:10px!important}
+.test-panel .buttons[role="group"] button,.test-panel .mode-buttons button{border-radius:0!important}
+.test-panel .buttons[role="group"] button:first-child,.test-panel .mode-buttons button:first-child{border-radius:9px 0 0 9px!important}
+.test-panel .buttons[role="group"] button:last-child,.test-panel .mode-buttons button:last-child{border-radius:0 9px 9px 0!important}
+.test-panel .buttons[role="group"] button+button,.test-panel .mode-buttons button+button{border-left:1px solid var(--m-hair)!important}
+.test-panel .buttons[role="group"] button.selected,.test-panel .mode-buttons button.selected{box-shadow:inset 0 0 0 1px rgba(62,224,127,.35)!important}
+
+/* A/B settings: flat columns with segmented choices */
+.screen-settings{height:auto;gap:10px;margin-top:12px}
+.screen-card{padding:0;border:0;background:none}
+.screen-title{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:#3c3126;font-size:11px;letter-spacing:.04em}
+.setting-group{margin:0 0 10px;padding:0;border:0;background:none}
+.setting-group legend{margin:0 0 5px;font-size:10.5px;color:#b3a28c}
+.setting-group label{position:relative;display:inline-flex;justify-content:center;width:calc(50% - 2px);min-height:36px;margin:0;padding:0 6px;border-radius:9px;background:var(--m-well);border:1px solid var(--m-hair);color:#cdbfa9;font-weight:600;transition:background .15s,color .15s}
+.setting-group label{width:50%;border-radius:0}
+.setting-group label:first-of-type{border-radius:9px 0 0 9px}
+.setting-group label:last-of-type{border-radius:0 9px 9px 0}
+.setting-group label+label{margin-left:-1px}
+.setting-group label:has(input:checked){z-index:1}
+.setting-group input{position:absolute;opacity:0;pointer-events:none}
+.setting-group label:has(input:checked){background:#30281f;border-color:#8f7355;color:#f3e7d6}
+.setting-group label:has(input:focus-visible){outline:2px solid var(--g-accent);outline-offset:1px}
+/* Differences: amber legend + amber selection */
+.setting-group.is-different{background:none;border:0}
+.setting-group.is-different legend{color:var(--g-warn)}
+.setting-group.is-different label:has(input:checked){background:rgba(255,181,71,.13);border-color:#b07a2c;color:#ffd38a}
+
+/* Toggle buttons and location chips */
+.test-panel .buttons:not([role]) button,.test-panel .test-locations button{border-color:var(--m-hair)!important;background:var(--m-well)!important;border-radius:10px!important;font-weight:600!important}
+.test-panel .buttons:not([role]) button.selected{background:#1d3324!important;border-color:rgba(62,224,127,.45)!important;color:var(--g-accent)!important}
+.test-panel .test-locations{gap:6px}
+.test-panel .test-locations button{min-height:40px!important;font-size:11px!important}
+
+/* Sliders: slim track, round thumb, value pill */
+.test-panel .debug-controls{gap:4px;margin-top:14px}
+.test-panel .debug-controls label{font-size:11px;font-weight:600;color:#cdbfa9}
+.test-panel .debug-controls output{padding:1px 8px;border-radius:999px;background:var(--m-well);font-size:11px;color:#f3e7d6}
+.test-panel .debug-controls input[type=range]::-webkit-slider-runnable-track{height:6px;border:0;background:#4a3d2f}
+.test-panel .debug-controls input[type=range]::-webkit-slider-thumb{width:24px;height:24px;margin-top:-9px;border:3px solid #251f18;background:#f0e2cc;box-shadow:0 0 0 1px #8f7355,0 2px 6px #000a}
+.test-panel .debug-controls input[type=range]::-moz-range-track{height:6px;border:0;background:#4a3d2f}
+.test-panel .debug-controls input[type=range]::-moz-range-thumb{width:20px;height:20px;border:3px solid #251f18;background:#f0e2cc}
+.test-panel button.slider-step{border-radius:50%!important;background:transparent!important;border-color:var(--m-hair)!important;font-size:20px!important}
+
+/* ---- Runtime status: metric tiles ---- */
+.runtime-status{padding:12px 14px}
+.runtime-status #collision-status{font-size:12px}
+.runtime-status #sync-status,.runtime-status #map-source-status,.runtime-status #label-status{font-size:11px}
+.mock-root .panel-slot .runtime-status>.stats,.runtime-status .stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0}
+.runtime-status .stats span{padding:10px 12px;border-radius:var(--m-r-sm);background:var(--m-well);border:1px solid var(--m-hair);font-size:12px;color:#e4eee5;min-width:0;overflow-wrap:anywhere}
+.runtime-status #status{font-size:11px;color:#86a98f}
