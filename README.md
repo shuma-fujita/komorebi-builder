@@ -46,6 +46,6 @@ Registryロゴの再検証: Playと同じ後着索引を地図生成中の各バ
 
 Worldの共通ロゴ制御へ接続。地図生成・編集時の画像準備とロゴ差し替えに同一モジュールを使用。Before実機PASSの表示復元は維持。Registryは再実機確認待ち。
 
-共通物体配置へ移行。編集プレビューはWorldのobject-placementを参照し、Engine/World固定参照を統一。旧ローカルmap-builder・building-placementは参照確認後に削除する。実機未確認。
+共通物体配置へ移行。編集プレビューはWorldのobject-placementを参照し、Engine/World固定参照を統一。旧ローカルmap-builder・building-placementはWorldの移行前版とblob一致を確認。共通配置接続後のユーザー実機回帰7項目PASSを受け、参照元を確認した上で削除。削除後のCI・実機は別途確認。
 
 既存PNGロゴのCDN取得をCORS対応したWorldへ参照更新。PNG・専用処理はRegistry移行時にまとめて廃止する方針。実機未確認。
