@@ -15,7 +15,8 @@ import {loadWikidataLogo} from './maps/wikidata-logo.js?v=commons-edge-v1-202611
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from './maps/map-priority.js';
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
 import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
-import {applyOsmTagChanges} from './maps/osm-pending-changes.js';
+import {applyOsmTagChanges,recordConfirmedOsmTagChanges} from './maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@eb2f457a74f4acaffd9c5f206d93c488b442bfc8/engine/controller/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js';
@@ -24,7 +25,7 @@ import {mountLocalStorageManager} from './local-storage-panel.js';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
-let state=structuredClone(defaults),resume=oauthLoginResume,editorScreen=null,buildingTagHidden=false;
+let state=restoreBuilderSettings(defaults),resume=oauthLoginResume,editorScreen=null,buildingTagHidden=false;
 let editorComparison=null,editorGesture={},editorDraftFrame=0,editorDraft=null,pendingDraft=null,editorVersion=0,editorModeBefore=null,editorDetails=null,editorRegistryDirty=false;
 const editorReadyLogos=new Set();
 const poseState={x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0};
@@ -103,10 +104,12 @@ function restoreLogin(){
  const saved=resume;
  if(labels.restoreEditor(saved.editor)){editorGesture=saved.game.gesture||{};if(['A','B','compare'].includes(saved.game.renderMode))editorModeBefore=saved.game.renderMode;resume=null;status('OSMログイン前の編集状態を復元しました');}
 }
+const deferredReviewKeys=new Set();
 function reviewChanged({review}){
  const type=review.osm.type,id=String(review.osm.id);
  labels?.refreshPendingTags();labels?.refreshPendingTenants();
- if(activeSource!=='new'||activeTile!=='0_0'||!world?.ready)return {applied:false,reason:'新2kmの再読み込み時に反映します'};
+ if(activeSource!=='new'||activeTile!=='0_0')return {applied:false,reason:'新2kmの再読み込み時に反映します'};
+ if(!world?.ready){if(busy)deferredReviewKeys.add(type+'/'+id);return {applied:false,reason:'地図生成完了後に反映します'};}
  const map=world.sourceMap,key=type+'/'+id;
  const element=map.elements.find(e=>e.type===type&&String(e.id)===id);
  if(!element)return {applied:false,reason:'対象要素が地図にありません'};
@@ -208,11 +211,11 @@ async function load(config){
  try{
   labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
   canvas=view.replaceCanvas(screen);
-  world=null;registryDirty=true;filenameIndicator.setFilename('');
+  world=null;deferredReviewKeys.clear();registryDirty=true;filenameIndicator.setFilename('');
   const source=activeSource=config.map;activeTile=config.tile;activeBackend='A';
   renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});
-  labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>{editorGesture={...editorGesture,...g};},onEditorDraftChange:onEditorDraft,onOsmLoginRedirect:captureLogin,onReviewStorageChange:reviewChanged,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
+  labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>{editorGesture={...editorGesture,...g};},onEditorDraftChange:onEditorDraft,onOsmLoginRedirect:captureLogin,onReviewStorageChange:syncReviewStorage,onConfirmedOsmTagSave:confirmedOsmSaved,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
   labels.setDebugAnchors(state.labelDebugVisible);
   labels.setTagHidden(buildingTagHidden);
   labels.setViewportVisible(isVisible(screen));labels.setPreviewActive(Boolean(editorScreen));
@@ -225,7 +228,7 @@ async function load(config){
   let control,started=performance.now(),index=0;
   for(;;){
    const result=steps.next(control);control=undefined;
-   if(result.done){world.ready=true;world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.reconcileLabels(result.value.labels);status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
+   if(result.done){world.ready=true;world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.reconcileLabels(result.value.labels);for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
    const step=result.value;
    if(step.type==='batch'){
     const offset=world.meshes.length;
@@ -256,9 +259,30 @@ function render(){
  }catch(error){ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}
 }
 
-return {load,render,ensureEditorRenderer,preloadEditorLogo(id){if(!facades||!ready)return false;if(failed(id)||facades.genericFailure(id))return false;return facades.preloadGeneric(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){labels?.setViewportVisible(value);labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){if(world?.ready)view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:world.mapFeatures,mapSpan:2000});}};
+return {load,render,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){if(!facades||!ready)return false;if(failed(id)||facades.genericFailure(id))return false;return facades.preloadGeneric(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){labels?.setViewportVisible(value);labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){if(world?.ready)view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:world.mapFeatures,mapSpan:2000});}};
 }
 const screens={A:makeScreen('A'),B:makeScreen('B')};
+function syncReviewStorage(change){
+ let result={applied:false,reason:'新2kmの再読み込み時に反映します'},error=null;
+ for(const screen of Object.values(screens)){
+  try{const next=screen.reviewChanged(change);if(next.applied)result=next;}
+  catch(e){error=e;console.warn('OSM display synchronization failed',e);}
+ }
+ if(error)throw error;
+ return result;
+}
+function confirmedOsmSaved(value){
+ const onWarning=message=>publish('status',message);
+ const result=recordConfirmedOsmTagChanges(value,{onWarning});
+ try{syncReviewStorage({kind:'save',review:{osm:{type:result.entry.type,id:result.entry.id}}});}
+ catch(error){onWarning('OSM差分の3D反映失敗。次回地図読み込み時に反映します: '+error.message);}
+ window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));
+ return result;
+}
+window.addEventListener('komorebi:local-storage-deleted',event=>{
+ const osm=event.detail?.osm;if(!osm)return;
+ try{syncReviewStorage({kind:'release',review:{osm}});}catch(error){publish('status','OSM差分の表示更新失敗: '+error.message);}
+});
 // Layout is synchronous; each screen owns its in-flight load. A stale request
 // finishes on its own screen, then the latest desired configuration is applied.
 function sync(){
@@ -273,7 +297,7 @@ function sync(){
   if(!target.busy&&!target.matches(config))void target.load(config);
  }
 }
-function change(fn){if(editorScreen)return;fn();notify();void sync();}
+function change(fn){if(editorScreen)return;fn();saveBuilderSettings(state);notify();void sync();}
 Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);Object.assign(poseState,{x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0});adapter.resetZoom();});},setWorld(v){change(()=>{state.worldId=v;poseState.x=poseState.z=0;});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){if(setting==='map')change(()=>state.screens[screen].map=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});
 if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=g.tile==='-6_-4'?'free':'matsudo';if(['old','new'].includes(g.source))state.screens[screen].map=g.source;if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;}}else resume=null;
 mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelector('[data-panel-id="runtime"]'),api);mountLocalStorageManager(document);mountDefaultPanelLayoutEditor(document);

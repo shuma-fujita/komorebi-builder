@@ -6,7 +6,8 @@ const RE_SHARED=/^(node|way|relation)\/([1-9]\d*)$/;
 const sensitiveKey=key=>/(?:token|oauth|secret|password|passwd|credential|auth|session|bearer|jwt|cookie|api[_:-]?key|private[_:-]?key)/i.test(key);
 const sensitiveValue=value=>/(?:access_token|refresh_token|client_secret|authorization|bearer\s+[a-z0-9._~-]|["'](?:token|secret|password|api[_-]?key|session)["']\s*:)/i.test(value);
 export function keyDescription(key){
- if(key==='komorebi3d-last-world-dev')return '最後に選択したワールド（森・松戸）';
+ if(key==='komorebi3d-last-world-dev')return '最後に選択したワールド';
+ if(key==='komorebi-builder-map-sources-v1')return 'BuilderのA/B地図世代選択';
  if(key==='komorebi3d-render-mode-dev')return '前回選択した描画モード（A / B / 比較）';
  if(key==='komorebi3d-osm-test-links-v1')return '本番OSM要素とテストOSMのコピー先IDの対応';
  if(key.startsWith(PREFIX))return '共通OSMタグ変更（osmVersion:null＝動作確認／整数＝本番送信成功）';
