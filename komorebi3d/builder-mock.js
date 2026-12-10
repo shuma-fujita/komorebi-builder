@@ -43,7 +43,7 @@ function renderFauxGame(state){
 // The game mock is a simple black-green A/B placeholder; no OSM editor overlays.
 
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js?v=engine-panel-mock-20261208';
-import {mountLocalStorageManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1e8b623005c748090cae05b01ec37d1a9b0522af/komorebi3d/local-storage-panel.js';
+import {mountLocalStorageManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1491f6b04e73250f3eaaedd77baa56f0fdef1b1a/komorebi3d/local-storage-panel.js';
 // Initialize the hidden optional panel before the layout parks it.
 mountLocalStorageManager(document,{readOnly:true});
 

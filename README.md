@@ -38,7 +38,7 @@ Builderの表示・ワールド・A/B地図選択を保存・復元。OSM本番�
 
 テスト操作パネル設定をBuilder専用1キーに統合。旧キーは読み書き・削除しない。ミニマップと接続点表示も保存。実機確認待ち。
 
-Worldの固定コミット 1e8b623005c748090cae05b01ec37d1a9b0522af に接続。共通地図読込・生成・ロゴ・OSM差分・localStorage管理パネルを参照し、編集固有処理はBuilderに保持。旧コピーは実機PASSまで残す。CIは固定Worldの地図を使用。実機未確認。
+Worldの固定コミット 1491f6b04e73250f3eaaedd77baa56f0fdef1b1a に接続。共通地図読込・生成・ロゴ・OSM差分・localStorage管理パネルを参照し、編集固有処理はBuilderに保持。旧コピーは実機PASSまで残す。CIは固定Worldの地図を使用。実機未確認。
 
 World共通化後の実機報告（Registryロゴ未表示、編集Before非表示）に対応。Registryの建物差し替えはWorldのremote-logo-geometryへ統一し、生成中の再評価と編集canvasの表示復元を修正。再実機確認待ち。
 
@@ -47,3 +47,5 @@ Registryロゴの再検証: Playと同じ後着索引を地図生成中の各バ
 Worldの共通ロゴ制御へ接続。地図生成・編集時の画像準備とロゴ差し替えに同一モジュールを使用。Before実機PASSの表示復元は維持。Registryは再実機確認待ち。
 
 共通物体配置へ移行。編集プレビューはWorldのobject-placementを参照し、Engine/World固定参照を統一。旧ローカルmap-builder・building-placementは参照確認後に削除する。実機未確認。
+
+既存PNGロゴのCDN取得をCORS対応したWorldへ参照更新。PNG・専用処理はRegistry移行時にまとめて廃止する方針。実機未確認。
