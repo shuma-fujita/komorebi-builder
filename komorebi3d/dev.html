@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Komorebi Builder</title><link rel="stylesheet" href="./builder.css"></head>
+<body><header><strong>Komorebi Builder</strong><label>地図 <select id="source"><option value="new">新2km</option><option value="old">旧2km</option></select></label><label>タイル <select id="tile"><option>0_0</option><option>-6_-4</option></select></label><label>描画 <select id="backend"><option>A</option><option>B</option></select></label><button id="load">読み込み</button><output id="status" role="status">起動中</output></header>
+<main id="surface"><div class="view-panel"><canvas id="map" aria-label="3D地図"></canvas></div></main>
+<footer><button data-move="left">←</button><button data-move="forward">↑</button><button data-move="back">↓</button><button data-move="right">→</button><button data-move="near">＋</button><button data-move="far">−</button><span>地図をドラッグして移動・建物をタップして選択</span></footer>
+<script>window.addEventListener('error',e=>{document.getElementById('status').textContent='エラー: '+e.message});window.addEventListener('unhandledrejection',e=>{document.getElementById('status').textContent='エラー: '+String(e.reason)});</script><script type="module" src="./builder.js"></script></body></html>
