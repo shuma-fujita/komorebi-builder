@@ -16,6 +16,7 @@ jobs:
       - name: Check JavaScript syntax and local imports
         run: node scripts/check-builder.mjs
       - run: node scripts/test-viewport-wiring.mjs
+      - run: node scripts/test-tap-logo-wiring.mjs
       - name: Checkout pinned Engine for offline map tests
         uses: actions/checkout@v4
         with:
