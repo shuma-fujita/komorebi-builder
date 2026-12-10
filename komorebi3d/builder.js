@@ -10,13 +10,13 @@ import {refreshRemoteLogoBuilding,patchLiveGeofabrikMap} from './maps/map-live-o
 import {enqueueRemoteLogoCandidate,advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from './maps/remote-logo-queue.js';
 import {loadLogoRegistryCatalog,subscribeLogoRegistryEntries,registryImageError} from './maps/logo-registry-source.js';
 import {loadWikidataLogo} from './maps/wikidata-logo.js';
-import {priorityDistanceSq,comparePriority} from './maps/map-priority.js';
+import {priorityDistanceSq,comparePriority,shouldReprioritize} from './maps/map-priority.js';
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
 import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
 import {applyOsmTagChanges} from './maps/osm-pending-changes.js';
 const $=id=>document.getElementById(id);
 const host=$('surface'),button=$('load');
-let canvas=$('map'),renderer,facades,labels,objects=[],faces=[],preview=null,edit=null,gesture={},frame=0,ready=false,busy=false;
+let canvas=$('map'),renderer,facades,labels,preview=null,edit=null,gesture={},frame=0,ready=false,busy=false;
 let resume=oauthLoginResume,activeSource=null,activeTile=null,activeBackend=null;
 function captureLogin({environment,state,editor}){
  const game={world:'builder',source:activeSource,tile:activeTile,backend:activeBackend,x,z,distance,gesture};
@@ -59,6 +59,24 @@ function reviewChanged({review}){
  return result;
 }
 let world=null,registryDirty=false,previewDone=new Set();
+const boundsCache=new WeakMap();
+let uploadedCandidates=new Set();
+function visibleGeometry(pose,aspect){
+ const [ex,ey,ez]=pose.eye,dx=pose.target[0]-ex,dy=pose.target[1]-ey,dz=pose.target[2]-ez;
+ const len=Math.hypot(dx,dy,dz);if(!(len>0&&aspect>0))return ()=>true;
+ const fx=dx/len,fy=dy/len,fz=dz/len,tangent=Math.tan(pose.fovDegrees*Math.PI/360)*Math.hypot(1,aspect),cos=1/Math.hypot(1,tangent),sin=tangent*cos;
+ return geometry=>{
+  let b=boundsCache.get(geometry);
+  if(!b){const p=geometry.positions,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<p.length;i++){const j=i%3;lo[j]=Math.min(lo[j],p[i]);hi[j]=Math.max(hi[j],p[i]);}b={center:lo.map((v,i)=>(v+hi[i])/2),r:Math.hypot(...hi.map((v,i)=>v-lo[i]))/2};boundsCache.set(geometry,b);}
+  const px=b.center[0]-ex,py=b.center[1]-ey,pz=b.center[2]-ez,depth=px*fx+py*fy+pz*fz,margin=b.r+20;
+  return depth>=-margin&&depth<=pose.far+margin&&Math.sqrt(Math.max(0,px*px+py*py+pz*pz-depth*depth))*cos-depth*sin<=margin;
+ };
+}
+function releaseRemovedGeometry(){
+ const retained=new Set([world,preview].filter(Boolean).flatMap(w=>[...w.meshes,...w.liveMeshes.values()].filter(Boolean)));
+ for(const g of uploadedCandidates)if(!retained.has(g))renderer.releaseGeometry(g);
+ uploadedCandidates=retained;
+}
 const wikiFailed=new Set();
 const failed=id=>id.startsWith('registry:')?Boolean(registryImageError(id)):wikiFailed.has(id);
 function requestWiki(id){if(!id.startsWith('registry:')&&!wikiFailed.has(id))void loadWikidataLogo(id).catch(()=>wikiFailed.add(id));}
@@ -85,12 +103,15 @@ function refreshLogos(){
   for(const candidate of index?.candidates(world.mapFeatures)||[])enqueue(candidate,true);
  }
  const priority=world.genericLogoPriority;
- const order=[...world.genericPending.keys()].map((key,index)=>{
+ if(!priority.order||priority.dirty||shouldReprioritize(priority.focusX,priority.focusZ,x,z)){
+ priority.focusX=x;priority.focusZ=z;priority.dirty=false;
+ priority.order=[...world.genericPending.keys()].map((key,index)=>{
   const c=priority.centers.get(key);
   return {key,index,distanceSq:c?priorityDistanceSq(c.x,c.z,x,z):Infinity};
  }).sort(comparePriority);
- for(const {key} of order){
-  let ids=world.genericPending.get(key);
+ }
+ for(const {key} of priority.order){
+  let ids=world.genericPending.get(key);if(!ids)continue;
   const rejected=ids.filter(id=>failed(id)||facades.genericFailure(id));
   if(rejected.length){
    ids=advanceRemoteLogoCandidates(ids,rejected,world.genericFallbacks.get(key)||{}).filter(id=>!failed(id)&&!facades.genericFailure(id));
@@ -122,9 +143,9 @@ function bindCanvas(){
 async function load(){
  if(busy||edit)return;busy=true;button.disabled=true;ready=false;
  try{
-  labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;
+  labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
   const next=canvas.cloneNode(false);canvas.replaceWith(next);canvas=next;bindCanvas();
-  objects=[];faces=[];world=null;registryDirty=true;preview=null;x=0;z=0;distance=160;
+  world=null;registryDirty=true;preview=null;x=0;z=0;distance=160;
   const source=activeSource=$('source').value;activeTile=$('tile').value;activeBackend=$('backend').value;
   if(resume?.game?.world==='builder'){const g=resume.game;if([g.x,g.z,g.distance].every(Number.isFinite)){x=Math.max(-1000,Math.min(1000,g.x));z=Math.max(-1000,Math.min(1000,g.z));distance=Math.max(15,Math.min(800,g.distance));}}
   renderer=await createRenderer($('backend').value,{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
@@ -159,8 +180,9 @@ function render(){
   const pose=preview?{...buildingEditorCamera(preview,canvas.clientWidth/Math.max(1,canvas.clientHeight),gesture),fovDegrees:45,near:.1,far:2200}:camera();
   try{refreshLogos();}catch(error){console.warn('Optional logo update failed',error);}
   const active=preview||world;
-  const items=active?[...active.meshes,...active.liveMeshes.values()].filter(Boolean).map(g=>drawItem(g,g.id)):[];
-  const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}renderer.render(createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items}),facades.prepare(active?.texturedFaces||[]));facades.releaseRetired();
+  const visible=preview?()=>true:visibleGeometry(pose,canvas.clientWidth/Math.max(1,canvas.clientHeight));
+  const items=active?[...active.meshes,...active.liveMeshes.values()].filter(g=>g&&visible(g)).map(g=>drawItem(g,g.id)):[];
+  const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}renderer.render(createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items}),facades.prepare(active?.texturedFaces||[]));facades.releaseRetired();releaseRemovedGeometry();
   if(!edit)labels?.update(pose,{x,y:distance*.65,z});
  }catch(error){ready=false;status('描画失敗: '+error.message);console.error(error);}
 }
