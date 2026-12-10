@@ -181,8 +181,8 @@ function refreshLogos(){
  if(!world||editorScreen)return;
  if(registryDirty){
   registryDirty=false;
-  const index=createLateLogoCandidateIndex(world.sourceMap,1000);
-  for(const candidate of index?.candidates(world.mapFeatures)||[])enqueue(candidate,true);
+  world.registryLogoIndex=createLateLogoCandidateIndex(world.sourceMap,1000);
+  for(const candidate of world.registryLogoIndex?.candidates(world.mapFeatures)||[])enqueue(candidate,true);
  }
  const priority=world.genericLogoPriority;
  if(!priority.order||priority.dirty||shouldReprioritize(priority.focusX,priority.focusZ,poseState.x,poseState.z)){
@@ -202,7 +202,7 @@ function refreshLogos(){
   const {ready,waiting}=partitionRemoteLogoCandidates(ids,id=>facades.preloadGeneric(id));
   if(waiting.length)world.genericPending.set(key,waiting);else world.genericPending.delete(key);
   if(ready.length){
-   try{refreshRemoteLogoBuilding(world,key,ready,createMeshGeometry);}
+   try{const swapped=refreshRemoteLogoBuilding(world,key,ready,createMeshGeometry);if(ready.some(id=>id.startsWith('registry:')))status('Registry '+(swapped?'描画反映':'看板生成対象なし')+': '+key+' '+ready.join(', '));}
    catch(error){console.warn('Remote logo swap failed',key,error);}
    break;
   }
@@ -234,6 +234,7 @@ async function load(config){
   canvas=view.replaceCanvas(screen);canvas.style.visibility='';
   world=null;deferredReviewKeys.clear();registryDirty=true;filenameIndicator.setFilename('');
   const source=activeSource=config.map;activeTile=config.tile;activeBackend='A';
+  void loadLogoRegistryCatalog().then(catalog=>{registryDirty=true;status(catalog?'Registry 紐付け取得: '+Object.keys(catalog.mappings.logos).length+' / 店舗 '+Object.keys(catalog.mappings.stores).length:'Registry 取得失敗（公開JSON・索引を確認）');}).catch(error=>status('Registry 取得失敗: '+error.message));
   renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});checkCurrent();facades=createMapFacadeTextureLayer(renderer,{workQueue});
   labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>{editorGesture={...editorGesture,...g};},onEditorDraftChange:onEditorDraft,onOsmLoginRedirect:captureLogin,onReviewStorageChange:syncReviewStorage,onConfirmedOsmTagSave:confirmedOsmSaved,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
@@ -246,13 +247,12 @@ async function load(config){
   canvas.style.visibility='';
   filenameIndicator.setFilename(map.tileFilename);
   world={sourceMap:map,ready:false,meshes:[],texturedFaces:[],buildingSlices:new Map(),liveMeshes:new Map(),genericReady:new Map(),genericPending:new Map(),genericFallbacks:new Map(),genericLogoPriority:{centers:new Map()},mapFeatures:[],labels:[]};
-  void loadLogoRegistryCatalog().then(()=>{registryDirty=true;}).catch(error=>console.warn('Registry unavailable',error));
   const steps=createMapBuildSteps(map,{halfSize:1000,timeBatched:true,splitPreparation:true});
   let control,started=performance.now(),index=0;
   for(;;){
    checkCurrent();
    const result=steps.next(control);control=undefined;
-   if(result.done){world.ready=true;world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.reconcileLabels(result.value.labels);for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
+   if(result.done){world.ready=true;registryDirty=true;world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.reconcileLabels(result.value.labels);for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
    const step=result.value;
    if(step.type==='batch'){
     const offset=world.meshes.length;
@@ -260,7 +260,9 @@ async function load(config){
     for(const slice of step.batch.buildingSlices||[])world.buildingSlices.set(slice.osmKey,{...slice,meshIndex:offset+slice.meshIndex});
     world.texturedFaces.push(...(step.batch.texturedFaces||[]));
     world.mapFeatures.push(...(step.batch.mapFeatures||[]));
-    for(const candidate of step.batch.genericLogoCandidates||[])enqueue(candidate);labels.appendLabels(step.batch.labels||[]);labels.appendBuildingFeatures(step.batch.mapFeatures||[]);status('地図生成 '+step.processed+' / '+step.total);
+    for(const candidate of step.batch.genericLogoCandidates||[])enqueue(candidate);
+    for(const candidate of world.registryLogoIndex?.candidates(step.batch.mapFeatures)||[])enqueue(candidate,true);
+    labels.appendLabels(step.batch.labels||[]);labels.appendBuildingFeatures(step.batch.mapFeatures||[]);status('地図生成 '+step.processed+' / '+step.total);
    }
    if(step.type==='feature'&&performance.now()-started>=6){control={flush:true,playerX:poseState.x,playerZ:poseState.z};}
    if(step.type==='batch'||step.type==='preparation'||performance.now()-started>=6){await yieldFrame();started=performance.now();}
