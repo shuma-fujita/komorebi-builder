@@ -8,3 +8,5 @@ assert(b.includes('finally{busy=false;sync();}'));
 assert(b.includes('mountGameScrollGuard(view)'));
 assert(l.includes('!viewportVisible'));assert(l.includes("host.querySelector('#panel-'+side.toLowerCase()+' > canvas')"));
 console.log('Builder viewport wiring regression check PASS');
+
+assert(b.includes("renderMode:'B'"));assert(b.includes("state.renderMode='compare'"));assert(b.includes("editorComparison?.[screen==='A'?'before':'after']"));assert(b.includes('ensureEditorRenderer'));assert(b.includes("state.renderMode=editorModeBefore||'B'"));assert(!b.includes('createRenderer(activeBackend'));

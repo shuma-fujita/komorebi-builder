@@ -23,8 +23,10 @@ import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const defaults={worldId:'matsudo',renderMode:'compare',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
+const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
 let state=structuredClone(defaults),resume=oauthLoginResume,editorScreen=null,buildingTagHidden=false;
+let editorComparison=null,editorGesture={},editorDraftFrame=0,editorDraft=null,pendingDraft=null,editorVersion=0,editorModeBefore=null,editorDetails=null,editorRegistryDirty=false;
+const editorReadyLogos=new Set();
 const poseState={x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0};
 const adapter=new InvisibleTouchAdapter(view.movePad,view.cameraPad),input=new InputManager(adapter);
 mountGameScrollGuard(view);
@@ -34,15 +36,59 @@ function publish(id,value){statusFields[id]=value;for(const fn of subscribers)fn
 function report(screen,s){publish(screen==='A'?'ea':'eb','画面'+screen+'：'+s);}
 function notify(){for(const fn of subscribers)fn({type:'state'});}
 function isVisible(screen){return state.renderMode==='compare'||state.renderMode===screen;}
-function onEdit(screen,open){if(open){editorScreen=screen;input.pause();}else if(editorScreen===screen){editorScreen=null;input.resume();sync();}}
+function buildEditorPreview(draft=null){
+ const p=createBuildingEditorPreview(editorDetails?.building,editorDetails?.shops||[],createMeshGeometry,draft);
+ if(p)applyBuildingEditorPreviewLogos(p,[...editorReadyLogos],createMeshGeometry);
+ return p;
+}
+function onEditorDraft(draft){
+ if(!editorScreen||!editorComparison)return;
+ pendingDraft=draft;
+ if(editorDraftFrame)return;
+ const version=editorVersion;
+ editorDraftFrame=requestAnimationFrame(()=>{
+  editorDraftFrame=0;
+  if(version!==editorVersion||!editorScreen)return;
+  const next=pendingDraft;pendingDraft=null;
+  try{const after=buildEditorPreview(next);if(after){editorDraft=next;editorComparison.after=after;}}catch(error){console.warn('Editor draft preview failed',error);}
+ });
+}
+function refreshEditorLogos(){
+ if(!editorComparison)return;
+ const previews=new Set([editorComparison.before,editorComparison.after]);
+ if(editorRegistryDirty){
+  editorRegistryDirty=false;
+  try{const before=buildEditorPreview(),after=editorDraft?buildEditorPreview(editorDraft):before;if(before&&after)editorComparison={before,after};}catch(error){console.warn('Editor registry refresh failed',error);}
+ }
+ const current=new Set([editorComparison.before,editorComparison.after]);
+ const ids=new Set([...current].flatMap(p=>p?.logoCandidates||[])),newlyReady=[];
+ for(const id of ids){
+  if(editorReadyLogos.has(id))continue;
+  if(['A','B'].map(side=>screens[side].preloadEditorLogo(id)).every(Boolean)){editorReadyLogos.add(id);newlyReady.push(id);}
+ }
+ if(newlyReady.length)for(const p of current)applyBuildingEditorPreviewLogos(p,newlyReady,createMeshGeometry);
+}
+subscribeLogoRegistryEntries(()=>{if(editorScreen)editorRegistryDirty=true;});
+function onEdit(screen,open,details=null){
+ if(open){
+  if(editorScreen)return;
+  editorScreen=screen;editorDetails=details;editorGesture={};editorDraft=null;pendingDraft=null;editorReadyLogos.clear();editorVersion++;
+  editorModeBefore=state.renderMode;input.pause();pointers.clear();
+  try{const before=buildEditorPreview();editorComparison=before?{before,after:before}:null;}catch(error){console.warn('Editor preview failed',error);}
+  state.renderMode='compare';notify();sync();
+ }else if(editorScreen===screen){
+  editorVersion++;if(editorDraftFrame)cancelAnimationFrame(editorDraftFrame);editorDraftFrame=0;pendingDraft=null;editorDraft=null;editorDetails=null;editorComparison=null;editorGesture={};editorRegistryDirty=false;editorReadyLogos.clear();
+  editorScreen=null;state.renderMode=editorModeBefore||'B';editorModeBefore=null;notify();if(!document.hidden)input.resume();sync();
+ }
+}
 const controls=document.querySelector('#test-ops-panel');
 function makeScreen(screen){
 const filenameIndicator=createMapFilenameIndicator($('panel-'+screen.toLowerCase()));
-let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,labels,preview=null,edit=null,gesture={},frame=0,ready=false,busy=false;
-let activeSource=null,activeTile=null,activeBackend=null;
+let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,labels,edit=null,frame=0,ready=false,busy=false;
+let activeSource=null,activeTile=null,activeBackend=null,previewInitializing=null;
 let loadFailed=false;
 function captureLogin({environment,state,editor}){
- const game={world:'builder',screen,source:activeSource,tile:activeTile,backend:activeBackend,x:poseState.x,z:poseState.z,distance:poseState.distance,gesture};
+ const game={world:'builder',screen,source:activeSource,tile:activeTile,backend:'A',renderMode:editorModeBefore||state.renderMode,x:poseState.x,z:poseState.z,distance:poseState.distance,gesture:editorGesture};
  const ownerKey=edit?.building?edit.building.osmType+':'+edit.building.osmId:editor.ownerKey;
  const savedEditor={...editor,ownerKey};
  if(!saveOsmLoginResume({environment,state,game,editor:savedEditor}))return false;
@@ -55,7 +101,7 @@ function captureLogin({environment,state,editor}){
 function restoreLogin(){
  if(!resume||resume.game?.world!=='builder'||(resume.game.screen||'A')!==screen||resume.editor?.mapSource!==activeSource)return;
  const saved=resume;
- if(labels.restoreEditor(saved.editor)){gesture=saved.game.gesture||{};resume=null;status('OSMログイン前の編集状態を復元しました');}
+ if(labels.restoreEditor(saved.editor)){editorGesture=saved.game.gesture||{};if(['A','B','compare'].includes(saved.game.renderMode))editorModeBefore=saved.game.renderMode;resume=null;status('OSMログイン前の編集状態を復元しました');}
 }
 function reviewChanged({review}){
  const type=review.osm.type,id=String(review.osm.id);
@@ -81,7 +127,8 @@ function reviewChanged({review}){
  if(result.applied){registryDirty=true;labels.reconcileLabels(world.labels);labels.setBuildingFeatures(world.mapFeatures);}
  return result;
 }
-let world=null,registryDirty=false,previewDone=new Set();
+let world=null,registryDirty=false;
+const currentPreview=()=>editorComparison?.[screen==='A'?'before':'after']||null;
 const boundsCache=new WeakMap();
 let uploadedCandidates=new Set();
 function visibleGeometry(pose,aspect){
@@ -96,7 +143,7 @@ function visibleGeometry(pose,aspect){
  };
 }
 function releaseRemovedGeometry(){
- const retained=new Set([world,preview].filter(Boolean).flatMap(w=>[...w.meshes,...w.liveMeshes.values()].filter(Boolean)));
+ const retained=new Set([world,currentPreview()].filter(Boolean).flatMap(w=>[...w.meshes,...w.liveMeshes.values()].filter(Boolean)));
  for(const g of uploadedCandidates)if(!retained.has(g))renderer.releaseGeometry(g);
  uploadedCandidates=retained;
 }
@@ -109,17 +156,7 @@ function enqueue(candidate,registryOnly=false){
 }
 subscribeLogoRegistryEntries(()=>{registryDirty=true;});
 function refreshLogos(){
- if(preview){
-  const ids=[];
-  for(const id of preview.logoCandidates||[]){
-   if(previewDone.has(id))continue;
-   if(failed(id)||facades.genericFailure(id)){previewDone.add(id);continue;}
-   if(facades.preloadGeneric(id)){previewDone.add(id);ids.push(id);}
-  }
-  if(ids.length)applyBuildingEditorPreviewLogos(preview,ids,createMeshGeometry);
-  return;
- }
- if(!world||edit)return;
+ if(!world||editorScreen)return;
  if(registryDirty&&world.ready){
   registryDirty=false;
   const index=createLateLogoCandidateIndex(world.sourceMap,1000);
@@ -155,20 +192,30 @@ const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(r
 const workQueue=createLogoWorkQueue(work=>requestAnimationFrame(()=>setTimeout(work,0)));
 const drawItem=(geometry,id)=>({id,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true});
 function camera(){const {x,z,distance,yaw,pitch,altitude}=poseState;const pose={eye:[x+Math.sin(yaw)*distance,altitude+Math.tan(pitch)*distance,z+Math.cos(yaw)*distance],target:[x,altitude,z],fovDegrees:45,far:2200};return {...pose,near:adaptiveNearPlane(pose,{referenceHeight:altitude})};}
-function refreshPreview(draft=null){previewDone=new Set();preview=edit?.building?createBuildingEditorPreview(edit.building,edit.shops,createMeshGeometry,draft):null;}
+async function ensureEditorRenderer(){
+ if(ready&&renderer&&facades)return;
+ if(busy||previewInitializing)return;
+ previewInitializing=(async()=>{
+  try{
+   if(!renderer){canvas=view.replaceCanvas(screen);renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});}
+   ready=true;
+  }catch(error){renderer?.dispose();renderer=null;facades=null;ready=false;status('編集プレビュー初期化失敗: '+error.message);}
+ })();
+ try{await previewInitializing;}finally{previewInitializing=null;if(!editorScreen)sync();}
+}
 async function load(config){
- if(busy||edit)return;busy=true;ready=false;loadFailed=false;
+ if(busy||edit||previewInitializing)return;busy=true;ready=false;loadFailed=false;
  try{
   labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
   canvas=view.replaceCanvas(screen);
-  world=null;registryDirty=true;preview=null;filenameIndicator.setFilename('');
-  const source=activeSource=config.map;activeTile=config.tile;activeBackend=config.engine;
-  renderer=await createRenderer(activeBackend,{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
+  world=null;registryDirty=true;filenameIndicator.setFilename('');
+  const source=activeSource=config.map;activeTile=config.tile;activeBackend='A';
+  renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});
-  labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;gesture={};refreshPreview();onEdit(screen,open);},onEditorPreviewGesture:g=>{gesture=g;},onEditorDraftChange:refreshPreview,onOsmLoginRedirect:captureLogin,onReviewStorageChange:reviewChanged,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
+  labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>{editorGesture={...editorGesture,...g};},onEditorDraftChange:onEditorDraft,onOsmLoginRedirect:captureLogin,onReviewStorageChange:reviewChanged,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
   labels.setDebugAnchors(state.labelDebugVisible);
   labels.setTagHidden(buildingTagHidden);
-  labels.setViewportVisible(isVisible(screen));
+  labels.setViewportVisible(isVisible(screen));labels.setPreviewActive(Boolean(editorScreen));
   ready=true;if(resume?.editor?.preview)restoreLogin();await prepareFacadeImageMetadata();
   const map=await loadMap({source,tileId:activeTile,onLog:status});
   filenameIndicator.setFilename(map.tileFilename);
@@ -197,17 +244,19 @@ async function load(config){
 function render(){
  if(!ready||!renderer||!isVisible(screen))return;
  try{
-  const pose=preview?{...buildingEditorCamera(preview,canvas.clientWidth/Math.max(1,canvas.clientHeight),gesture),fovDegrees:45,near:.1,far:2200}:camera();
+  const preview=currentPreview();
+  const shared=editorComparison?{...editorComparison.before,height:Math.max(editorComparison.before.height,editorComparison.after.height)}:null;
+  const pose=preview?{...buildingEditorCamera(shared,canvas.clientWidth/Math.max(1,canvas.clientHeight),editorGesture),fovDegrees:45,near:.1,far:2200}:camera();
   try{refreshLogos();}catch(error){console.warn('Optional logo update failed',error);}
   const active=preview||world;
   const visible=preview?()=>true:visibleGeometry(pose,canvas.clientWidth/Math.max(1,canvas.clientHeight));
   const items=active?[...active.meshes,...active.liveMeshes.values()].filter(g=>g&&visible(g)).map(g=>drawItem(g,g.id)):[];
   const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}renderer.render(createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items}),facades.prepare(active?.texturedFaces||[]));facades.releaseRetired();releaseRemovedGeometry();
-  if(!edit)labels?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});
+  if(!editorScreen)labels?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});
  }catch(error){ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}
 }
 
-return {load,render,get busy(){return busy;},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend===c.engine;},setVisible(value){labels?.setViewportVisible(value);},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){if(world?.ready)view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:world.mapFeatures,mapSpan:2000});}};
+return {load,render,ensureEditorRenderer,preloadEditorLogo(id){if(!facades||!ready)return false;if(failed(id)||facades.genericFailure(id))return false;return facades.preloadGeneric(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){labels?.setViewportVisible(value);labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){if(world?.ready)view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:world.mapFeatures,mapSpan:2000});}};
 }
 const screens={A:makeScreen('A'),B:makeScreen('B')};
 // Layout is synchronous; each screen owns its in-flight load. A stale request
@@ -215,7 +264,7 @@ const screens={A:makeScreen('A'),B:makeScreen('B')};
 function sync(){
  view.setRenderMode(state.renderMode);
  for(const screen of ['A','B'])screens[screen].setVisible(isVisible(screen));
- if(editorScreen)return;
+ if(editorScreen){for(const screen of ['A','B'])void screens[screen].ensureEditorRenderer();return;}
  for(const screen of ['A','B']){
   if(!isVisible(screen))continue;
   const config={...state.screens[screen],tile:state.worldId==='free'?'-6_-4':'0_0'};
@@ -225,8 +274,8 @@ function sync(){
  }
 }
 function change(fn){if(editorScreen)return;fn();notify();void sync();}
-Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);Object.assign(poseState,{x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0});adapter.resetZoom();});},setWorld(v){change(()=>{state.worldId=v;poseState.x=poseState.z=0;});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){change(()=>state.screens[screen][setting]=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});
-if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=g.tile==='-6_-4'?'free':'matsudo';if(['old','new'].includes(g.source))state.screens[screen].map=g.source;if(['A','B'].includes(g.backend))state.screens[screen].engine=g.backend;if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;}}else resume=null;
+Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);Object.assign(poseState,{x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0});adapter.resetZoom();});},setWorld(v){change(()=>{state.worldId=v;poseState.x=poseState.z=0;});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){if(setting==='map')change(()=>state.screens[screen].map=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});
+if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=g.tile==='-6_-4'?'free':'matsudo';if(['old','new'].includes(g.source))state.screens[screen].map=g.source;if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;}}else resume=null;
 mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelector('[data-panel-id="runtime"]'),api);mountLocalStorageManager(document);mountDefaultPanelLayoutEditor(document);
 // Preserve upstream building selection, shared suppression and label editing.
 function setBuildingTagHidden(value){
@@ -275,7 +324,8 @@ for(const zone of [view.movePad,view.cameraPad]){
 let last=performance.now(),lastStatus=0;
 function tick(now){requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,.05);last=now;
  if(!editorScreen){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;const {yaw,pitch}=poseState,forward=commands.moveY*Math.cos(pitch);poseState.x=clamp(poseState.x+(commands.moveX*Math.cos(yaw)+forward*Math.sin(yaw))*80*dt,-1000,1000);poseState.z=clamp(poseState.z+(-commands.moveX*Math.sin(yaw)+forward*Math.cos(yaw))*80*dt,-1000,1000);poseState.altitude=clamp(poseState.altitude+Math.sin(pitch)*commands.moveY*80*dt,0,500);}
+ if(editorScreen)try{refreshEditorLogos();}catch(error){console.warn('Editor logo update failed',error);}
  for(const screen of ['A','B'])if(isVisible(screen)){screens[screen].render();if(state.mapVisible&&now-lastStatus>250)screens[screen].paint();}
  if(now-lastStatus>250){lastStatus=now;publish('pos','X '+poseState.x.toFixed(1)+' / Z '+poseState.z.toFixed(1));publish('fps','FPS '+Math.round(1/Math.max(.001,dt)));publish('map-source-status','🗺️ '+(state.worldId==='free'?'フリー':'松戸'));}
 }
-publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL / Three.js');requestAnimationFrame(tick);void sync();
+publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL');requestAnimationFrame(tick);void sync();

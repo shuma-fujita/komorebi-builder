@@ -10,7 +10,7 @@ export function renderScreenSettingsUI(root,state){
  for(const card of settings.querySelectorAll('[data-screen]')){
   const screen=card.dataset.screen;
   card.hidden=!comparing&&screen!==mode;
-  for(const kind of ['map','engine']){
+  for(const kind of ['map']){
    const group=card.querySelector('[data-setting="'+kind+'"]');
    const different=comparing&&screens.A[kind]!==screens.B[kind];
    group?.classList.toggle('is-different',different);

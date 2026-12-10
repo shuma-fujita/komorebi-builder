@@ -25,3 +25,5 @@ Engine共通の動的Near Planeを通常地図のA/B両描画に適用。高度�
 4分割Engineへ直接接続。Graphics・Controller・Universe・Worldの新パスへ切替。地図生成テストの固定参照不一致修正。深度精度はユーザー実機PASS済み、分割後は再確認待ち。
 
 旧3d廃止版Engineへ固定参照を更新。実機確認待ち。
+
+実機PASS（旧3d廃止後）。Builderは初期B・WebGL固定、建物編集は編集前A／編集中Bの比較に復元。今回の修正の実機確認は未実施。

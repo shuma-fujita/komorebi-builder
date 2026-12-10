@@ -4,7 +4,7 @@ function renderFauxGame(state){
  const surface=document.getElementById('play-surface');
  if(!surface)return;
  const mode=state.renderMode;
- const names={map:{old:'旧2km',new:'新2km'},engine:{A:'WebGL',B:'Three.js'}};
+ const names={map:{old:'旧2km',new:'新2km'},engine:{A:'WebGL'}};
  const shown=mode==='compare'?['A','B']:[mode];
  surface.classList.toggle('ab-compare',mode==='compare');
  surface.replaceChildren();
@@ -14,7 +14,7 @@ function renderFauxGame(state){
   const body=document.createElement('div');
   body.textContent='🌳 描画なし';
   const sm=document.createElement('small');
-  sm.textContent=names.engine[state.screens[s].engine]+' / '+names.map[state.screens[s].map];
+  sm.textContent='WebGL'+' / '+names.map[state.screens[s].map];
   body.appendChild(sm);v.append(tag,body);surface.appendChild(v);
  }
 }
@@ -22,13 +22,13 @@ function renderFauxGame(state){
  const panel=document.querySelector('#test-ops-panel');
  if(!panel)return;
  // The same controls run locally without a Game API; only the game image is fake.
- const defaults={worldId:'matsudo',renderMode:'compare',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};let state=structuredClone(defaults);const listeners=new Set();const notify=()=>{for(const fn of listeners)fn({type:'state'});};mountTestControlsPanel(panel,{getState:()=>state,subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);},reset:()=>{state=structuredClone(defaults);notify();},setWorld:v=>{state.worldId=v;notify();},setRenderMode:v=>{state.renderMode=v;notify();},setScreenConfig:({screen,setting,value})=>{state.screens[screen][setting]=value;notify();},setMapVisible:v=>{state.mapVisible=v;notify();},setLabelDebugVisible:v=>{state.labelDebugVisible=v;notify();}});
+ const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};let state=structuredClone(defaults);const listeners=new Set();const notify=()=>{for(const fn of listeners)fn({type:'state'});};mountTestControlsPanel(panel,{getState:()=>state,subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);},reset:()=>{state=structuredClone(defaults);notify();},setWorld:v=>{state.worldId=v;notify();},setRenderMode:v=>{state.renderMode=v;notify();},setScreenConfig:({screen,setting,value})=>{state.screens[screen][setting]=value;notify();},setMapVisible:v=>{state.mapVisible=v;notify();},setLabelDebugVisible:v=>{state.labelDebugVisible=v;notify();}});
  const readState=()=>{
-  const renderMode=panel.querySelector('[data-mode][aria-pressed="true"]')?.dataset.mode||'compare';
+  const renderMode=panel.querySelector('[data-mode][aria-pressed="true"]')?.dataset.mode||'B';
   const screens={};
   for(const screen of ['A','B']){
    screens[screen]={};
-   for(const kind of ['map','engine']){
+   for(const kind of ['map']){
     screens[screen][kind]=panel.querySelector('[data-screen="'+screen+'"] [data-setting="'+kind+'"] input:checked')?.value||(kind==='map'?'new':'B');
    }
   }
