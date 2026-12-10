@@ -1,0 +1,37 @@
+name: One-time map asset migration
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-map-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: import-map-assets
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Copy and verify remaining original tiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          p='komorebi3d/maps/data/tiles-2km-geofabrik-previous/tile_-6_-4_20261208123206.json'
+          curl --fail --silent --show-error --location --retry 3 'https://raw.githubusercontent.com/shuma-fujita/komorebi/e6c7c6af063ecfae0708c80867df939dbf0e0c1e/komorebi3d/maps/data/tiles-2km-geofabrik-previous/tile_-6_-4_20261208123206.json' -o "$p.tmp"
+          test "$(git hash-object "$p.tmp")" = '20d48acadb941eb5f50cf154de19cdc31ecd3574'
+          mv "$p.tmp" "$p"
+          git add -- "$p"
+          p='komorebi3d/maps/data/tiles-2km-geofabrik/tile_-6_-4_20261209130839.json'
+          curl --fail --silent --show-error --location --retry 3 'https://raw.githubusercontent.com/shuma-fujita/komorebi/e6c7c6af063ecfae0708c80867df939dbf0e0c1e/komorebi3d/maps/data/tiles-2km-geofabrik/tile_-6_-4_20261209130839.json' -o "$p.tmp"
+          test "$(git hash-object "$p.tmp")" = '47032fbaa0958b7d911fddc114853a2d55557967'
+          mv "$p.tmp" "$p"
+          git add -- "$p"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Import remaining original map tiles with verified blob hashes'
+          git push origin HEAD:main
