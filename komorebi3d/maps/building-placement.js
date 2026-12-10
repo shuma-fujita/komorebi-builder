@@ -1,5 +1,5 @@
 // Rigid placement in the tile tangent frame, preserving building dimensions.
-import {createLocalFrame,ecefVectorToLocal} from '../../engine/universe/coordinates/wgs84.js?v=d991ed0';
+import {createLocalFrame,ecefVectorToLocal} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/universe/coordinates/wgs84.js';
 export function buildingPose(coordinates,x,z){
  if(!coordinates.curved)return null;
  const {lat,lon}=coordinates.osmAt(x,z);
