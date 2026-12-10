@@ -1,5 +1,6 @@
-import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/3d/renderer/RendererFactory.js';
-import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/3d/renderer/MeshRenderSnapshot.js';
+import {adaptiveNearPlane} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@26f9df25a92c9e6c59b041d637bdb7b0045df5a4/engine/3d/renderer/AdaptiveNearPlane.js';
+import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@26f9df25a92c9e6c59b041d637bdb7b0045df5a4/engine/3d/renderer/RendererFactory.js';
+import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@26f9df25a92c9e6c59b041d637bdb7b0045df5a4/engine/3d/renderer/MeshRenderSnapshot.js';
 import {loadMap} from './maps/map-loader.js';
 import {createMapFilenameIndicator} from './maps/map-filename-indicator.js';
 import {createMapBuildSteps,createLateLogoCandidateIndex} from './maps/map-builder.js?v=startup-direct-20261207';
@@ -16,7 +17,7 @@ import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSourc
 import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
 import {applyOsmTagChanges} from './maps/osm-pending-changes.js';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
-import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/3d/input/InputManager.js';
+import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@26f9df25a92c9e6c59b041d637bdb7b0045df5a4/engine/3d/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js';
@@ -153,7 +154,7 @@ const status=s=>report(screen,s);
 const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
 const workQueue=createLogoWorkQueue(work=>requestAnimationFrame(()=>setTimeout(work,0)));
 const drawItem=(geometry,id)=>({id,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true});
-function camera(){const {x,z,distance,yaw,pitch,altitude}=poseState;return {eye:[x+Math.sin(yaw)*distance,altitude+Math.tan(pitch)*distance,z+Math.cos(yaw)*distance],target:[x,altitude,z],fovDegrees:45,near:.1,far:2200};}
+function camera(){const {x,z,distance,yaw,pitch,altitude}=poseState;const pose={eye:[x+Math.sin(yaw)*distance,altitude+Math.tan(pitch)*distance,z+Math.cos(yaw)*distance],target:[x,altitude,z],fovDegrees:45,far:2200};return {...pose,near:adaptiveNearPlane(pose,{referenceHeight:altitude})};}
 function refreshPreview(draft=null){previewDone=new Set();preview=edit?.building?createBuildingEditorPreview(edit.building,edit.shops,createMeshGeometry,draft):null;}
 async function load(config){
  if(busy||edit)return;busy=true;ready=false;loadFailed=false;

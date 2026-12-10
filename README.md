@@ -4,7 +4,7 @@
 
 現在は段階移行中。開発入口は `komorebi3d/dev.html`。新旧2km地図、描画A/B、段階生成、編集プレビューを接続する初期実装を追加済み。実機・性能・非同期ロゴ再生成・OAuth復帰・保存後の描画更新は未検証または未接続。旧環境との機能同等性は未確立。
 
-Engine固定参照: [aeb84fc](https://github.com/shuma-fujita/komorebi-engine/commit/aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e)。天体表示・ゲーム固有機能は対象外。OSM認証・書き込み、定期更新、Pages配信は設定と検証が完了するまで有効化しない。
+Engine固定参照: [26f9df2](https://github.com/shuma-fujita/komorebi-engine/commit/26f9df25a92c9e6c59b041d637bdb7b0045df5a4)。天体表示・ゲーム固有機能は対象外。OSM認証・書き込み、定期更新、Pages配信は設定と検証が完了するまで有効化しない。
 
 静的確認: `node scripts/check-builder.mjs`（構文と相対importの存在のみ）。
 
@@ -19,3 +19,5 @@ Engine固定参照: [aeb84fc](https://github.com/shuma-fujita/komorebi-engine/co
 動画確認後の修正: A/B生成を画面ごとに独立させ、表示モードを即時適用。生成失敗の自動無限再試行を防止。ラベルは画面IDで紐付け、非表示画面のラベルを即時非表示にする。本家のラベル寸法・UIは維持。Playのタッチ開始範囲限定スクロール抑止を移植。実機確認待ち。
 
 追加実機指摘: 建物タップ・空白タップとロゴ縦横比。旧devの選択・再タップ・空白抑止・A/B共有・カメラ操作時の選択解除を復元。ラベル編集中の操作を保護。Playで解消したモジュールURL不一致をBuilderでも修正し、画像寸法・Registry・Wikidataの状態を共有する。静的回帰チェック追加、実機未確認。
+
+Engine共通の動的Near Planeを通常地図のA/B両描画に適用。高度別設定はPlayと同じ。建物編集プレビューはnear 0.1固定を維持。実機確認待ち。
