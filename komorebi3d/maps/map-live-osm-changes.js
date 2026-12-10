@@ -1,3 +1,4 @@
+import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/remote-logo-geometry.js';
 // Scene-only update for successfully saved production OSM tags.
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
 import {measureStartup} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/startup-profile.js?v=registry-batch-20261207';
@@ -172,90 +173,4 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
 // wall must be cut out under successful image facades (as local PNGs already
 // do), otherwise Safari depth precision causes Z-fighting. Rebuild only the
 // affected building's wall shell, without touching other tenants' UV faces.
-export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
- if(!world?.sourceMap||(!world.buildingSlices?.has(id)&&
-   ![...(world.liveMeshes||new Map()).keys()].some(key=>key===id||key.startsWith(id+'|logo:'))))return false;
- const building=measureStartup('logo:swap-find-building',id,()=>world.sourceMap.elements.find(e=>keyOf(e)===id));
- if(!building||!ids?.length)return false;
- const previous=world.genericReady?.get(id)||new Set();
- const wanted=[...new Set(ids)].filter(candidate=>!previous.has(candidate));
- if(!wanted.length)return false;
- const origin=createMapCoordinates(world.sourceMap.tile);
- // Reuse only within this synchronous swap. A later swap or OSM edit
- // always collects fresh surroundings; no persistent map cache is retained.
- const context=measureStartup('logo:swap-context',id,()=>localContext(world.sourceMap,building,origin));
- const swapPreparation=new Map();
- const overlay=(candidate,coveredDomains)=>rebuildOne(
-  world.sourceMap,building,origin,null,candidate,coveredDomains,null,context,swapPreparation);
- const keyDomain=candidate=>candidate.slice('registry:'.length,candidate.lastIndexOf(':'));
- const valid=(part,candidate)=>part.texturedFaces.some(face=>
-  face.remoteLogoId===candidate&&face.positions.length);
- const incoming=new Map();
- // Validate Registry candidates first, so a failed Registry image never
- // suppresses a working Commons logo in the same tenant.
- for(const candidate of wanted.filter(candidate=>candidate.startsWith('registry:'))){
-  const part=overlay(candidate,null);
-  if(valid(part,candidate))incoming.set(candidate,part);
- }
- const covered=new Set([...previous,...incoming.keys()].filter(candidate=>candidate.startsWith('registry:'))
-  .map(keyDomain));
- for(const candidate of wanted.filter(candidate=>!candidate.startsWith('registry:'))){
-  const part=overlay(candidate,covered);
-  if(valid(part,candidate))incoming.set(candidate,part);
- }
- if(!incoming.size)return false;
- // When Registry arrives after Commons, repaint ONLY those Wiki overlays that
- // share its tenant. All other existing logos and their GPU geometry survive.
- const accepted=new Set([...previous,...incoming.keys()]);
- const newlyCovered=new Set([...incoming.keys()].filter(candidate=>candidate.startsWith('registry:'))
-  .map(keyDomain));
- if(newlyCovered.size){
-  const tenants=measureStartup('logo:swap-registry-match',id,()=>matchLogoBuildings(context.elements,point=>projected(point,origin),1000).get(building.id)||[]);
-  const linkedQids=new Set(tenants.filter(store=>newlyCovered.has(store.brand?.registryDomain))
-   .map(store=>store.brand?.wikidataId).filter(Boolean));
-  for(const candidate of previous)if(linkedQids.has(candidate))
-   incoming.set(candidate,overlay(candidate,covered));
- }
- const nextGeometry=new Map();
- for(const [candidate,part] of incoming)if(part.data?.positions.length)
-  nextGeometry.set(candidate,measureStartup('logo:swap-overlay-geometry',id,()=>createMeshGeometry({
-   id:'matsudo:remote-tenant:'+id+':'+candidate+':'+ ++revision,...part.data
-  })));
- // Stage the wall-shell replacement BEFORE modifying the live scene.
- // The same paintLogoBuilding() / imageWallExclusions() path is used for
- // PNG, Wiki and Registry, including ground-floor glass backing.
- const shell=rebuildOne(world.sourceMap,building,origin,null,null,null,accepted,context,swapPreparation);
- const shellGeometry=shell.data?.positions.length?measureStartup('logo:swap-shell-geometry',id,()=>createMeshGeometry({
-  id:'matsudo:facade-wall:'+id+':'+ ++revision,...shell.data
- })):null;
- const replaced=new Set(incoming.keys());
- // Remove the original building slice only after all replacement geometry
- // has been built successfully. The scene keeps ordinary walls on failure.
- measureStartup('logo:swap-cut-original',id,()=>removeOriginalTriangles(world,id,createMeshGeometry));
- measureStartup('logo:swap-publish',id,()=>{
- if(shellGeometry)world.liveMeshes.set(id,shellGeometry);
- else world.liveMeshes.delete(id);
- world.texturedFaces=(world.texturedFaces||[]).filter(face=>
-  face.ownerKey!==id||!replaced.has(face.remoteLogoId));
- for(const [candidate,part] of incoming){
-  world.texturedFaces.push(...part.texturedFaces);
-  const key=id+'|logo:'+candidate;
-  if(nextGeometry.has(candidate))world.liveMeshes.set(key,nextGeometry.get(candidate));
-  else world.liveMeshes.delete(key);
- }
- // Only the chosen top-floor facade owns the new cap. Changing face identity
- // forces A and B to recreate GPU buffers if remote ownership changes.
- world.texturedFaces=world.texturedFaces.map(face=>{
-  if(face.ownerKey!==id||!face.remoteLogoId)return face;
-  const owned=face.remoteLogoId===shell.roofRemoteOwner&&
-   Array.isArray(face.roofCandidatePositions)&&face.roofCandidatePositions.length>0;
-  if(Boolean(face.roofPositions?.length)===owned)return face;
-  return {...face,roofPositions:owned?face.roofCandidatePositions:[]};
- });
- world.genericReady.set(id,accepted);
- });
- return true;
-}
-
-// Keep the previous public name available for existing callers.
-export const refreshGenericWikidataBuilding=refreshRemoteLogoBuilding;
+export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/remote-logo-geometry.js';

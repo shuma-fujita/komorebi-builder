@@ -39,3 +39,5 @@ Builderの表示・ワールド・A/B地図選択を保存・復元。OSM本番�
 テスト操作パネル設定をBuilder専用1キーに統合。旧キーは読み書き・削除しない。ミニマップと接続点表示も保存。実機確認待ち。
 
 Worldの固定コミット 599da90021c7259e06038f5be90a84e8899525eb に接続。共通地図読込・生成・ロゴ・OSM差分・localStorage管理パネルを参照し、編集固有処理はBuilderに保持。旧コピーは実機PASSまで残す。CIは固定Worldの地図を使用。実機未確認。
+
+World共通化後の実機報告（Registryロゴ未表示、編集Before非表示）に対応。Registryの建物差し替えはWorldのremote-logo-geometryへ統一し、生成中の再評価と編集canvasの表示復元を修正。再実機確認待ち。

@@ -179,7 +179,7 @@ function enqueue(candidate,registryOnly=false){
 subscribeLogoRegistryEntries(()=>{registryDirty=true;});
 function refreshLogos(){
  if(!world||editorScreen)return;
- if(registryDirty&&world.ready){
+ if(registryDirty){
   registryDirty=false;
   const index=createLateLogoCandidateIndex(world.sourceMap,1000);
   for(const candidate of index?.candidates(world.mapFeatures)||[])enqueue(candidate,true);
@@ -215,12 +215,12 @@ const workQueue=createLogoWorkQueue(work=>requestAnimationFrame(()=>setTimeout(w
 const drawItem=(geometry,id)=>({id,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true});
 function camera(){const {x,z,distance,yaw,pitch,altitude}=poseState;const pose={eye:[x+Math.sin(yaw)*distance,altitude+Math.tan(pitch)*distance,z+Math.cos(yaw)*distance],target:[x,altitude,z],fovDegrees:45,far:2200};return {...pose,near:adaptiveNearPlane(pose,{referenceHeight:altitude})};}
 async function ensureEditorRenderer(){
- if(ready&&renderer&&facades)return;
+ if(ready&&renderer&&facades){canvas.style.visibility='';return;}
  if(busy||previewInitializing)return;
  previewInitializing=(async()=>{
   try{
-   if(!renderer){canvas=view.replaceCanvas(screen);renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});}
-   ready=true;
+   if(!renderer){canvas=view.replaceCanvas(screen);canvas.style.visibility='';renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});}
+   canvas.style.visibility='';ready=true;
   }catch(error){renderer?.dispose();renderer=null;facades=null;ready=false;status('編集プレビュー初期化失敗: '+error.message);}
  })();
  try{await previewInitializing;}finally{previewInitializing=null;if(!editorScreen)sync();}
