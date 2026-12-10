@@ -1,11 +1,11 @@
-import {placeBuildingPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@98a3727c76dd523c6f01245449b5977d328552c2/komorebi3d/maps/building-placement.js?v=wgs84-building-20261210';
-import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@98a3727c76dd523c6f01245449b5977d328552c2/komorebi3d/maps/building-height.js?v=storey-height-20261206';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1e8b623005c748090cae05b01ec37d1a9b0522af/komorebi3d/maps/object-placement.js';
+import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1e8b623005c748090cae05b01ec37d1a9b0522af/komorebi3d/maps/building-height.js?v=storey-height-20261206';
 // Isolated OSM-building view for the tenant editor.
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
-import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@98a3727c76dd523c6f01245449b5977d328552c2/komorebi3d/maps/map-builder.js?v=production-share-3';
+import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1e8b623005c748090cae05b01ec37d1a9b0522af/komorebi3d/maps/map-builder.js?v=production-share-3';
 import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=remove-hidakaya-20261206';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@98a3727c76dd523c6f01245449b5977d328552c2/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1e8b623005c748090cae05b01ec37d1a9b0522af/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;
 
@@ -124,7 +124,7 @@ export function buildingEditorCamera(preview,aspect,{yaw=0,zoom=1}={},previewRat
  const centerY=buildingPreviewCenterY(previewRatio);
  const visibleRatio=centerY*2;
  const safeAspect=Math.max(.24,Math.min(2,Number.isFinite(aspect)?aspect:1));
- const center=placeBuildingPoint(preview.pose,[x,height*.5,z]);
+ const center=placeObjectPoint(preview.pose,[x,height*.5,z]);
  // Rotate the camera around the vertical axis only. Pitch stays unchanged.
  const angle=Math.atan2(.65,.75)+(Number.isFinite(yaw)?yaw:0);
  const direction=[Math.sin(angle)*Math.hypot(.65,.75),.48,Math.cos(angle)*Math.hypot(.65,.75)];

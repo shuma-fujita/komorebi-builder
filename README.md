@@ -4,7 +4,7 @@
 
 現在は段階移行中。開発入口は `komorebi3d/dev.html`。新旧2km地図、描画A/B、段階生成、編集プレビューを接続する初期実装を追加済み。実機・性能・非同期ロゴ再生成・OAuth復帰・保存後の描画更新は未検証または未接続。旧環境との機能同等性は未確立。
 
-Engine固定参照: [eb2f457](https://github.com/shuma-fujita/komorebi-engine/commit/eb2f457a74f4acaffd9c5f206d93c488b442bfc8)。天体表示・ゲーム固有機能は対象外。OSM認証・書き込み、定期更新、Pages配信は設定と検証が完了するまで有効化しない。
+Engine固定参照: [1e8f95f](https://github.com/shuma-fujita/komorebi-engine/commit/1e8f95fcbc4238f693f27ad85a182c8270c7a17d)。天体表示・ゲーム固有機能は対象外。OSM認証・書き込み、定期更新、Pages配信は設定と検証が完了するまで有効化しない。
 
 静的確認: `node scripts/check-builder.mjs`（構文と相対importの存在のみ）。
 
@@ -38,10 +38,12 @@ Builderの表示・ワールド・A/B地図選択を保存・復元。OSM本番�
 
 テスト操作パネル設定をBuilder専用1キーに統合。旧キーは読み書き・削除しない。ミニマップと接続点表示も保存。実機確認待ち。
 
-Worldの固定コミット 98a3727c76dd523c6f01245449b5977d328552c2 に接続。共通地図読込・生成・ロゴ・OSM差分・localStorage管理パネルを参照し、編集固有処理はBuilderに保持。旧コピーは実機PASSまで残す。CIは固定Worldの地図を使用。実機未確認。
+Worldの固定コミット 1e8b623005c748090cae05b01ec37d1a9b0522af に接続。共通地図読込・生成・ロゴ・OSM差分・localStorage管理パネルを参照し、編集固有処理はBuilderに保持。旧コピーは実機PASSまで残す。CIは固定Worldの地図を使用。実機未確認。
 
 World共通化後の実機報告（Registryロゴ未表示、編集Before非表示）に対応。Registryの建物差し替えはWorldのremote-logo-geometryへ統一し、生成中の再評価と編集canvasの表示復元を修正。再実機確認待ち。
 
 Registryロゴの再検証: Playと同じ後着索引を地図生成中の各バッチに適用し、生成完了時にも再評価。取得を早期開始し、取得結果・描画反映をステータスへ出力。Before修正は実機PASS、Registry再確認待ち。
 
 Worldの共通ロゴ制御へ接続。地図生成・編集時の画像準備とロゴ差し替えに同一モジュールを使用。Before実機PASSの表示復元は維持。Registryは再実機確認待ち。
+
+共通物体配置へ移行。編集プレビューはWorldのobject-placementを参照し、Engine/World固定参照を統一。旧ローカルmap-builder・building-placementは参照確認後に削除する。実機未確認。
