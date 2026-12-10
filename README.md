@@ -11,3 +11,5 @@ Engine固定参照: [aeb84fc](https://github.com/shuma-fujita/komorebi-engine/co
 ## UI移行の修正方針
 
 旧Komorebiのパネル配置・タッチ操作・新旧地図A/B比較を維持する。独自矢印操作は廃止対象。Builderは固定の明るい簡易描画とし、太陽・月・大気・落ち影・森・NPCは対象外。既存の建物形状・ロゴ・編集機能は維持する。`komorebi3d/mock.html` は旧UIから不要部分を除いた確認用モック（3Dなし）。現行devへの接続は未完了。
+
+承認済みモック（ユーザー実機PASS）をdevへ接続。既存InvisibleTouchAdapterを移植、画面A/Bを個別描画・共通視点とした。固定無指向光の既定設定を維持。新旧生成の共有・旧操作の完全同等性・実機確認は残る。
