@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const b=readFileSync('komorebi3d/builder.js','utf8');
+const l=readFileSync('komorebi3d/maps/map-labels.js','utf8');
+const sync=b.slice(b.indexOf('function sync(){'),b.indexOf('function change(fn)'));
+assert(!sync.includes('await '));assert(sync.includes('view.setRenderMode(state.renderMode)'));assert(sync.includes('void target.load(config)'));
+assert(b.includes('finally{busy=false;sync();}'));
+assert(b.includes('mountGameScrollGuard(view)'));
+assert(l.includes('!viewportVisible'));assert(l.includes("host.querySelector('#panel-'+side.toLowerCase()+' > canvas')"));
+console.log('Builder viewport wiring regression check PASS');

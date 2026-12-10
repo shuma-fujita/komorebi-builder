@@ -79,3 +79,29 @@ export class InvisibleTouchAdapter {
   this.listeners=[];
  }
 }
+
+export function mountGameScrollGuard(view){
+const gameTouchIds=new Set();
+if(view){
+ const touchStart=event=>{
+  for(const touch of event.changedTouches)gameTouchIds.add(touch.identifier);
+ };
+ const touchMove=event=>{
+  if(!event.cancelable||!gameTouchIds.size)return;
+  for(const touch of event.changedTouches){
+   if(gameTouchIds.has(touch.identifier)){event.preventDefault();return;}
+  }
+ };
+ const touchEnd=event=>{
+  for(const touch of event.changedTouches)gameTouchIds.delete(touch.identifier);
+ };
+ for(const zone of [view.movePad,view.cameraPad])
+  zone.addEventListener('touchstart',touchStart,{passive:true});
+ document.addEventListener('touchmove',touchMove,{capture:true,passive:false});
+ document.addEventListener('touchend',touchEnd,{capture:true,passive:true});
+ document.addEventListener('touchcancel',touchEnd,{capture:true,passive:true});
+ window.addEventListener('blur',()=>gameTouchIds.clear());
+ window.addEventListener('pagehide',()=>gameTouchIds.clear());
+}
+
+}

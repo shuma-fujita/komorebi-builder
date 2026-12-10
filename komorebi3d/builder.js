@@ -15,7 +15,7 @@ import {priorityDistanceSq,comparePriority,shouldReprioritize} from './maps/map-
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
 import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
 import {applyOsmTagChanges} from './maps/osm-pending-changes.js';
-import {InvisibleTouchAdapter} from './builder-touch.js';
+import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/3d/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
@@ -26,6 +26,7 @@ const defaults={worldId:'matsudo',renderMode:'compare',screens:{A:{map:'old',eng
 let state=structuredClone(defaults),resume=oauthLoginResume,editorScreen=null;
 const poseState={x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0};
 const adapter=new InvisibleTouchAdapter(view.movePad,view.cameraPad),input=new InputManager(adapter);
+mountGameScrollGuard(view);
 const subscribers=new Set(),statusFields={};
 const api={getState:()=>({...state,status:statusFields}),subscribe:fn=>{subscribers.add(fn);return ()=>subscribers.delete(fn);}};
 function publish(id,value){statusFields[id]=value;for(const fn of subscribers)fn({type:'status',id,value});}
@@ -38,6 +39,7 @@ function makeScreen(screen){
 const filenameIndicator=createMapFilenameIndicator($('panel-'+screen.toLowerCase()));
 let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,labels,preview=null,edit=null,gesture={},frame=0,ready=false,busy=false;
 let activeSource=null,activeTile=null,activeBackend=null;
+let loadFailed=false;
 function captureLogin({environment,state,editor}){
  const game={world:'builder',screen,source:activeSource,tile:activeTile,backend:activeBackend,x:poseState.x,z:poseState.z,distance:poseState.distance,gesture};
  const ownerKey=edit?.building?edit.building.osmType+':'+edit.building.osmId:editor.ownerKey;
@@ -154,7 +156,7 @@ const drawItem=(geometry,id)=>({id,geometry,position:[0,0,0],yaw:0,opacity:1,vis
 function camera(){const {x,z,distance,yaw,pitch,altitude}=poseState;return {eye:[x+Math.sin(yaw)*distance,altitude+Math.tan(pitch)*distance,z+Math.cos(yaw)*distance],target:[x,altitude,z],fovDegrees:45,near:.1,far:2200};}
 function refreshPreview(draft=null){previewDone=new Set();preview=edit?.building?createBuildingEditorPreview(edit.building,edit.shops,createMeshGeometry,draft):null;}
 async function load(config){
- if(busy||edit)return;busy=true;ready=false;
+ if(busy||edit)return;busy=true;ready=false;loadFailed=false;
  try{
   labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
   canvas=view.replaceCanvas(screen);
@@ -164,6 +166,7 @@ async function load(config){
   await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});
   labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;gesture={};refreshPreview();onEdit(screen,open);},onEditorPreviewGesture:g=>{gesture=g;},onEditorDraftChange:refreshPreview,onOsmLoginRedirect:captureLogin,onReviewStorageChange:reviewChanged,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
   labels.setDebugAnchors(state.labelDebugVisible);
+  labels.setViewportVisible(isVisible(screen));
   ready=true;if(resume?.editor?.preview)restoreLogin();await prepareFacadeImageMetadata();
   const map=await loadMap({source,tileId:activeTile,onLog:status});
   filenameIndicator.setFilename(map.tileFilename);
@@ -185,8 +188,8 @@ async function load(config){
    if(step.type==='feature'&&performance.now()-started>=6){control={flush:true,playerX:poseState.x,playerZ:poseState.z};}
    if(step.type==='batch'||step.type==='preparation'||performance.now()-started>=6){await yieldFrame();started=performance.now();}
   }
- }catch(error){status('読み込み失敗: '+error.message);console.error(error);}
- finally{busy=false;}
+ }catch(error){ready=false;loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}
+ finally{busy=false;sync();}
 }
 function render(){
  if(!ready||!renderer||!isVisible(screen))return;
@@ -198,16 +201,25 @@ function render(){
   const items=active?[...active.meshes,...active.liveMeshes.values()].filter(g=>g&&visible(g)).map(g=>drawItem(g,g.id)):[];
   const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}renderer.render(createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items}),facades.prepare(active?.texturedFaces||[]));facades.releaseRetired();releaseRemovedGeometry();
   if(!edit)labels?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});
- }catch(error){ready=false;status('描画失敗: '+error.message);console.error(error);}
+ }catch(error){ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}
 }
 
-return {load,render,get busy(){return busy;},matches(c){return ready&&activeSource===c.map&&activeTile===c.tile&&activeBackend===c.engine;},tap(x,y){if(!ready||busy||edit)return false;const hit=labels?.hitTest(x,y);return hit?labels.openHit(hit):labels?.selectTappedBuildingAt(x,y);},debug(v){labels?.setDebugAnchors(v);},paint(){if(world?.ready)view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:world.mapFeatures,mapSpan:2000});}};
+return {load,render,get busy(){return busy;},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend===c.engine;},setVisible(value){labels?.setViewportVisible(value);},tap(x,y){if(!ready||busy||edit)return false;const hit=labels?.hitTest(x,y);return hit?labels.openHit(hit):labels?.selectTappedBuildingAt(x,y);},debug(v){labels?.setDebugAnchors(v);},paint(){if(world?.ready)view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:world.mapFeatures,mapSpan:2000});}};
 }
 const screens={A:makeScreen('A'),B:makeScreen('B')};
-let syncing=false,pending=false;
-async function sync(){
- if(syncing||editorScreen){pending=true;return;}syncing=true;
- try{do{pending=false;view.setRenderMode(state.renderMode);for(const screen of ['A','B']){if(!isVisible(screen))continue;const config={...state.screens[screen],tile:state.worldId==='free'?'-6_-4':'0_0'};if(state.worldId==='free')config.map='old';if(!screens[screen].matches(config))await screens[screen].load(config);if(editorScreen)break;}}while(pending&&!editorScreen&&['A','B'].some(s=>isVisible(s)&&!screens[s].matches({...state.screens[s],map:state.worldId==='free'?'old':state.screens[s].map,tile:state.worldId==='free'?'-6_-4':'0_0'})));}finally{syncing=false;}
+// Layout is synchronous; each screen owns its in-flight load. A stale request
+// finishes on its own screen, then the latest desired configuration is applied.
+function sync(){
+ view.setRenderMode(state.renderMode);
+ for(const screen of ['A','B'])screens[screen].setVisible(isVisible(screen));
+ if(editorScreen)return;
+ for(const screen of ['A','B']){
+  if(!isVisible(screen))continue;
+  const config={...state.screens[screen],tile:state.worldId==='free'?'-6_-4':'0_0'};
+  if(state.worldId==='free')config.map='old';
+  const target=screens[screen];
+  if(!target.busy&&!target.matches(config))void target.load(config);
+ }
 }
 function change(fn){if(editorScreen)return;fn();notify();void sync();}
 Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);Object.assign(poseState,{x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0});adapter.resetZoom();});},setWorld(v){change(()=>{state.worldId=v;poseState.x=poseState.z=0;});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){change(()=>state.screens[screen][setting]=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});

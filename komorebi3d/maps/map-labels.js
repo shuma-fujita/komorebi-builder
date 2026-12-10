@@ -31,7 +31,15 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
  host.appendChild(layer);
- const viewports=[...host.querySelectorAll('.view-panel > canvas')].map((canvas,i)=>({canvas,screen:i===0?'A':'B',items:[]})).filter(viewport=>screen===null||viewport.screen===screen);
+ const viewports=['A','B'].filter(side=>screen===null||side===screen).flatMap(side=>{
+  const canvas=host.querySelector('#panel-'+side.toLowerCase()+' > canvas');
+  return canvas?[{canvas,screen:side,items:[]}]:[];
+ });
+ let viewportVisible=true;
+ function setViewportVisible(value){
+  viewportVisible=Boolean(value);
+  if(!viewportVisible){for(const viewport of viewports)if(viewport.summary?.el)viewport.summary.el.style.display='none';debugSvg.replaceChildren();}
+ }
  let entries=[];
  let buildings=[];
  const buildingByKey=new Map(),labelByKey=new Map();
@@ -1151,7 +1159,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
   function update(camera,player){
   const empty={total:entries.length,inRange:0,inView:0,shown:0};
-  if(!camera||!layer.isConnected)return empty;
+  if(!camera||!layer.isConnected||!viewportVisible)return empty;
   if(editor||previewActive){
    for(const viewport of viewports){if(viewport.summary?.el)viewport.summary.el.style.display='none';}
    debugSvg.replaceChildren();
@@ -1309,5 +1317,5 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   openEditor(item,snapshot);
   return Boolean(editor);
  }
- return {restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,dispose(){closeEditor();layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();}};
+ return {setViewportVisible,restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,dispose(){closeEditor();layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();}};
 }
