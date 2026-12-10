@@ -1,7 +1,9 @@
 import {adaptiveNearPlane} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@eb2f457a74f4acaffd9c5f206d93c488b442bfc8/engine/graphics/renderer/AdaptiveNearPlane.js';
 import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@eb2f457a74f4acaffd9c5f206d93c488b442bfc8/engine/graphics/renderer/RendererFactory.js';
 import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@eb2f457a74f4acaffd9c5f206d93c488b442bfc8/engine/graphics/renderer/MeshRenderSnapshot.js';
-import {loadMap} from './maps/map-loader.js';
+import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from './maps/map-loader.js';
+import {createMapCoordinates} from './maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from './maps/map-filename-indicator.js';
 import {createMapBuildSteps,createLateLogoCandidateIndex} from './maps/map-builder.js?v=startup-direct-20261207';
 import {createMapLabels,oauthLoginResume} from './maps/map-labels.js';
@@ -28,9 +30,22 @@ const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A
 let state=restoreBuilderSettings(defaults),resume=oauthLoginResume,editorScreen=null,buildingTagHidden=false;
 let editorComparison=null,editorGesture={},editorDraftFrame=0,editorDraft=null,pendingDraft=null,editorVersion=0,editorModeBefore=null,editorDetails=null,editorRegistryDirty=false;
 const editorReadyLogos=new Set();
-const poseState={x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0};
+const defaultPose={x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0};
+const poseState={...defaultPose};
+let freeOpening=null,freeOpeningApplied=false;
 const adapter=new InvisibleTouchAdapter(view.movePad,view.cameraPad),input=new InputManager(adapter);
 mountGameScrollGuard(view);
+function resetWorldPose(){
+ Object.assign(poseState,defaultPose);adapter.resetZoom();freeOpeningApplied=false;
+ if(state.worldId==='free'&&freeOpening){Object.assign(poseState,freeOpening);freeOpeningApplied=true;}
+}
+function applyFreeOpening(map){
+ if(map.tile?.id!==FREE_TILE_ID)return;
+ const opening=uenoOpeningPose(map,createMapCoordinates(map.tile));
+ if(opening)freeOpening=opening;
+ if(state.worldId!=='free'||freeOpeningApplied||!opening)return;
+ Object.assign(poseState,opening);adapter.zoomFactor=opening.distance/160;freeOpeningApplied=true;
+}
 const subscribers=new Set(),statusFields={};
 const api={getState:()=>({...state,status:statusFields}),subscribe:fn=>{subscribers.add(fn);return ()=>subscribers.delete(fn);}};
 function publish(id,value){statusFields[id]=value;for(const fn of subscribers)fn({type:'status',id,value});}
@@ -89,7 +104,7 @@ let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,labels,edit=n
 let activeSource=null,activeTile=null,activeBackend=null,previewInitializing=null;
 let loadFailed=false;
 function captureLogin({environment,state,editor}){
- const game={world:'builder',screen,source:activeSource,tile:activeTile,backend:'A',renderMode:editorModeBefore||state.renderMode,x:poseState.x,z:poseState.z,distance:poseState.distance,gesture:editorGesture};
+ const game={world:'builder',screen,source:activeSource,tile:activeTile,backend:'A',renderMode:editorModeBefore||state.renderMode,x:poseState.x,z:poseState.z,distance:poseState.distance,yaw:poseState.yaw,pitch:poseState.pitch,altitude:poseState.altitude,gesture:editorGesture};
  const ownerKey=edit?.building?edit.building.osmType+':'+edit.building.osmId:editor.ownerKey;
  const savedEditor={...editor,ownerKey};
  if(!saveOsmLoginResume({environment,state,game,editor:savedEditor}))return false;
@@ -221,6 +236,7 @@ async function load(config){
   labels.setViewportVisible(isVisible(screen));labels.setPreviewActive(Boolean(editorScreen));
   ready=true;if(resume?.editor?.preview)restoreLogin();await prepareFacadeImageMetadata();
   const map=await loadMap({source,tileId:activeTile,onLog:status});
+  applyFreeOpening(map);
   filenameIndicator.setFilename(map.tileFilename);
   world={sourceMap:map,ready:false,meshes:[],texturedFaces:[],buildingSlices:new Map(),liveMeshes:new Map(),genericReady:new Map(),genericPending:new Map(),genericFallbacks:new Map(),genericLogoPriority:{centers:new Map()},mapFeatures:[],labels:[]};
   void loadLogoRegistryCatalog().then(()=>{registryDirty=true;}).catch(error=>console.warn('Registry unavailable',error));
@@ -291,15 +307,15 @@ function sync(){
  if(editorScreen){for(const screen of ['A','B'])void screens[screen].ensureEditorRenderer();return;}
  for(const screen of ['A','B']){
   if(!isVisible(screen))continue;
-  const config={...state.screens[screen],tile:state.worldId==='free'?'-6_-4':'0_0'};
+  const config={...state.screens[screen],tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};
   if(state.worldId==='free')config.map='old';
   const target=screens[screen];
   if(!target.busy&&!target.matches(config))void target.load(config);
  }
 }
 function change(fn){if(editorScreen)return;fn();saveBuilderSettings(state);notify();void sync();}
-Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);Object.assign(poseState,{x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0});adapter.resetZoom();});},setWorld(v){change(()=>{state.worldId=v;poseState.x=poseState.z=0;});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){if(setting==='map')change(()=>state.screens[screen].map=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});
-if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=g.tile==='-6_-4'?'free':'matsudo';if(['old','new'].includes(g.source))state.screens[screen].map=g.source;if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;}}else resume=null;
+Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);resetWorldPose();});},setWorld(v){if(!['matsudo','free'].includes(v))return;change(()=>{if(state.worldId!==v){state.worldId=v;resetWorldPose();clearTappedBuildings();}});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){if(setting==='map')change(()=>state.screens[screen].map=value);},setMapVisible(v){state.mapVisible=v;view.setMapVisible(v);notify();},setLabelDebugVisible(v){state.labelDebugVisible=v;for(const s of Object.values(screens))s.debug(v);notify();}});
+if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=g.tile===FREE_TILE_ID?'free':'matsudo';if(['old','new'].includes(g.source))state.screens[screen].map=g.source;if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;for(const key of ['yaw','pitch','altitude'])if(Number.isFinite(g[key]))poseState[key]=g[key];freeOpeningApplied=state.worldId==='free';}}else resume=null;
 mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelector('[data-panel-id="runtime"]'),api);mountLocalStorageManager(document);mountDefaultPanelLayoutEditor(document);
 // Preserve upstream building selection, shared suppression and label editing.
 function setBuildingTagHidden(value){
@@ -350,6 +366,6 @@ function tick(now){requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,
  if(!editorScreen){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;const {yaw,pitch}=poseState,forward=commands.moveY*Math.cos(pitch);poseState.x=clamp(poseState.x+(commands.moveX*Math.cos(yaw)+forward*Math.sin(yaw))*80*dt,-1000,1000);poseState.z=clamp(poseState.z+(-commands.moveX*Math.sin(yaw)+forward*Math.cos(yaw))*80*dt,-1000,1000);poseState.altitude=clamp(poseState.altitude+Math.sin(pitch)*commands.moveY*80*dt,0,500);}
  if(editorScreen)try{refreshEditorLogos();}catch(error){console.warn('Editor logo update failed',error);}
  for(const screen of ['A','B'])if(isVisible(screen)){screens[screen].render();if(state.mapVisible&&now-lastStatus>250)screens[screen].paint();}
- if(now-lastStatus>250){lastStatus=now;publish('pos','X '+poseState.x.toFixed(1)+' / Z '+poseState.z.toFixed(1));publish('fps','FPS '+Math.round(1/Math.max(.001,dt)));publish('map-source-status','🗺️ '+(state.worldId==='free'?'フリー':'松戸'));}
+ if(now-lastStatus>250){lastStatus=now;publish('pos','X '+poseState.x.toFixed(1)+' / Z '+poseState.z.toFixed(1));publish('fps','FPS '+Math.round(1/Math.max(.001,dt)));publish('map-source-status','🗺️ '+(state.worldId==='free'?'フリー（上野）':'松戸'));}
 }
 publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL');requestAnimationFrame(tick);void sync();
