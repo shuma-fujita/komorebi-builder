@@ -1,10 +1,10 @@
 // Scene-only update for successfully saved production OSM tags.
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
-import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
-import {buildMap} from './map-builder.js?v=startup-direct-20261207';
-import {createMapCoordinates} from './map-coordinates.js?v=wgs84-grid-20261210';
-import {matchLogoBuildings} from '../objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
-import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from './map-occupants.js?v=shared-outside-1m-20261119';
+import {measureStartup} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/startup-profile.js?v=registry-batch-20261207';
+import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/map-builder.js?v=production-share-3';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {matchLogoBuildings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
+import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@599da90021c7259e06038f5be90a84e8899525eb/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
 const facilities=['shop','amenity','tourism','office','leisure','healthcare'];
 let revision=0;
 const keyOf=e=>e.type+'/'+e.id;
