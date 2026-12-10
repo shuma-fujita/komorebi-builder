@@ -2,18 +2,62 @@ import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-
 import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/3d/renderer/MeshRenderSnapshot.js';
 import {loadMap} from './maps/map-loader.js';
 import {createMapBuildSteps,createLateLogoCandidateIndex} from './maps/map-builder.js';
-import {createMapLabels} from './maps/map-labels.js';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js';
 import {createBuildingEditorPreview,buildingEditorCamera,applyBuildingEditorPreviewLogos} from './maps/building-editor-preview.js';
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from './maps/map-facade-textures.js';
 import {createLogoWorkQueue} from './maps/logo-work-queue.js';
-import {refreshRemoteLogoBuilding} from './maps/map-live-osm-changes.js';
+import {refreshRemoteLogoBuilding,patchLiveGeofabrikMap} from './maps/map-live-osm-changes.js';
 import {enqueueRemoteLogoCandidate,advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from './maps/remote-logo-queue.js';
 import {loadLogoRegistryCatalog,subscribeLogoRegistryEntries,registryImageError} from './maps/logo-registry-source.js';
 import {loadWikidataLogo} from './maps/wikidata-logo.js';
 import {priorityDistanceSq,comparePriority} from './maps/map-priority.js';
+import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
+import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
+import {applyOsmTagChanges} from './maps/osm-pending-changes.js';
 const $=id=>document.getElementById(id);
 const host=$('surface'),button=$('load');
 let canvas=$('map'),renderer,facades,labels,objects=[],faces=[],preview=null,edit=null,gesture={},frame=0,ready=false,busy=false;
+let resume=oauthLoginResume,activeSource=null,activeTile=null,activeBackend=null;
+function captureLogin({environment,state,editor}){
+ const game={world:'builder',source:activeSource,tile:activeTile,backend:activeBackend,x,z,distance,gesture};
+ const ownerKey=edit?.building?edit.building.osmType+':'+edit.building.osmId:editor.ownerKey;
+ const savedEditor={...editor,ownerKey};
+ if(!saveOsmLoginResume({environment,state,game,editor:savedEditor}))return false;
+ try{
+  const preview=captureOsmEditorPreviewSource(edit);
+  if(isOsmEditorPreviewSource(preview,ownerKey))saveOsmLoginResume({environment,state,game,editor:{...savedEditor,preview}});
+ }catch(error){console.warn('Optional OAuth preview capture failed',error);}
+ return true;
+}
+function restoreLogin(){
+ if(!resume||resume.game?.world!=='builder'||resume.editor?.mapSource!==activeSource)return;
+ const saved=resume;
+ if(labels.restoreEditor(saved.editor)){gesture=saved.game.gesture||{};resume=null;status('OSMログイン前の編集状態を復元しました');}
+}
+function reviewChanged({review}){
+ const type=review.osm.type,id=String(review.osm.id);
+ labels?.refreshPendingTags();labels?.refreshPendingTenants();
+ if(activeSource!=='new'||activeTile!=='0_0'||!world?.ready)return {applied:false,reason:'新2kmの再読み込み時に反映します'};
+ const map=world.sourceMap,key=type+'/'+id;
+ const element=map.elements.find(e=>e.type===type&&String(e.id)===id);
+ if(!element)return {applied:false,reason:'対象要素が地図にありません'};
+ const originals=map.reviewStorageOriginalTags;
+ if(!(originals instanceof Map))return {applied:false,reason:'元タグの保管先がありません'};
+ const saved=getOsmReviewStorageCheck(type,id);
+ if(saved&&!originals.has(key))originals.set(key,{...element.tags});
+ const original=originals.get(key);
+ if(!saved&&!original)return {applied:true,rebuiltBuildings:0};
+ if(saved?.osmVersion!=null&&Number(element.version)>saved.osmVersion)return {applied:false,reason:'地図の方が新しい'};
+ const target=saved?applyOsmTagChanges(original||element.tags||{},saved.changes):{...original};
+ const current=element.tags||{},changes={};
+ for(const name of new Set([...Object.keys(current),...Object.keys(target)]))
+  if(current[name]!==target[name])changes[name]=Object.hasOwn(target,name)?target[name]:null;
+ const version=saved?.osmVersion??element.version;
+ if(!Object.keys(changes).length&&Number(version)===Number(element.version))return {applied:true,rebuiltBuildings:0};
+ const result=patchLiveGeofabrikMap(world,{type,id,version,changes},createMeshGeometry);
+ if(result.applied){registryDirty=true;labels.reconcileLabels(world.labels);labels.setBuildingFeatures(world.mapFeatures);}
+ return result;
+}
 let world=null,registryDirty=false,previewDone=new Set();
 const wikiFailed=new Set();
 const failed=id=>id.startsWith('registry:')?Boolean(registryImageError(id)):wikiFailed.has(id);
@@ -81,19 +125,20 @@ async function load(){
   labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;
   const next=canvas.cloneNode(false);canvas.replaceWith(next);canvas=next;bindCanvas();
   objects=[];faces=[];world=null;registryDirty=true;preview=null;x=0;z=0;distance=160;
-  const source=$('source').value;
+  const source=activeSource=$('source').value;activeTile=$('tile').value;activeBackend=$('backend').value;
+  if(resume?.game?.world==='builder'){const g=resume.game;if([g.x,g.z,g.distance].every(Number.isFinite)){x=Math.max(-1000,Math.min(1000,g.x));z=Math.max(-1000,Math.min(1000,g.z));distance=Math.max(15,Math.min(800,g.distance));}}
   renderer=await createRenderer($('backend').value,{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});
-  labels=createMapLabels(host,{screen:'A',mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;gesture={};refreshPreview();button.disabled=busy||open;},onEditorPreviewGesture:g=>{gesture=g;},onEditorDraftChange:refreshPreview});
-  ready=true;await prepareFacadeImageMetadata();
-  const map=await loadMap({source,tileId:$('tile').value,onLog:status});
+  labels=createMapLabels(host,{screen:'A',mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;gesture={};refreshPreview();button.disabled=busy||open;},onEditorPreviewGesture:g=>{gesture=g;},onEditorDraftChange:refreshPreview,onOsmLoginRedirect:captureLogin,onReviewStorageChange:reviewChanged,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
+  ready=true;if(resume?.editor?.preview)restoreLogin();await prepareFacadeImageMetadata();
+  const map=await loadMap({source,tileId:activeTile,onLog:status});
   world={sourceMap:map,ready:false,meshes:[],texturedFaces:[],buildingSlices:new Map(),liveMeshes:new Map(),genericReady:new Map(),genericPending:new Map(),genericFallbacks:new Map(),genericLogoPriority:{centers:new Map()},mapFeatures:[],labels:[]};
   void loadLogoRegistryCatalog().then(()=>{registryDirty=true;}).catch(error=>console.warn('Registry unavailable',error));
   const steps=createMapBuildSteps(map,{halfSize:1000,timeBatched:true,splitPreparation:true});
   let control,started=performance.now(),index=0;
   for(;;){
    const result=steps.next(control);control=undefined;
-   if(result.done){world.ready=true;world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.setLabels(result.value.labels);labels.setBuildingFeatures(result.value.mapFeatures);status('地図生成完了: '+result.value.counts.buildings+' 建物');break;}
+   if(result.done){world.ready=true;world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.setLabels(result.value.labels);labels.setBuildingFeatures(result.value.mapFeatures);status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();resume=null;break;}
    const step=result.value;
    if(step.type==='batch'){
     const offset=world.meshes.length;
@@ -120,4 +165,8 @@ function render(){
  }catch(error){ready=false;status('描画失敗: '+error.message);console.error(error);}
 }
 document.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('click',()=>{if(edit)return;switch(b.dataset.move){case 'left':x-=20;break;case 'right':x+=20;break;case 'forward':z-=20;break;case 'back':z+=20;break;case 'near':distance/=1.2;break;case 'far':distance*=1.2;break;}x=Math.max(-1000,Math.min(1000,x));z=Math.max(-1000,Math.min(1000,z));distance=Math.max(15,Math.min(800,distance));}));
+if(resume?.game?.world==='builder'){
+ const g=resume.game;
+ for(const [id,value] of [['source',g.source],['tile',g.tile],['backend',g.backend]])if([...$(id).options].some(o=>o.value===value))$(id).value=value;
+}else resume=null;
 button.addEventListener('click',load);requestAnimationFrame(render);load();
