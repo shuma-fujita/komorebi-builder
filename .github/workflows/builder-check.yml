@@ -1,4 +1,4 @@
-name: Builder static checks
+name: Builder static and map checks
 on:
   push:
     branches: [main]
@@ -15,3 +15,19 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax and local imports
         run: node scripts/check-builder.mjs
+      - name: Checkout pinned Engine for offline map tests
+        uses: actions/checkout@v4
+        with:
+          repository: shuma-fujita/komorebi-engine
+          ref: aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e
+          path: .engine-ci
+          persist-credentials: false
+      - name: Validate and generate all four map snapshots
+        run: node --max-old-space-size=4096 scripts/test-map-build.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install map export test dependencies
+        run: python -m pip install osmium pyproj shapely ijson
+      - name: Run existing map export and tile split tests
+        run: python -m unittest discover -s komorebi3d/maps/tests -v
