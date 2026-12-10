@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const read=p=>readFileSync('komorebi3d/'+p,'utf8');
+const read=p=>readFileSync((p.startsWith('objects/')?'.world-ci/':'')+'komorebi3d/'+p,'utf8');
 const b=read('builder.js');
 for(const [path,pattern] of [
  ['builder.js',/map-facade-textures\.js\?v=startup-direct-20261207/],

@@ -13,11 +13,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: shuma-fujita/komorebi-world
+          ref: 599da90021c7259e06038f5be90a84e8899525eb
+          path: .world-ci
+          persist-credentials: false
       - name: Check JavaScript syntax and local imports
         run: node scripts/check-builder.mjs
       - run: node scripts/test-viewport-wiring.mjs
       - run: node scripts/test-tap-logo-wiring.mjs
-      - run: node --experimental-default-type=module scripts/test-builder-storage.mjs
+      - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-builder-storage.mjs
       - name: Checkout pinned Engine for offline map tests
         uses: actions/checkout@v4
         with:
@@ -26,7 +32,7 @@ jobs:
           path: .engine-ci
           persist-credentials: false
       - name: Validate and generate all four map snapshots
-        run: node --max-old-space-size=4096 scripts/test-map-build.mjs
+        run: node --max-old-space-size=4096 --import ./scripts/world-deps.mjs scripts/test-map-build.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
