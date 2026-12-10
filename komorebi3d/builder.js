@@ -1,6 +1,7 @@
 import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/3d/renderer/RendererFactory.js';
 import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@aeb84fc88f3e60c9c5a0717815ab2dd5e3a3551e/engine/3d/renderer/MeshRenderSnapshot.js';
 import {loadMap} from './maps/map-loader.js';
+import {createMapFilenameIndicator} from './maps/map-filename-indicator.js';
 import {createMapBuildSteps,createLateLogoCandidateIndex} from './maps/map-builder.js';
 import {createMapLabels,oauthLoginResume} from './maps/map-labels.js';
 import {createBuildingEditorPreview,buildingEditorCamera,applyBuildingEditorPreviewLogos} from './maps/building-editor-preview.js';
@@ -34,6 +35,7 @@ function isVisible(screen){return state.renderMode==='compare'||state.renderMode
 function onEdit(screen,open){if(open){editorScreen=screen;input.pause();}else if(editorScreen===screen){editorScreen=null;input.resume();sync();}}
 const controls=document.querySelector('#test-ops-panel');
 function makeScreen(screen){
+const filenameIndicator=createMapFilenameIndicator($('panel-'+screen.toLowerCase()));
 let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,labels,preview=null,edit=null,gesture={},frame=0,ready=false,busy=false;
 let activeSource=null,activeTile=null,activeBackend=null;
 function captureLogin({environment,state,editor}){
@@ -156,13 +158,15 @@ async function load(config){
  try{
   labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
   canvas=view.replaceCanvas(screen);
-  world=null;registryDirty=true;preview=null;
+  world=null;registryDirty=true;preview=null;filenameIndicator.setFilename('');
   const source=activeSource=config.map;activeTile=config.tile;activeBackend=config.engine;
   renderer=await createRenderer(activeBackend,{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});
   labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;gesture={};refreshPreview();onEdit(screen,open);},onEditorPreviewGesture:g=>{gesture=g;},onEditorDraftChange:refreshPreview,onOsmLoginRedirect:captureLogin,onReviewStorageChange:reviewChanged,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
+  labels.setDebugAnchors(state.labelDebugVisible);
   ready=true;if(resume?.editor?.preview)restoreLogin();await prepareFacadeImageMetadata();
   const map=await loadMap({source,tileId:activeTile,onLog:status});
+  filenameIndicator.setFilename(map.tileFilename);
   world={sourceMap:map,ready:false,meshes:[],texturedFaces:[],buildingSlices:new Map(),liveMeshes:new Map(),genericReady:new Map(),genericPending:new Map(),genericFallbacks:new Map(),genericLogoPriority:{centers:new Map()},mapFeatures:[],labels:[]};
   void loadLogoRegistryCatalog().then(()=>{registryDirty=true;}).catch(error=>console.warn('Registry unavailable',error));
   const steps=createMapBuildSteps(map,{halfSize:1000,timeBatched:true,splitPreparation:true});
