@@ -20,9 +20,7 @@ import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSourc
 import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
 import {applyOsmTagChanges,recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js?v=unified-test-settings-20261210';
-import {createBuilderEditorPreview} from './maps/builder-editor-preview-session.js';
-import {createBuilderEditorLayer} from './maps/builder-editor-layer.js';
-import {mountBuilderTap} from './maps/builder-tap.js';
+import {mountBuilderEditor} from './maps/builder-editor-connection.js';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@823efbbd31c247d74fc5aa11541d6bed9ff13bcb/engine/controller/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=builder-minimap-20261210';
@@ -55,17 +53,19 @@ function publish(id,value){statusFields[id]=value;for(const fn of subscribers)fn
 function report(screen,s){publish(screen==='A'?'ea':'eb','画面'+screen+'：'+s);}
 function notify(){for(const fn of subscribers)fn({type:'state'});}
 function isVisible(screen){return state.renderMode==='compare'||state.renderMode===screen;}
-const editorPreview=createBuilderEditorPreview({
+const screens={};
+const editorConnection=mountBuilderEditor({createLabels:createMapLabels,previewOptions:{
  createPreview:(building,shops,draft)=>createBuildingEditorPreview(building,shops,createMeshGeometry,draft),
  applyLogos:(preview,ids)=>applyBuildingEditorPreviewLogos(preview,ids,createMeshGeometry),
  preloadLogo:id=>['A','B'].map(side=>screens[side].preloadEditorLogo(id)).every(Boolean),
  subscribeRegistry:subscribeLogoRegistryEntries,requestFrame:requestAnimationFrame.bind(window),cancelFrame:cancelAnimationFrame.bind(window)
-});
+},tapOptions:{view,screens,isVisible,isEditorOpen:()=>Boolean(editorScreen),getCameraPointerCount:()=>adapter.cameraPointers.size,setBuildingTagHidden,clearTappedBuildings},canDetach:()=>Object.values(screens).every(s=>!s.busy)});
+const editorPreview=editorConnection.preview;
 function onEdit(screen,open,details=null){
  if(open){
   if(editorScreen)return;
   editorScreen=screen;
-  editorModeBefore=state.renderMode;input.pause();builderTap.clear();
+  editorModeBefore=state.renderMode;input.pause();editorConnection.clearTap();
   editorPreview.open(details);
   state.renderMode='compare';notify();sync();
  }else if(editorScreen===screen){
@@ -79,7 +79,7 @@ const panel=$('panel-'+screen.toLowerCase());
 const filenameIndicator=createMapFilenameIndicator(panel);
 const frameRate=createFrameRateMeter(createFrameRateIndicator(panel).setFps);
 let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,edit=null,frame=0,ready=false,busy=false;
-const editorLayer=createBuilderEditorLayer(createMapLabels);
+const editorLayer=editorConnection.layers[screen];
 let activeSource=null,activeTile=null,activeBackend=null,previewInitializing=null;
 let loadFailed=false,loadController=null;
 function desiredConfig(){return {map:state.worldId==='free'?'old':state.screens[screen].map,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};}
@@ -233,7 +233,7 @@ function render(now){
 
 return {load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){if(!value)frameRate.reset();editorLayer.current?.setViewportVisible(value&&(Boolean(editorScreen)||isCurrentMap()));editorLayer.current?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?editorLayer.current?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?editorLayer.current?.scrollPaneAt(x,y):null;},openHit(hit){return editorLayer.current?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(editorLayer.current?.selectTappedBuildingAt(x,y));},isTagHidden(){return editorLayer.current?.isTagHidden()??buildingTagHidden;},setTagHidden(v){editorLayer.current?.setTagHidden(v);},clearTappedBuilding(){editorLayer.current?.clearTappedBuilding();},debug(v){editorLayer.current?.setDebugAnchors(v);},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
-const screens={A:makeScreen('A'),B:makeScreen('B')};
+Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
 function syncReviewStorage(change){
  let result={applied:false,reason:'新2kmの再読み込み時に反映します'},error=null;
  for(const screen of Object.values(screens)){
@@ -283,7 +283,6 @@ function setBuildingTagHidden(value){
  for(const screen of Object.values(screens))screen.setTagHidden(buildingTagHidden);
 }
 function clearTappedBuildings(){for(const screen of Object.values(screens))screen.clearTappedBuilding();}
-const builderTap=mountBuilderTap({view,screens,isVisible,isEditorOpen:()=>Boolean(editorScreen),getCameraPointerCount:()=>adapter.cameraPointers.size,setBuildingTagHidden,clearTappedBuildings});
 let last=performance.now(),lastStatus=0;
 function tick(now){requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,.05);last=now;
  if(!editorScreen){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;const {yaw,pitch}=poseState,forward=commands.moveY*Math.cos(pitch);poseState.x=clamp(poseState.x+(commands.moveX*Math.cos(yaw)+forward*Math.sin(yaw))*80*dt,-1000,1000);poseState.z=clamp(poseState.z+(-commands.moveX*Math.sin(yaw)+forward*Math.cos(yaw))*80*dt,-1000,1000);poseState.altitude=clamp(poseState.altitude+Math.sin(pitch)*commands.moveY*80*dt,0,500);}

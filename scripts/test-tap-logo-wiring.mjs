@@ -10,7 +10,7 @@ for(const [path,pattern] of [
  ['builder.js',/map-logo-controller\.js/]
 ])assert.match(read(path),pattern,path);
 const tap=read('maps/builder-tap.js');
-assert(b.includes('mountBuilderTap({view,screens,isVisible'));
+assert(b.includes('mountBuilderEditor({createLabels:createMapLabels,previewOptions:'));
 assert(tap.includes('setBuildingTagHidden(true)'));
 assert(b.includes('editorLayer.current.setTagHidden(buildingTagHidden)'));
 assert(tap.includes('screens[side].select(e.clientX,e.clientY)'));
@@ -63,3 +63,26 @@ function checkLayer(factory,assert){
 }
 checkLayer(createBuilderEditorLayer,(ok,msg)=>assert.ok(ok,msg));
 console.log('Builder editor layer lifecycle checks PASS');
+
+const asModule=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+const connectionSource=read('maps/builder-editor-connection.js').replace('./builder-editor-layer.js',asModule(layerSource)).replace('./builder-editor-preview-session.js',asModule(read('maps/builder-editor-preview-session.js'))).replace('./builder-tap.js',asModule(tap));
+const {mountBuilderEditor}=await import(asModule(connectionSource));
+function checkConnection(factory,assert,makeZone,fire){
+ let closed=0,unsubscribed=0,selects=0,open=false,hostIdle=true;
+ const screen={hit:()=>null,pane:()=>false,select:()=>{selects++;return false;},isTagHidden:()=>false,clearTappedBuilding(){}};
+ const view={movePad:makeZone(),cameraPad:makeZone()};
+ const args={createLabels:()=>({dispose(){closed++;}}),previewOptions:{createPreview:()=>({logoCandidates:[]}),applyLogos(){},preloadLogo:()=>false,subscribeRegistry:()=>()=>{unsubscribed++;},requestFrame:()=>1,cancelFrame(){}},tapOptions:{view,screens:{A:screen,B:screen},isVisible:s=>s==='B',isEditorOpen:()=>open,getCameraPointerCount:()=>0,setBuildingTagHidden(){},clearTappedBuildings(){}},canDetach:()=>hostIdle};
+ const click=()=>{fire(view.cameraPad,'pointerdown');fire(view.cameraPad,'pointerup');};
+ let connection=factory(args);
+ connection.layers.A.attach(null,{});connection.layers.B.attach(null,{});
+ click();assert(selects===1,'tap connected');
+ open=true;assert(connection.dispose()===false&&closed===0,'open editor blocks detach');
+ open=false;hostIdle=false;assert(connection.dispose()===false&&unsubscribed===0,'busy host blocks detach');
+ hostIdle=true;assert(connection.dispose()===true&&closed===2&&unsubscribed===1,'idle detach releases both layers and preview');
+ click();assert(selects===1,'detached tap ignored');
+ assert(connection.dispose()===true&&closed===2&&unsubscribed===1,'idempotent detach');
+ connection=factory(args);click();assert(selects===2,'fresh mount');
+ assert(connection.dispose()===true&&unsubscribed===2,'second detach');
+}
+checkConnection(mountBuilderEditor,(ok,msg)=>assert.ok(ok,msg),()=>new EventTarget(),(target,type)=>{const event=new Event(type);Object.assign(event,{pointerId:1,isPrimary:true,pointerType:'touch',button:0,clientX:10,clientY:10});target.dispatchEvent(event);});
+console.log('Builder integrated editor connection checks PASS');
