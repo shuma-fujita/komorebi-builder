@@ -1,4 +1,4 @@
-import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/frame-rate-indicator.js';
+import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e61e409ea77003442d3a5e0873307cc8e9bb1dd/komorebi3d/frame-rate-indicator.js';
 import {mountTestControlsPanel,mountMockTouchInput} from './dev-panel-components.js?v=shop-list-desc-mock-20261119';
 /* Mock-only: reflect the display mode in the black game surface. */
 function renderFauxGame(state){
