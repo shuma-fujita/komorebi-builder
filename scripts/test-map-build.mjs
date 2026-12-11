@@ -6,15 +6,15 @@ import {pathToFileURL} from 'node:url';
 
 // Use the exact independent Engine revision in CI, without fetching runtime
 // CDN URLs or rewriting production source. Unexpected remote imports fail.
-const prefix='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@9cc0dc077e16da0ddb24cb03c49d23f3878b6f84/';
+const prefix='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@19bb795e1c552e228dc32c99241cd52db3e94c74/';
 registerHooks({resolve(specifier,context,next){
  if(specifier.startsWith(prefix)){
   return next(pathToFileURL(join(process.cwd(),'.engine-ci',specifier.slice(prefix.length))).href,context);
  }
  return next(specifier,context);
 }});
-const {createMapBuildSteps}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/map-builder.js?v=production-share-3');
-const {createMapCoordinates}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210');
+const {createMapBuildSteps}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/map-builder.js?v=production-share-3');
+const {createMapCoordinates}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210');
 const {createMeshGeometry}=await import('../.engine-ci/engine/graphics/renderer/MeshRenderSnapshot.js');
 const {uenoOpeningPose}=await import('../komorebi3d/builder-opening-view.js');
 const read=p=>JSON.parse(readFileSync(p,'utf8'));

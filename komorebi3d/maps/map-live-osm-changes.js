@@ -1,11 +1,11 @@
-import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/remote-logo-geometry.js';
+import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/remote-logo-geometry.js';
 // Scene-only update for successfully saved production OSM tags.
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
-import {measureStartup} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/startup-profile.js?v=registry-batch-20261207';
-import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
-import {matchLogoBuildings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
-import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
+import {measureStartup} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/startup-profile.js?v=registry-batch-20261207';
+import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/map-builder.js?v=production-share-3';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {matchLogoBuildings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
+import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
 const facilities=['shop','amenity','tourism','office','leisure','healthcare'];
 let revision=0;
 const keyOf=e=>e.type+'/'+e.id;
@@ -173,4 +173,4 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
 // wall must be cut out under successful image facades (as local PNGs already
 // do), otherwise Safari depth precision causes Z-fighting. Rebuild only the
 // affected building's wall shell, without touching other tenants' UV faces.
-export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5c197bc026aaa174bf1a727bde6c51a6885defc6/komorebi3d/maps/remote-logo-geometry.js';
+export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6724242e0360aba441dbca951a245db4e86694a1/komorebi3d/maps/remote-logo-geometry.js';
