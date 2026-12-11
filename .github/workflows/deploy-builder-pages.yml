@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: shuma-fujita/komorebi-world
+          ref: c235e5e3f67e6a377457597ae648a5fb8dc90c90
+          path: .world-ci
+          persist-credentials: false
       - run: node scripts/check-builder.mjs
       - run: node scripts/test-viewport-wiring.mjs
       - run: node scripts/test-tap-logo-wiring.mjs
@@ -27,7 +33,7 @@ jobs:
           OSM_PRODUCTION_CLIENT_ID: ${{ secrets.OSM_PRODUCTION_CLIENT_ID }}
         run: |
           mkdir -p _site
-          cp -a komorebi3d _site/
+          cp -a komorebi3d index.html .nojekyll _site/
           node scripts/write-osm-test-oauth-config.mjs _site/komorebi3d/maps/osm-test-client-config.js
           node scripts/write-osm-production-oauth-config.mjs _site/komorebi3d/maps/osm-production-client-config.js
           node --input-type=module --check < _site/komorebi3d/maps/osm-test-client-config.js
