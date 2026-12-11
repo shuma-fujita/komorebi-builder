@@ -1,3 +1,4 @@
+import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3ee21a7a96ab4c897553df5620913fb5c1739021/komorebi3d/frame-rate-indicator.js';
 import {mountTestControlsPanel,mountMockTouchInput} from './dev-panel-components.js?v=shop-list-desc-mock-20261119';
 /* Mock-only: reflect the display mode in the black game surface. */
 function renderFauxGame(state){
@@ -16,6 +17,7 @@ function renderFauxGame(state){
   const sm=document.createElement('small');
   sm.textContent='WebGL'+' / '+names.map[state.screens[s].map];
   body.appendChild(sm);v.append(tag,body);surface.appendChild(v);
+  createFrameRateIndicator(v).setFps(60);
  }
 }
 (function(){
