@@ -1,0 +1,47 @@
+name: Deploy Builder Pages (OAuth config from Secret)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: builder-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/check-builder.mjs
+      - run: node scripts/test-viewport-wiring.mjs
+      - run: node scripts/test-tap-logo-wiring.mjs
+      - name: Prepare public artifact
+        env:
+          OSM_TEST_CLIENT_ID: ${{ secrets.OSM_TEST_CLIENT_ID }}
+          OSM_PRODUCTION_CLIENT_ID: ${{ secrets.OSM_PRODUCTION_CLIENT_ID }}
+        run: |
+          mkdir -p _site
+          cp -a komorebi3d _site/
+          node scripts/write-osm-test-oauth-config.mjs _site/komorebi3d/maps/osm-test-client-config.js
+          node scripts/write-osm-production-oauth-config.mjs _site/komorebi3d/maps/osm-production-client-config.js
+          node --input-type=module --check < _site/komorebi3d/maps/osm-test-client-config.js
+          node --input-type=module --check < _site/komorebi3d/maps/osm-production-client-config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

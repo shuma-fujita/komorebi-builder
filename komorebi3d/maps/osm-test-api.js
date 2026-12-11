@@ -4,7 +4,7 @@ import {parseOsmElement,buildOsmChangeComment,makeChangesetXml as sharedChangese
 import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=server-result-20261126';
 import {createOsmApi} from './osm-api.js?v=step4-20261126';
 export {buildOsmChangeComment};
-import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=step3-20261126';
+import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=builder-oauth-v1';
 import {createOsmOAuth} from './osm-oauth.js?v=oauth-resume-20261206';
 export const OSM_TEST_ORIGIN=OSM_TEST.origin;
 const testApi=createOsmApi(OSM_TEST);
@@ -16,7 +16,7 @@ export const OSM_TEST_REDIRECT_URI=OSM_TEST.redirectUri;
 
 // Keep the public TEST interface and existing session keys unchanged.
 const testOAuth=createOsmOAuth(OSM_TEST,{
- loadClientId:async()=> (await import('./osm-test-client-config.js?v=lazy-oauth-config-20261121')).OSM_TEST_CLIENT_ID,
+ loadClientId:async()=> (await import('./osm-test-client-config.js?v=builder-oauth-v1')).OSM_TEST_CLIENT_ID,
  configError:'KomorebiのOAuth設定が未完了です。管理者がGitHub Actions Secret「OSM_TEST_CLIENT_ID」を設定し、Pagesの公開元をGitHub Actionsへ切り替えてください。',
  loginRequiredError:'先にテストサーバーでOAuth認証してください。'
 });
