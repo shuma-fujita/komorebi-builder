@@ -31,9 +31,9 @@ const fire=(type,x=10,id=1)=>{const e=new Event(type);Object.assign(e,{pointerId
 const click=()=>{fire('pointerdown');fire('pointerup');};
 screen.openHit=()=>{opens++;};
 let connection=mountBuilderTap(args);
-click();assert.equal(selects,1);assert.equal(hidden,false);
+click();assert.equal(selects,1);assert.equal(hidden,false);assert.equal(clears,1);
 selected=false;click();assert.equal(hidden,true);assert.equal(selects,2);
-fire('pointerdown');fire('pointermove',30);fire('pointerup',30);assert.equal(selects,2);assert.equal(clears,1);
+fire('pointerdown');fire('pointermove',30);fire('pointerup',30);assert.equal(selects,2);assert.equal(clears,2);
 open=true;click();assert.equal(selects,2);open=false;
 hit={};click();assert.equal(opens,1);assert.equal(selects,2);hit=null;
 pinch=2;click();assert.equal(selects,2);pinch=0;
