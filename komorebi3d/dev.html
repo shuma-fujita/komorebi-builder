@@ -560,4 +560,15 @@ button.panel-add-button{color:var(--g-accent)}
 <p id="storage-feedback" class="storage-feedback" role="status" aria-live="polite"></p>
 <p class="storage-panel-footer">削除は各キーごとに2段階で確認します。設定やOSMタグ変更のキーを削除すると表示に影響する場合があります。変更が反映されないときはページを再読み込みしてください。</p>
 <div id="storage-help-overlay" class="panel-help-overlay storage-help-overlay" role="tooltip" hidden><div class="panel-help-label storage-help-label">🗄️ localStorage管理</div></div>
-</section></div></div></div></div><script type="module" src="./builder.js?v=volume-diagnostic-20261211"></script></body></html>
+</section></div></div></div></div><script type="module">
+const reportStartupFailure=error=>{
+ const message=String(error?.message||error||'Unknown module error').replace(/https?:\/\/[^\s]+/g,url=>url.split('?')[0]).slice(0,500);
+ const el=document.createElement('div');
+ el.setAttribute('role','alert');
+ el.style.cssText='padding:12px;margin:8px;border:1px solid #d99a35;border-radius:8px;background:#30251a;color:#ffe4ba;overflow-wrap:anywhere;font:14px system-ui';
+ el.textContent='Builder 起動エラー: '+message;
+ document.body.prepend(el);
+ console.error('Builder startup failed',error);
+};
+import('./builder.js?v=oauth-startup-diagnostic-v1').catch(reportStartupFailure);
+</script></body></html>
