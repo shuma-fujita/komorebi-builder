@@ -23,7 +23,8 @@ import {sendOsmProductionTags} from './osm-production-write.js?v=builder-oauth-v
 const osmTestOAuthReturn=finishOsmTestLogin();
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
-import {pickFocusedBuilding,pickBuildingAtScreen} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1491f6b04e73250f3eaaedd77baa56f0fdef1b1a/komorebi3d/maps/map-focus.js?v=tap-unlimited-20261119';
+import {pickFocusedBuilding,pickBuildingAtScreen} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6891cfb028abd6c63c76f7d952acd2e5a17859b0/komorebi3d/maps/map-focus.js';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6891cfb028abd6c63c76f7d952acd2e5a17859b0/komorebi3d/maps/object-placement.js';
 import {shopsInFocusedBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@1491f6b04e73250f3eaaedd77baa56f0fdef1b1a/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=emission-settings-20261208';
 
@@ -1171,10 +1172,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   let fx=tx-ex,fy=ty-ey,fz=tz-ez,fl=Math.hypot(fx,fy,fz);
   if(!fl)return empty;
   fx/=fl;fy/=fl;fz/=fl;
-  let rx=-fz,rz=fx,rl=Math.hypot(rx,rz);
-  if(rl<1e-6){rx=1;rz=0;rl=1;}
-  rx/=rl;rz/=rl;
-  const ux=-fy*rz,uy=fx*rz-fz*rx,uz=fy*rx;
+  const [ax,ay,az]=camera.up??[0,1,0];
+  let rx=fy*az-fz*ay,ry=fz*ax-fx*az,rz=fx*ay-fy*ax,rl=Math.hypot(rx,ry,rz);
+  if(rl<1e-6){rx=1;ry=0;rz=0;rl=1;}
+  rx/=rl;ry/=rl;rz/=rl;
+  const ux=ry*fz-rz*fy,uy=rz*fx-rx*fz,uz=rx*fy-ry*fx;
   const tanHalf=Math.tan((camera.fovDegrees??45)*Math.PI/360);
   if(!(tanHalf>0))return empty;
   // Select the frontmost actual building along the camera's center ray.
@@ -1193,11 +1195,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const selectedEntry=selectedKey===null?null:labelByKey.get(selectedKey);
   const focusedBuilding=selectedKey===null?null:buildingByKey.get(selectedKey);
   const shops=focusedBuilding?shopsForFocus(selectedKey):[];
-  const buildingEntry=!selectedEntry&&focusedBuilding?{
+  const anchor=!selectedEntry&&focusedBuilding?placeObjectPoint(focusedBuilding.pose,[(focusedBuilding.bounds[0]+focusedBuilding.bounds[1])/2,focusedBuilding.height+.9,(focusedBuilding.bounds[2]+focusedBuilding.bounds[3])/2]):null;
+  const buildingEntry=anchor?{
    kind:'building',name:'建物（'+selectedKey+'）',osmType:focusedBuilding.osmType,osmId:focusedBuilding.osmId,
-   x:(focusedBuilding.bounds[0]+focusedBuilding.bounds[1])/2,
-   z:(focusedBuilding.bounds[2]+focusedBuilding.bounds[3])/2,
-   y:focusedBuilding.height+.9,osmVersion:focusedBuilding.osmVersion,tags:focusedBuilding.tags||{},source:focusedBuilding
+   x:anchor[0],z:anchor[2],y:anchor[1],osmVersion:focusedBuilding.osmVersion,tags:focusedBuilding.tags||{},source:focusedBuilding
   }:selectedEntry??null;
   // One building directory retains every matched OSM POI in a scrollable viewport.
   const ranked=buildingEntry?[{i:-1,item:{...buildingEntry,shopList:shops}}]:[];
@@ -1230,13 +1231,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const scale=rect.height/(2*tanHalf);
    let vx=item.x-ex,vy=item.y-ey,vz=item.z-ez;
    let depth=vx*fx+vy*fy+vz*fz;
-   let x=depth>.2?rect.width/2+(vx*rx+vz*rz)*scale/depth:NaN;
+   let x=depth>.2?rect.width/2+(vx*rx+vy*ry+vz*rz)*scale/depth:NaN;
    let y=depth>.2?rect.height/2-(vx*ux+vy*uy+vz*uz)*scale/depth:NaN;
    if(!(depth>.2&&x>=0&&x<=rect.width&&y>=0&&y<=rect.height)&&selectedHit){
     vx=selectedHit[0]-ex;vy=selectedHit[1]-ey;vz=selectedHit[2]-ez;
     depth=vx*fx+vy*fy+vz*fz;
     if(depth>.2){
-     x=rect.width/2+(vx*rx+vz*rz)*scale/depth;
+     x=rect.width/2+(vx*rx+vy*ry+vz*rz)*scale/depth;
      y=rect.height/2-(vx*ux+vy*uy+vz*uz)*scale/depth;
     }
    }

@@ -35,3 +35,10 @@ function checkPreview(factory,assert){
 }
 checkPreview(createBuilderEditorPreview,(ok,msg)=>assert.ok(ok,msg));
 console.log('Builder preview lifecycle checks PASS');
+
+assert(b.includes('coordinates:createMapCoordinates(map.tile)'));
+assert(b.includes('mapCameraRenderPose(world?.coordinates,camera(),poseState.x,poseState.z)'));
+assert(l.includes('camera.up??[0,1,0]'));
+assert(l.includes('placeObjectPoint(focusedBuilding.pose,'));
+assert(l.includes('vx*rx+vy*ry+vz*rz'));
+console.log('Builder curved camera and label wiring PASS');
