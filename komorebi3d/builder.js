@@ -20,6 +20,7 @@ import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSourc
 import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
 import {applyOsmTagChanges,recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js?v=unified-test-settings-20261210';
+import {mountBuilderTap} from './maps/builder-tap.js';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@823efbbd31c247d74fc5aa11541d6bed9ff13bcb/engine/controller/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=builder-minimap-20261210';
@@ -90,7 +91,7 @@ function onEdit(screen,open,details=null){
  if(open){
   if(editorScreen)return;
   editorScreen=screen;editorDetails=details;editorGesture={};editorDraft=null;pendingDraft=null;editorReadyLogos.clear();editorVersion++;
-  editorModeBefore=state.renderMode;input.pause();pointers.clear();
+  editorModeBefore=state.renderMode;input.pause();builderTap.clear();
   try{const before=buildEditorPreview();editorComparison=before?{before,after:before}:null;}catch(error){console.warn('Editor preview failed',error);}
   state.renderMode='compare';notify();sync();
  }else if(editorScreen===screen){
@@ -306,44 +307,7 @@ function setBuildingTagHidden(value){
  for(const screen of Object.values(screens))screen.setTagHidden(buildingTagHidden);
 }
 function clearTappedBuildings(){for(const screen of Object.values(screens))screen.clearTappedBuilding();}
-function findLabelHit(x,y){
- for(const side of ['A','B'])if(isVisible(side)){
-  const hit=screens[side].hit(x,y);if(hit)return {side,hit};
- }
- return null;
-}
-function tenantPaneAt(x,y){return ['A','B'].some(side=>isVisible(side)&&screens[side].pane(x,y));}
-const pointers=new Map();
-for(const zone of [view.movePad,view.cameraPad]){
- zone.addEventListener('pointerdown',e=>{
-  if(editorScreen||(!e.isPrimary&&e.pointerType!=='touch')||e.button!==0)return;
-  const label=findLabelHit(e.clientX,e.clientY);
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,label,maxDistance:0,blocked:tenantPaneAt(e.clientX,e.clientY)});
-  if(pointers.size>1)for(const p of pointers.values())p.label=null;
-  if(zone===view.cameraPad&&adapter.cameraPointers.size>1){
-   clearTappedBuildings();for(const p of pointers.values())p.blocked=true;
-  }
- });
- zone.addEventListener('pointermove',e=>{
-  const p=pointers.get(e.pointerId);if(!p)return;
-  p.maxDistance=Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y));
-  if(p.maxDistance>8){p.blocked=true;if(zone===view.cameraPad&&!p.cameraCleared){p.cameraCleared=true;clearTappedBuildings();}}
- });
- zone.addEventListener('pointerup',e=>{
-  const p=pointers.get(e.pointerId);pointers.delete(e.pointerId);
-  if(!p||p.blocked||editorScreen||Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y))>8)return;
-  const current=findLabelHit(e.clientX,e.clientY);
-  if(p.label){if(!pointers.size&&current?.side===p.label.side&&current.hit===p.label.hit)screens[current.side].openHit(current.hit);return;}
-  if(current||tenantPaneAt(e.clientX,e.clientY))return;
-  for(const side of ['A','B'])if(isVisible(side)&&screens[side].select(e.clientX,e.clientY)){
-   const hidden=screens[side].isTagHidden();setBuildingTagHidden(hidden);
-   if(!hidden)for(const other of ['A','B'])if(other!==side)screens[other].clearTappedBuilding();
-   return;
-  }
-  setBuildingTagHidden(true);
- });
- for(const event of ['pointercancel','lostpointercapture'])zone.addEventListener(event,e=>pointers.delete(e.pointerId));
-}
+const builderTap=mountBuilderTap({view,screens,isVisible,isEditorOpen:()=>Boolean(editorScreen),getCameraPointerCount:()=>adapter.cameraPointers.size,setBuildingTagHidden,clearTappedBuildings});
 let last=performance.now(),lastStatus=0;
 function tick(now){requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,.05);last=now;
  if(!editorScreen){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;const {yaw,pitch}=poseState,forward=commands.moveY*Math.cos(pitch);poseState.x=clamp(poseState.x+(commands.moveX*Math.cos(yaw)+forward*Math.sin(yaw))*80*dt,-1000,1000);poseState.z=clamp(poseState.z+(-commands.moveX*Math.sin(yaw)+forward*Math.cos(yaw))*80*dt,-1000,1000);poseState.altitude=clamp(poseState.altitude+Math.sin(pitch)*commands.moveY*80*dt,0,500);}

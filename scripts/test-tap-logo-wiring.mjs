@@ -9,11 +9,35 @@ for(const [path,pattern] of [
  ['builder.js',/logo-registry-source\.js\?v=emission-settings-20261208/],
  ['builder.js',/map-logo-controller\.js/]
 ])assert.match(read(path),pattern,path);
-assert(b.includes('setBuildingTagHidden(true)'));
+const tap=read('maps/builder-tap.js');
+assert(b.includes('mountBuilderTap({view,screens,isVisible'));
+assert(tap.includes('setBuildingTagHidden(true)'));
 assert(b.includes('labels.setTagHidden(buildingTagHidden)'));
-assert(b.includes('screens[side].select(e.clientX,e.clientY)'));
+assert(tap.includes('screens[side].select(e.clientX,e.clientY)'));
 assert(b.includes('clearTappedBuildings()'));
 assert(!b.includes('if(!ready||busy||edit)return false'));
 console.log('Builder tap and module identity checks PASS');
 
 assert(b.includes('logos.start()'));assert(b.includes('logos.publishBatch(step.batch)'));assert(b.includes('logos.refresh()'));assert(!b.includes('function refreshLogos('));
+
+// Verify the interaction contract and complete listener removal, without a browser.
+const {mountBuilderTap}=await import('data:text/javascript;base64,'+Buffer.from(tap).toString('base64'));
+const zone=()=>new EventTarget();
+const view={movePad:zone(),cameraPad:zone()};
+let selected=true,hidden=false,open=false,pinch=0,selects=0,clears=0,hit=null,opens=0;
+const screen={hit:()=>hit,pane:()=>false,select:()=>{selects++;return selected;},isTagHidden:()=>hidden,clearTappedBuilding:()=>{clears++;}};
+const args={view,screens:{A:screen,B:screen},isVisible:s=>s==='B',isEditorOpen:()=>open,getCameraPointerCount:()=>pinch,setBuildingTagHidden:v=>{hidden=v;},clearTappedBuildings:()=>{clears++;}};
+const fire=(type,x=10,id=1)=>{const e=new Event(type);Object.assign(e,{pointerId:id,isPrimary:true,pointerType:'touch',button:0,clientX:x,clientY:10});view.cameraPad.dispatchEvent(e);};
+const click=()=>{fire('pointerdown');fire('pointerup');};
+screen.openHit=()=>{opens++;};
+let connection=mountBuilderTap(args);
+click();assert.equal(selects,1);assert.equal(hidden,false);
+selected=false;click();assert.equal(hidden,true);assert.equal(selects,2);
+fire('pointerdown');fire('pointermove',30);fire('pointerup',30);assert.equal(selects,2);assert.equal(clears,1);
+open=true;click();assert.equal(selects,2);open=false;
+hit={};click();assert.equal(opens,1);assert.equal(selects,2);hit=null;
+pinch=2;click();assert.equal(selects,2);pinch=0;
+fire('pointerdown');connection.clear();fire('pointerup');assert.equal(selects,2);
+connection.dispose();click();assert.equal(selects,2);
+connection=mountBuilderTap(args);click();assert.equal(selects,3);connection.dispose();
+console.log('Builder tap interaction and detach checks PASS');
