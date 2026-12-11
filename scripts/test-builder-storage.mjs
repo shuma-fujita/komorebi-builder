@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {restoreBuilderSettings,saveBuilderSettings} from '../komorebi3d/builder-settings.js?v=unified-test-settings-20261210';
-import {recordConfirmedOsmTagChanges,getSavedOsmTagChange,applySavedOsmTagChangesToMap,reconcilePendingOsmTagChanges,releaseStoredOsmTagChange} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e61e409ea77003442d3a5e0873307cc8e9bb1dd/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {recordConfirmedOsmTagChanges,getSavedOsmTagChange,applySavedOsmTagChangesToMap,reconcilePendingOsmTagChanges,releaseStoredOsmTagChange} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
