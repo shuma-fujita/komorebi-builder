@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: shuma-fujita/komorebi-world
-          ref: 2e0981b277a3e85cac43f6b8900a1bb559c1d81b
+          ref: a8ca9400cbfa05b519806643e04aff05ba77c97c
           path: .world-ci
           persist-credentials: false
       - name: Check JavaScript syntax and local imports
@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: shuma-fujita/komorebi-engine
-          ref: c6b5e8968cb707c866f31498ad45e46b80efc83c
+          ref: 18d9158c73f0ea9108bd93dddc169d201dc55e71
           path: .engine-ci
           persist-credentials: false
       - name: Validate and generate all four map snapshots

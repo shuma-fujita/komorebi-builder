@@ -1,29 +1,30 @@
-import {createFrameRateMeter} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@c6b5e8968cb707c866f31498ad45e46b80efc83c/engine/graphics/renderer/FrameRateMeter.js';
-import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/frame-rate-indicator.js';
-import {createMapLogoController} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/map-logo-controller.js';
-import {adaptiveNearPlane} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@c6b5e8968cb707c866f31498ad45e46b80efc83c/engine/graphics/renderer/AdaptiveNearPlane.js';
-import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@c6b5e8968cb707c866f31498ad45e46b80efc83c/engine/graphics/renderer/RendererFactory.js';
-import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@c6b5e8968cb707c866f31498ad45e46b80efc83c/engine/graphics/renderer/MeshRenderSnapshot.js';
-import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/map-loader.js';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {beginPerformanceFrame,markPerformance,renderMeasured,finishPerformanceFrame} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/performance-diagnostics.js';
+import {createFrameRateMeter} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@18d9158c73f0ea9108bd93dddc169d201dc55e71/engine/graphics/renderer/FrameRateMeter.js';
+import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/frame-rate-indicator.js';
+import {createMapLogoController} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/map-logo-controller.js';
+import {adaptiveNearPlane} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@18d9158c73f0ea9108bd93dddc169d201dc55e71/engine/graphics/renderer/AdaptiveNearPlane.js';
+import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@18d9158c73f0ea9108bd93dddc169d201dc55e71/engine/graphics/renderer/RendererFactory.js';
+import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@18d9158c73f0ea9108bd93dddc169d201dc55e71/engine/graphics/renderer/MeshRenderSnapshot.js';
+import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/map-loader.js';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
 import {uenoOpeningPose} from './builder-opening-view.js';
-import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/map-filename-indicator.js';
-import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/map-builder.js?v=production-share-3';
+import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/map-filename-indicator.js';
+import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/map-builder.js?v=production-share-3';
 import {createMapLabels,oauthLoginResume} from './maps/map-labels.js';
 import {createBuildingEditorPreview,buildingEditorCamera,applyBuildingEditorPreviewLogos} from './maps/building-editor-preview.js';
-import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
-import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/logo-work-queue.js';
+import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
+import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/logo-work-queue.js';
 import {patchLiveGeofabrikMap} from './maps/map-live-osm-changes.js';
-import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
+import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
 import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
-import {applyOsmTagChanges,recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {applyOsmTagChanges,recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js?v=unified-test-settings-20261210';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
-import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@c6b5e8968cb707c866f31498ad45e46b80efc83c/engine/controller/input/InputManager.js';
+import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@18d9158c73f0ea9108bd93dddc169d201dc55e71/engine/controller/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=builder-minimap-20261210';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
-import {mountLocalStorageManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2e0981b277a3e85cac43f6b8900a1bb559c1d81b/komorebi3d/local-storage-panel.js';
+import {mountLocalStorageManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@a8ca9400cbfa05b519806643e04aff05ba77c97c/komorebi3d/local-storage-panel.js';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
@@ -234,18 +235,23 @@ async function load(config){
 }
 function render(now){
  if(document.hidden||!ready||!renderer||!isVisible(screen)||(!editorScreen&&!isCurrentMap())){frameRate.reset();return;}
+ const sample=beginPerformanceFrame(renderer,()=>({app:'Builder',screen,ready:Boolean(world?.ready),source:activeSource,tile:activeTile,focus:{...poseState},editor:Boolean(editorScreen),pixels:[canvas.width,canvas.height]}));
+ let completed=false;
  try{
   const preview=currentPreview();
   const shared=editorComparison?{...editorComparison.before,height:Math.max(editorComparison.before.height,editorComparison.after.height)}:null;
   const pose=preview?{...buildingEditorCamera(shared,canvas.clientWidth/Math.max(1,canvas.clientHeight),editorGesture),fovDegrees:45,near:.1,far:2200}:camera();
   try{if(!editorScreen)logos.refresh();}catch(error){console.warn('Optional logo update failed',error);}
   const active=preview||world;
+  if(sample){sample.context.camera=pose;sample.context.lighting=renderer.getLighting();markPerformance(sample,'setupMs');}
   const visible=preview?()=>true:visibleGeometry(pose,canvas.clientWidth/Math.max(1,canvas.clientHeight));
   const items=active?[...active.meshes,...active.liveMeshes.values()].filter(g=>g&&visible(g)).map(g=>drawItem(g,g.id)):[];
-  const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}renderer.render(createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items}),facades.prepare(active?.texturedFaces||[]));facades.releaseRetired();releaseRemovedGeometry();
+  if(sample){sample.totalMeshes=(active?.meshes.length??0)+(active?.liveMeshes.size??0);sample.visibleMeshes=items.length;sample.excludedMeshes=sample.totalMeshes-items.length;markPerformance(sample,'visibilityMs');}
+  const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}const snapshot=createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items});if(sample)markPerformance(sample,'snapshotMs');const surfaces=facades.prepare(active?.texturedFaces||[]);if(sample)markPerformance(sample,'facadeMs');renderMeasured(renderer,snapshot,surfaces,sample);facades.releaseRetired();releaseRemovedGeometry();if(sample)markPerformance(sample,'cleanupMs');
   if(!editorScreen)labels?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});
-  frameRate.frame(now);
- }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}
+  if(sample)markPerformance(sample,'labelsMs');
+  frameRate.frame(now);completed=true;
+ }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}finally{finishPerformanceFrame(renderer,sample,completed);}
 }
 
 return {load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){if(!value)frameRate.reset();labels?.setViewportVisible(value&&(Boolean(editorScreen)||isCurrentMap()));labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
