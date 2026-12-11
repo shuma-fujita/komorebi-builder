@@ -12,7 +12,7 @@ for(const [path,pattern] of [
 const tap=read('maps/builder-tap.js');
 assert(b.includes('mountBuilderTap({view,screens,isVisible'));
 assert(tap.includes('setBuildingTagHidden(true)'));
-assert(b.includes('labels.setTagHidden(buildingTagHidden)'));
+assert(b.includes('editorLayer.current.setTagHidden(buildingTagHidden)'));
 assert(tap.includes('screens[side].select(e.clientX,e.clientY)'));
 assert(b.includes('clearTappedBuildings()'));
 assert(!b.includes('if(!ready||busy||edit)return false'));
@@ -41,3 +41,25 @@ fire('pointerdown');connection.clear();fire('pointerup');assert.equal(selects,2)
 connection.dispose();click();assert.equal(selects,2);
 connection=mountBuilderTap(args);click();assert.equal(selects,3);connection.dispose();
 console.log('Builder tap interaction and detach checks PASS');
+
+const layerSource=read('maps/builder-editor-layer.js');
+const {createBuilderEditorLayer}=await import('data:text/javascript;base64,'+Buffer.from(layerSource).toString('base64'));
+function checkLayer(factory,assert){
+ const created=[],disposed=[];
+ const layer=factory((host,options)=>{
+  const value={host,options,dispose(){disposed.push(value);}};
+  created.push(value);return value;
+ });
+ assert(layer.current===null,'initially detached');
+ const a=layer.attach('host-a',{screen:'A'});
+ assert(layer.current===a&&a.options.screen==='A','attach forwards host and options');
+ const b=layer.attach('host-b',{screen:'B'});
+ assert(disposed.length===1&&disposed[0]===a&&layer.current===b,'replacement disposes prior layer');
+ layer.detach();layer.detach();
+ assert(disposed.length===2&&disposed[1]===b&&layer.current===null,'idempotent detach');
+ const next=layer.attach('host-c',{screen:'A'});
+ assert(next!==a&&layer.current===next&&created.length===3,'fresh reattach');
+ layer.detach();
+}
+checkLayer(createBuilderEditorLayer,(ok,msg)=>assert.ok(ok,msg));
+console.log('Builder editor layer lifecycle checks PASS');

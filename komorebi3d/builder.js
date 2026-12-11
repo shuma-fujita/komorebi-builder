@@ -10,7 +10,7 @@ import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/kom
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=builder-oauth-v2';
+import {createMapLabels,oauthLoginResume} from './maps/map-editorLayer.current.js?v=builder-oauth-v2';
 import {createBuildingEditorPreview,buildingEditorCamera,applyBuildingEditorPreviewLogos} from './maps/building-editor-preview.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/logo-work-queue.js';
@@ -21,6 +21,7 @@ import {getOsmReviewStorageCheck} from './maps/osm-review-storage-check.js';
 import {applyOsmTagChanges,recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js?v=unified-test-settings-20261210';
 import {createBuilderEditorPreview} from './maps/builder-editor-preview-session.js';
+import {createBuilderEditorLayer} from './maps/builder-editor-layer.js';
 import {mountBuilderTap} from './maps/builder-tap.js';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@823efbbd31c247d74fc5aa11541d6bed9ff13bcb/engine/controller/input/InputManager.js';
@@ -77,12 +78,13 @@ function makeScreen(screen){
 const panel=$('panel-'+screen.toLowerCase());
 const filenameIndicator=createMapFilenameIndicator(panel);
 const frameRate=createFrameRateMeter(createFrameRateIndicator(panel).setFps);
-let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,labels,edit=null,frame=0,ready=false,busy=false;
+let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,edit=null,frame=0,ready=false,busy=false;
+const editorLayer=createBuilderEditorLayer(createMapLabels);
 let activeSource=null,activeTile=null,activeBackend=null,previewInitializing=null;
 let loadFailed=false,loadController=null;
 function desiredConfig(){return {map:state.worldId==='free'?'old':state.screens[screen].map,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};}
 function isCurrentMap(){const c=desiredConfig();return activeSource===c.map&&activeTile===c.tile;}
-function cancelStaleLoad(){if(!isCurrentMap()){loadController?.abort();labels?.setViewportVisible(false);canvas.style.visibility='hidden';}}
+function cancelStaleLoad(){if(!isCurrentMap()){loadController?.abort();editorLayer.current?.setViewportVisible(false);canvas.style.visibility='hidden';}}
 
 function captureLogin({environment,state,editor}){
  const game={world:'builder',screen,source:activeSource,tile:activeTile,backend:'A',renderMode:editorModeBefore||state.renderMode,x:poseState.x,z:poseState.z,distance:poseState.distance,yaw:poseState.yaw,pitch:poseState.pitch,altitude:poseState.altitude,gesture:editorPreview.gesture};
@@ -98,12 +100,12 @@ function captureLogin({environment,state,editor}){
 function restoreLogin(){
  if(!resume||resume.game?.world!=='builder'||(resume.game.screen||'A')!==screen||resume.editor?.mapSource!==activeSource)return;
  const saved=resume;
- if(labels.restoreEditor(saved.editor)){editorPreview.setGesture(saved.game.gesture||{});if(['A','B','compare'].includes(saved.game.renderMode))editorModeBefore=saved.game.renderMode;resume=null;status('OSMログイン前の編集状態を復元しました');}
+ if(editorLayer.current.restoreEditor(saved.editor)){editorPreview.setGesture(saved.game.gesture||{});if(['A','B','compare'].includes(saved.game.renderMode))editorModeBefore=saved.game.renderMode;resume=null;status('OSMログイン前の編集状態を復元しました');}
 }
 const deferredReviewKeys=new Set();
 function reviewChanged({review}){
  const type=review.osm.type,id=String(review.osm.id);
- labels?.refreshPendingTags();labels?.refreshPendingTenants();
+ editorLayer.current?.refreshPendingTags();editorLayer.current?.refreshPendingTenants();
  if(activeSource!=='new'||activeTile!=='0_0')return {applied:false,reason:'新2kmの再読み込み時に反映します'};
  if(!world?.ready){if(busy)deferredReviewKeys.add(type+'/'+id);return {applied:false,reason:'地図生成完了後に反映します'};}
  const map=world.sourceMap,key=type+'/'+id;
@@ -123,7 +125,7 @@ function reviewChanged({review}){
  const version=saved?.osmVersion??element.version;
  if(!Object.keys(changes).length&&Number(version)===Number(element.version))return {applied:true,rebuiltBuildings:0};
  const result=patchLiveGeofabrikMap(world,{type,id,version,changes},createMeshGeometry);
- if(result.applied){logos.invalidate();labels.reconcileLabels(world.labels);labels.setBuildingFeatures(world.mapFeatures);}
+ if(result.applied){logos.invalidate();editorLayer.current.reconcileLabels(world.labels);editorLayer.current.setBuildingFeatures(world.mapFeatures);}
  return result;
 }
 let world=null;
@@ -168,17 +170,17 @@ async function load(config){
  const controller=new AbortController();loadController=controller;
  const checkCurrent=()=>{if(controller.signal.aborted||!isCurrentMap())throw new DOMException('Map request superseded','AbortError');};
  try{
-  labels?.dispose();labels=null;facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
+  editorLayer.detach();facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
   canvas=view.replaceCanvas(screen);canvas.style.visibility='';
   world=null;deferredReviewKeys.clear();filenameIndicator.setFilename('');
   const source=activeSource=config.map;activeTile=config.tile;activeBackend='A';
   logos.start();
   renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});checkCurrent();facades=createMapFacadeTextureLayer(renderer,{workQueue});
-  labels=createMapLabels(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>editorPreview.mergeGesture(g),onEditorDraftChange:draft=>editorPreview.changeDraft(draft),onOsmLoginRedirect:captureLogin,onReviewStorageChange:syncReviewStorage,onConfirmedOsmTagSave:confirmedOsmSaved,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
-  labels.setDebugAnchors(state.labelDebugVisible);
-  labels.setTagHidden(buildingTagHidden);
-  labels.setViewportVisible(isVisible(screen));labels.setPreviewActive(Boolean(editorScreen));
+  editorLayer.attach(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>editorPreview.mergeGesture(g),onEditorDraftChange:draft=>editorPreview.changeDraft(draft),onOsmLoginRedirect:captureLogin,onReviewStorageChange:syncReviewStorage,onConfirmedOsmTagSave:confirmedOsmSaved,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
+  editorLayer.current.setDebugAnchors(state.labelDebugVisible);
+  editorLayer.current.setTagHidden(buildingTagHidden);
+  editorLayer.current.setViewportVisible(isVisible(screen));editorLayer.current.setPreviewActive(Boolean(editorScreen));
   ready=true;if(resume?.editor?.preview)restoreLogin();checkCurrent();
   const map=await loadMap({source,tileId:activeTile,onLog:status,signal:controller.signal});checkCurrent();
   applyFreeOpening(map);
@@ -190,7 +192,7 @@ async function load(config){
   for(;;){
    checkCurrent();
    const result=steps.next(control);control=undefined;
-   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;labels.reconcileLabels(result.value.labels);for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
+   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;editorLayer.current.reconcileLabels(result.value.labels);for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
    const step=result.value;
    if(step.type==='batch'){
     const offset=world.meshes.length;
@@ -199,7 +201,7 @@ async function load(config){
     world.texturedFaces.push(...(step.batch.texturedFaces||[]));
     world.mapFeatures.push(...(step.batch.mapFeatures||[]));
     logos.publishBatch(step.batch);
-    labels.appendLabels(step.batch.labels||[]);labels.appendBuildingFeatures(step.batch.mapFeatures||[]);status('地図生成 '+step.processed+' / '+step.total);
+    editorLayer.current.appendLabels(step.batch.labels||[]);editorLayer.current.appendBuildingFeatures(step.batch.mapFeatures||[]);status('地図生成 '+step.processed+' / '+step.total);
    }
    if(step.type==='feature'&&performance.now()-started>=6){control={flush:true,playerX:poseState.x,playerZ:poseState.z};}
    if(step.type==='batch'||step.type==='preparation'||performance.now()-started>=6){await yieldFrame();started=performance.now();}
@@ -223,13 +225,13 @@ function render(now){
   const items=active?[...active.meshes,...active.liveMeshes.values()].filter(g=>g&&visible(g)).map(g=>drawItem(g,g.id)):[];
   if(sample){sample.totalMeshes=(active?.meshes.length??0)+(active?.liveMeshes.size??0);sample.visibleMeshes=items.length;sample.excludedMeshes=sample.totalMeshes-items.length;markPerformance(sample,'visibilityMs');}
   const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}const snapshot=createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items});if(sample)markPerformance(sample,'snapshotMs');const surfaces=facades.prepare(active?.texturedFaces||[]);if(sample)markPerformance(sample,'facadeMs');renderMeasured(renderer,snapshot,surfaces,sample);facades.releaseRetired();releaseRemovedGeometry();if(sample)markPerformance(sample,'cleanupMs');
-  if(!editorScreen)labels?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});
+  if(!editorScreen)editorLayer.current?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});
   if(sample)markPerformance(sample,'labelsMs');
   frameRate.frame(now);completed=true;
  }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}finally{finishPerformanceFrame(renderer,sample,completed);}
 }
 
-return {load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){if(!value)frameRate.reset();labels?.setViewportVisible(value&&(Boolean(editorScreen)||isCurrentMap()));labels?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?labels?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?labels?.scrollPaneAt(x,y):null;},openHit(hit){return labels?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(labels?.selectTappedBuildingAt(x,y));},isTagHidden(){return labels?.isTagHidden()??buildingTagHidden;},setTagHidden(v){labels?.setTagHidden(v);},clearTappedBuilding(){labels?.clearTappedBuilding();},debug(v){labels?.setDebugAnchors(v);},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+return {load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,reviewChanged,ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A';},setVisible(value){if(!value)frameRate.reset();editorLayer.current?.setViewportVisible(value&&(Boolean(editorScreen)||isCurrentMap()));editorLayer.current?.setPreviewActive(Boolean(editorScreen));},hit(x,y){return ready&&!edit?editorLayer.current?.hitTest(x,y):null;},pane(x,y){return ready&&!edit?editorLayer.current?.scrollPaneAt(x,y):null;},openHit(hit){return editorLayer.current?.openHit(hit);},select(x,y){return ready&&!edit&&Boolean(editorLayer.current?.selectTappedBuildingAt(x,y));},isTagHidden(){return editorLayer.current?.isTagHidden()??buildingTagHidden;},setTagHidden(v){editorLayer.current?.setTagHidden(v);},clearTappedBuilding(){editorLayer.current?.clearTappedBuilding();},debug(v){editorLayer.current?.setDebugAnchors(v);},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 const screens={A:makeScreen('A'),B:makeScreen('B')};
 function syncReviewStorage(change){
