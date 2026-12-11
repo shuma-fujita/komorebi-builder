@@ -42,3 +42,18 @@ assert(l.includes('camera.up??[0,1,0]'));
 assert(l.includes('placeObjectPoint(focusedBuilding.pose,'));
 assert(l.includes('vx*rx+vy*ry+vz*rz'));
 console.log('Builder curved camera and label wiring PASS');
+
+assert(b.includes('import {createMapMotion}'));
+assert(b.includes('mapMotion=createMapMotion(coordinates'));
+assert(b.includes('resetMapMotion();\nmountTestControlsPanel'));
+assert(b.includes('freeOpeningApplied=true;resetMapMotion();'));
+const motionCode=b.slice(b.indexOf('function resetMapMotion(){'),b.indexOf('let freeOpening='));
+const makeMotion=new Function('createMapCoordinates','createMapMotion','state','poseState','clamp','let mapMotion=null;\n'+motionCode+'\nreturn {resetMapMotion,moveWorldPose};');
+const calls=[],resets=[];
+const pose={x:10,z:20,altitude:30,yaw:0,pitch:0},state={worldId:'matsudo'};
+const motion=makeMotion(tile=>tile,(tile,start,constrain)=>{resets.push({tile,start,constrain});return {move(d){calls.push(d);return {x:11,z:22,height:33};}};},state,pose,(x,a,z)=>Math.max(a,Math.min(z,x)));
+motion.resetMapMotion();assert.equal(resets[0].tile.id,'0_0');assert.deepEqual(resets[0].start,{x:10,z:20,height:30});
+assert.deepEqual(resets[0].constrain({x:2000,z:-2000,height:600}),{x:1000,z:-1000,height:500});
+motion.moveWorldPose({moveX:1,moveY:1},.05);assert.deepEqual(calls[0],{east:4,south:4,up:0});assert.deepEqual([pose.x,pose.z,pose.altitude],[11,22,33]);
+state.worldId='free';motion.resetMapMotion();assert.equal(resets[1].tile.id,'-6_-4');assert.deepEqual(resets[1].start,{x:11,z:22,height:33});
+console.log('Builder shared map motion wiring PASS');
