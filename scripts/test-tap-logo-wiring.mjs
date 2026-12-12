@@ -108,3 +108,20 @@ assert(labelCode.includes('dispose(){if(!closeEditor())return false;'));
 const layerCode=read('maps/builder-editor-layer.js');
 assert(layerCode.includes('if(current.dispose()===false)return false;'));
 console.log('Editor busy-close guards PASS');
+
+const hostSource=read('maps/builder-editor-host.js').replace('./builder-editor-connection.js',asModule(connectionSource));
+const {mountEditorHost}=await import(asModule(hostSource));
+let mounted=0,removed=0,updates=0,reconciles=0,activeOptions,hostOpen=false;
+const viewHost={movePad:new EventTarget(),cameraPad:new EventTarget()};
+const snap={identity:{},source:'new',tileId:'0_0',ready:true,revision:1,canvas:{},labels:[],features:[],camera:{},focus:{}};
+const host=mountEditorHost({surface:{},view:viewHost,getViewport:()=>snap,isVisible:side=>side==='B',getCameraPointerCount:()=>0,
+ createLabels:(_,options)=>{mounted++;activeOptions=options;return {dispose(){removed++;return true;},setTagHidden(){},replaceCanvas(){},reconcileLabels(){reconciles++;},setBuildingFeatures(){},setViewportVisible(){},update(){updates++;},setPreviewActive(){},refreshPendingTags(){},refreshPendingTenants(){},restoreEditor(){options.onEditorStateChange(true,{});return true;}};},
+ previewOptions:{createPreview:()=>null,applyLogos(){},preloadLogo:()=>false,subscribeRegistry:()=>()=>{},requestFrame:()=>1,cancelFrame(){}},onEditing:open=>{hostOpen=open;}});
+host.frame();host.frame();assert.equal(mounted,1);assert.equal(updates,2);assert.equal(reconciles,1);
+snap.revision++;host.frame();assert.equal(reconciles,2);
+assert(host.restore('B',{},{}));assert(hostOpen);assert.equal(host.dispose(),false);
+host.frame();assert.equal(updates,4);
+activeOptions.onEditorStateChange(false);assert(!hostOpen);
+snap.identity={};host.frame();assert.equal(mounted,2);assert.equal(removed,1);
+assert(host.dispose());assert(host.dispose());host.frame();assert.equal(removed,2);
+console.log('Optional host editor viewport lifecycle PASS');
