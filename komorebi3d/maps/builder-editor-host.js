@@ -5,7 +5,7 @@ import {mountBuilderEditor} from './builder-editor-connection.js';
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true}){
+ getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true}){
  const records={A:null,B:null},screens={};
  let editing=null,hidden=false,disposed=false;
  const layer=side=>connection.layers[side].current;
@@ -13,7 +13,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   hit:(x,y)=>layer(side)?.hitTest(x,y),
   pane:(x,y)=>layer(side)?.scrollPaneAt(x,y),
   select:(x,y)=>Boolean(layer(side)?.selectTappedBuildingAt(x,y)),
-  openHit:hit=>layer(side)?.openHit(hit),
+  openHit:hit=>allowEditing()&&layer(side)?.openHit(hit),
   isTagHidden:()=>layer(side)?.isTagHidden()??hidden,
   clearTappedBuilding:()=>layer(side)?.clearTappedBuilding()
  };
@@ -62,7 +62,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   frame(){if(disposed)return;if(editing){connection.preview.refresh();return;}for(const side of ['A','B'])sync(side);},
   refresh(){if(disposed)return;for(const side of ['A','B']){layer(side)?.refreshPendingTags();layer(side)?.refreshPendingTenants();sync(side,true);}},
   scrollPaneAt(x,y){if(disposed||editing)return null;for(const side of ['A','B'])if(isVisible(side)){const pane=screens[side].pane(x,y);if(pane)return pane;}return null;},
-  restore(side,snapshot,gesture){if(disposed||editing||!['A','B'].includes(side))return false;sync(side);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
+  restore(side,snapshot,gesture){if(disposed||editing||!allowEditing()||!['A','B'].includes(side))return false;sync(side);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
   dispose(){if(disposed)return true;if(!connection.dispose())return false;disposed=true;records.A=records.B=null;return true;}
  };
 }
