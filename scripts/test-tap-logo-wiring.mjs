@@ -146,3 +146,11 @@ assert(publicEntry.includes('getScene(side,width,height)'));
 assert(publicEntry.includes("side==='A'?comparison.before:comparison.after"));
 assert(publicEntry.includes('buildingEditorCamera(shared,width/Math.max(1,height),connection.preview.gesture)'));
 console.log('Public editor preview scene bridge PASS');
+
+assert(b.includes('pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height)'));
+assert(b.includes('world.labels.push(...(step.batch.labels||[]))'));
+assert(b.includes('lastMapPose=pose'));
+assert(!b.includes('editorLayer.current.appendLabels('));
+assert(!b.includes('editorLayer.current.setBuildingFeatures('));
+assert(!b.includes('editorLayer.current.reconcileLabels('));
+console.log('Standalone Builder on-demand World selection PASS');

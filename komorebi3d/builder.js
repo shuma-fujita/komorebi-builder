@@ -16,6 +16,7 @@ import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=storage-p
 import {createBuildingEditorPreview,buildingEditorCamera,applyBuildingEditorPreviewLogos} from './maps/building-editor-preview.js?v=saved-overlay-v1';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/logo-work-queue.js';
+import {selectMapBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-building-selection.js';
 import {updateMapElement} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-building-update.js';
 import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
@@ -139,10 +140,10 @@ function reviewChanged({review}){
  const version=saved?.osmVersion??element.version;
  if(!Object.keys(changes).length&&Number(version)===Number(element.version))return {applied:true,rebuiltBuildings:0};
  const result=updateMapElement(world,{type,id,version,tags:target},createMeshGeometry);
- if(result.applied){logos.invalidate();logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]});editorLayer.current.reconcileLabels(world.labels);editorLayer.current.setBuildingFeatures(world.mapFeatures);}
+ if(result.applied){logos.invalidate();logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]});editorLayer.current?.clearTappedBuilding();}
  return result.applied?{applied:true,rebuiltBuildings:result.buildingKeys.length}:result;
 }
-let world=null;
+let world=null,lastMapPose=null;
 const currentPreview=()=>editorPreview.comparison?.[screen==='A'?'before':'after']||null;
 const boundsCache=new WeakMap();
 let uploadedCandidates=new Set();
@@ -186,12 +187,12 @@ async function load(config){
  try{
   editorLayer.detach();facades?.dispose();renderer?.dispose();renderer=null;uploadedCandidates=new Set();
   canvas=view.replaceCanvas(screen);canvas.style.visibility='';
-  world=null;deferredReviewKeys.clear();filenameIndicator.setFilename('');
+  world=null;lastMapPose=null;deferredReviewKeys.clear();filenameIndicator.setFilename('');
   const source=activeSource=config.map;activeTile=config.tile;activeBackend='A';
   logos.start();
   renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});checkCurrent();facades=createMapFacadeTextureLayer(renderer,{workQueue});
-  editorLayer.attach(host,{screen,mapSource:source,onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>editorPreview.mergeGesture(g),onEditorDraftChange:draft=>editorPreview.changeDraft(draft),onOsmLoginRedirect:captureLogin,onReviewStorageChange:syncReviewStorage,onConfirmedOsmTagSave:confirmedOsmSaved,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
+  editorLayer.attach(host,{screen,mapSource:source,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),onEditorStateChange:(open,details)=>{edit=open?details:null;onEdit(screen,open,details);},onEditorPreviewGesture:g=>editorPreview.mergeGesture(g),onEditorDraftChange:draft=>editorPreview.changeDraft(draft),onOsmLoginRedirect:captureLogin,onReviewStorageChange:syncReviewStorage,onConfirmedOsmTagSave:confirmedOsmSaved,getProductionBaseTags:item=>activeSource==='new'?(world?.sourceMap?.reviewStorageOriginalTags?.get(item.osmType+'/'+item.osmId)??null):null});
   editorLayer.current.setDebugAnchors(state.labelDebugVisible);
   editorLayer.current.setTagHidden(buildingTagHidden);
   editorLayer.current.setViewportVisible(isVisible(screen));editorLayer.current.setPreviewActive(Boolean(editorScreen));
@@ -206,7 +207,7 @@ async function load(config){
   for(;;){
    checkCurrent();
    const result=steps.next(control);control=undefined;
-   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;editorLayer.current.reconcileLabels(result.value.labels);for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
+   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;for(const key of deferredReviewKeys){const [type,id]=key.split('/');try{reviewChanged({review:{osm:{type,id}}});}catch(error){console.warn('Deferred OSM display update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');restoreLogin();break;}
    const step=result.value;
    if(step.type==='batch'){
     const offset=world.meshes.length;
@@ -215,12 +216,12 @@ async function load(config){
     world.texturedFaces.push(...(step.batch.texturedFaces||[]));
     world.mapFeatures.push(...(step.batch.mapFeatures||[]));
     logos.publishBatch(step.batch);
-    editorLayer.current.appendLabels(step.batch.labels||[]);editorLayer.current.appendBuildingFeatures(step.batch.mapFeatures||[]);status('地図生成 '+step.processed+' / '+step.total);
+    world.labels.push(...(step.batch.labels||[]));status('地図生成 '+step.processed+' / '+step.total);
    }
    if(step.type==='feature'&&performance.now()-started>=6){control={flush:true,playerX:poseState.x,playerZ:poseState.z};}
    if(step.type==='batch'||step.type==='preparation'||performance.now()-started>=6){await yieldFrame();started=performance.now();}
   }
- }catch(error){ready=false;if(error.name==='AbortError'){activeSource=null;activeTile=null;world=null;loadFailed=false;}else{loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}}
+ }catch(error){ready=false;if(error.name==='AbortError'){activeSource=null;activeTile=null;world=null;lastMapPose=null;loadFailed=false;}else{loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}}
  finally{loadController=null;busy=false;sync();}
 }
 function render(now){
@@ -239,7 +240,7 @@ function render(now){
   const items=active?[...active.meshes,...active.liveMeshes.values()].filter(g=>g&&visible(g)).map(g=>drawItem(g,g.id)):[];
   if(sample){sample.totalMeshes=(active?.meshes.length??0)+(active?.liveMeshes.size??0);sample.visibleMeshes=items.length;sample.excludedMeshes=sample.totalMeshes-items.length;markPerformance(sample,'visibilityMs');}
   const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}const snapshot=createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items});if(sample)markPerformance(sample,'snapshotMs');const surfaces=facades.prepare(active?.texturedFaces||[]);if(sample)markPerformance(sample,'facadeMs');renderMeasured(renderer,snapshot,surfaces,sample);facades.releaseRetired();releaseRemovedGeometry();if(sample)markPerformance(sample,'cleanupMs');
-  if(!editorScreen)editorLayer.current?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});
+  if(!editorScreen){lastMapPose=pose;editorLayer.current?.update(pose,{x:poseState.x,y:poseState.altitude,z:poseState.z});}
   if(sample)markPerformance(sample,'labelsMs');
   frameRate.frame(now);completed=true;
  }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}finally{finishPerformanceFrame(renderer,sample,completed);}
