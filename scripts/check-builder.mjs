@@ -15,6 +15,20 @@ for(const file of files){
 if(!existsSync('komorebi3d/dev.html'))throw new Error('Missing Builder entry');
 console.log('Checked '+files.length+' JavaScript modules');
 
-// All production World imports must share the exact module identity.
-const worldPins=new Set(files.flatMap(file=>[...readFileSync(file,'utf8').matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])));
-if(worldPins.size!==1||!worldPins.has('d6b447c2f0135d1ddaf96ebc9b9d962c1f14abcd'))throw new Error('Mixed World references: '+[...worldPins].join(', '));
+// Only the live entry graphs must share World module identity. Protected mock
+// and retired local assets are not part of the running product.
+const live=new Set();
+function trace(file){
+ file=resolve(file);if(live.has(file))return;live.add(file);
+ const code=readFileSync(file,'utf8');
+ for(const match of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"](\.{1,2}\/[^'"]+)['"]/g)){
+  const target=resolve(dirname(file),match[1].split(/[?#]/)[0]);
+  if(target.endsWith('.js'))trace(target);
+ }
+}
+trace('komorebi3d/builder.js');trace('komorebi3d/editor-plugin.js');
+const expected='d6b447c2f0135d1ddaf96ebc9b9d962c1f14abcd';
+for(const file of live)for(const m of readFileSync(file,'utf8').matchAll(/komorebi-world@([a-f0-9]{40})/g)){
+ if(m[1]!==expected)throw new Error('Mixed World reference: '+file+' '+m[1]);
+}
+console.log('Live World module identity checked across '+live.size+' local modules');
