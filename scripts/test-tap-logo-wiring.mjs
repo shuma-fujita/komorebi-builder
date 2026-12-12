@@ -86,3 +86,14 @@ function checkConnection(factory,assert,makeZone,fire){
 }
 checkConnection(mountBuilderEditor,(ok,msg)=>assert.ok(ok,msg),()=>new EventTarget(),(target,type)=>{const event=new Event(type);Object.assign(event,{pointerId:1,isPrimary:true,pointerType:'touch',button:0,clientX:10,clientY:10});target.dispatchEvent(event);});
 console.log('Builder integrated editor connection checks PASS');
+
+const live=read('maps/map-live-osm-changes.js');
+assert(live.includes('import {refreshRemoteLogoBuilding,rebuildOne,removeOriginalTriangles}'));
+for(const name of ['localContext','rebuildOne','removeOriginalTriangles'])assert(!live.includes('function '+name+'('),name+' must remain World-owned');
+assert(live.includes('const replacement=rebuildOne(map,building,origin)'));
+assert(live.includes('removeOriginalTriangles(world,id,createMeshGeometry)'));
+const shared=readFileSync('.world-ci/komorebi3d/maps/remote-logo-geometry.js','utf8');
+for(const name of ['rebuildOne','removeOriginalTriangles'])assert(shared.includes('export function '+name+'('));
+const pins=[...new Set([b,live,read('maps/building-editor-preview.js'),read('maps/map-labels.js'),read('maps/logo-mapping-editor.js'),read('maps/osm-review-storage-check.js')].flatMap(code=>[...code.matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])))];
+assert.deepEqual(pins,['49793ac6c4178e7fc69c9baa5f2f677b34085839']);
+console.log('Builder shared building regeneration and World module identity PASS');

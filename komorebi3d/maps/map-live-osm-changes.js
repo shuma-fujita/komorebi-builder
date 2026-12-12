@@ -1,11 +1,8 @@
-import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/remote-logo-geometry.js';
+import {refreshRemoteLogoBuilding,rebuildOne,removeOriginalTriangles} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/remote-logo-geometry.js';
 // Scene-only update for successfully saved production OSM tags.
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
-import {measureStartup} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/startup-profile.js?v=registry-batch-20261207';
-import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
-import {matchLogoBuildings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
-import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
 const facilities=['shop','amenity','tourism','office','leisure','healthcare'];
 let revision=0;
 const keyOf=e=>e.type+'/'+e.id;
@@ -30,72 +27,6 @@ function ownerBuildings(features,node,origin){
  if(containing.length)return [containing[0]];
  // An outside POI is accepted only if the owner is unambiguous.
  return nearby.length===1?nearby:[];
-}
-function localContext(map,raw,origin){
- const coords=(raw.geometry||[]).map(p=>projected(p,origin));
- if(!coords.length)return {tile:map.tile,elements:[raw]};
- const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1]);
- const bounds=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
- const elements=[raw];
- for(const e of map.elements){
-  if(e===raw)continue;
-  if(e.type==='node'&&Number.isFinite(e.lat)&&Number.isFinite(e.lon)){
-   const [x,z]=projected(e,origin);
-   if(inBounds(x,z,bounds,3))elements.push(e);
-  }else if(e.type==='way'&&Array.isArray(e.geometry)){
-   // Near roads preserve the facade's front-facing orientation. Nearby
-   // competing building footprints preserve the POI ownership decision.
-   const margin=e.tags?.highway?120:e.tags?.building||facilities.some(k=>e.tags?.[k])?3:-1;
-   if(margin>=0&&e.geometry.some(p=>{
-    const [x,z]=projected(p,origin);
-    return inBounds(x,z,bounds,margin);
-   }))elements.push(e);
-  }
- }
- return {tile:map.tile,elements};
-}
-function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,sharedContext=null,swapPreparation=null){
- const id=keyOf(building);
- const context=sharedContext??measureStartup('logo:swap-context',id,()=>localContext(map,building,origin));
- const result=measureStartup(remoteLogoOnly?'logo:swap-overlay-build':wallShellReadyLogos?'logo:swap-shell-build':'logo:swap-edit-build',id,()=>buildMap(context,{
-  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos,swapPreparation,
-  remoteTargetKey:remoteLogoOnly||wallShellReadyLogos?id:null}));
- return measureStartup('logo:swap-extract',id,()=>{
- const texturedFaces=result.texturedFaces.filter(face=>face.ownerKey===id);
- const feature=result.mapFeatures.find(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id)||null;
- const label=result.labels.find(l=>l.kind==='building'&&l.osmType+'/'+l.osmId===id)||null;
- for(const batch of result.displayBatches){
-  const slice=batch.buildingSlices?.find(item=>item.osmKey===id);
-  if(!slice)continue;
-  const m=batch.meshes[slice.meshIndex];
-  if(!m)continue;
-  return {data:{positions:m.positions.slice(slice.start,slice.end),
-   normals:m.normals.slice(slice.start,slice.end),
-   colors:m.colors.slice(slice.start,slice.end)},feature,label,texturedFaces,
-   roofRemoteOwner:result.roofRemoteOwners?.get(id)??null};
- }
- return {data:null,feature,label,texturedFaces,
-  roofRemoteOwner:result.roofRemoteOwners?.get(id)??null};
- });
-}
-function removeOriginalTriangles(world,key,createMeshGeometry){
- const span=world.buildingSlices.get(key);
- if(!span)return;
- const previous=world.meshes[span.meshIndex];
- if(!previous)throw Error('建物の元メッシュが見つかりません。');
- const without=data=>data.slice(0,span.start).concat(data.slice(span.end));
- const positions=without(previous.positions);
- const replacement=positions.length?createMeshGeometry({
-  id:previous.id+':cut:'+ ++revision,positions,
-  normals:without(previous.normals),colors:without(previous.colors)
- }):null;
- world.meshes[span.meshIndex]=replacement;
- world.buildingSlices.delete(key);
- const cutSize=span.end-span.start;
- for(const item of world.buildingSlices.values())
-  if(item.meshIndex===span.meshIndex&&item.start>=span.end){
-   item.start-=cutSize;item.end-=cutSize;
-  }
 }
 function updateLabel(world,kind,type,id,next){
  const index=world.labels.findIndex(l=>l.kind===kind&&l.osmType===type&&String(l.osmId)===String(id));
@@ -173,4 +104,4 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
 // wall must be cut out under successful image facades (as local PNGs already
 // do), otherwise Safari depth precision causes Z-fighting. Rebuild only the
 // affected building's wall shell, without touching other tenants' UV faces.
-export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/remote-logo-geometry.js';
+export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/remote-logo-geometry.js';
