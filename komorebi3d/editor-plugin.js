@@ -1,8 +1,8 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=preview-connection-v1';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=shared-logo-world-v1';
-import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=shared-logo-world-v1';
-import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d6b447c2f0135d1ddaf96ebc9b9d962c1f14abcd/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=logo-diagnostics-v1';
+import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=logo-diagnostics-v1';
+import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ddfede45f703f177a673bb40813773efc3fe24dd/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 export {oauthLoginResume,buildingEditorCamera};
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
 export function mount(host){
@@ -18,7 +18,25 @@ export function mount(host){
   requestFrame:requestAnimationFrame.bind(window),cancelFrame:cancelAnimationFrame.bind(window)
  }});
  // Builder owns the comparison camera; the host receives only a generic scene.
- return Object.assign(connection,{getScene(side,width,height){
+ let diagnosticAt=-Infinity,diagnosticText='';
+ const frame=connection.frame.bind(connection);
+ return Object.assign(connection,{frame(){
+  frame();
+  if(!connection.editing){diagnosticText='';diagnosticAt=-Infinity;return;}
+  const now=performance.now();
+  if(now-diagnosticAt<500)return;
+  diagnosticAt=now;
+  const comparison=connection.preview.comparison;
+  if(!comparison||!host.onDiagnostic)return;
+  const describe=p=>({key:p.ownerKey,candidates:p.logoCandidates||[],applied:[...(p.genericReady?.get(p.ownerKey)||[])],faces:[...new Set((p.texturedFaces||[]).filter(f=>f.ownerKey===p.ownerKey).map(f=>f.remoteLogoId||f.texture).filter(Boolean))],tenants:(p.sourceMap?.elements||[]).filter(e=>e.type==='node').map(e=>({id:e.id,name:e.tags?.name||e.tags?.brand||'',level:e.tags?.level??null}))});
+  const before=describe(comparison.before),after=describe(comparison.after);
+  const ids=[...new Set([...before.candidates,...after.candidates])];
+  const map=host.getLogoDiagnostics?.(connection.editing.side,before.key,ids)??null;
+  const resources=host.getLogoResourceDiagnostics?.(ids)??null;
+  const data={map,before,after,resources};
+  const signature=JSON.stringify(data);
+  if(signature!==diagnosticText){diagnosticText=signature;host.onDiagnostic({event:'preview-logos',...data});}
+ },getScene(side,width,height){
   const comparison=connection.preview.comparison;
   if(!connection.editing||!comparison)return null;
   const scene=side==='A'?comparison.before:comparison.after;
