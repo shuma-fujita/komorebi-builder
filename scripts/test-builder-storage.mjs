@@ -22,3 +22,35 @@ assert.equal(reconcilePendingOsmTagChanges(next,{source:'new'}),1);assert.equal(
 const b=readFileSync('komorebi3d/builder.js','utf8');
 assert(b.includes('onConfirmedOsmTagSave:confirmedOsmSaved'));assert(b.includes('onReviewStorageChange:syncReviewStorage'));assert(b.includes('komorebi:local-storage-deleted'));assert(b.includes('saveBuilderSettings(state)'));
 console.log('Builder settings and OSM storage PASS');
+
+const envSource=readFileSync('komorebi3d/maps/osm-environments.js','utf8');
+const oauthSource=readFileSync('komorebi3d/maps/osm-oauth.js','utf8');
+const {OSM_TEST,OSM_PRODUCTION,OSM_CALLBACK_URLS}=await import('data:text/javascript;base64,'+Buffer.from(envSource).toString('base64'));
+const {createOsmOAuth}=await import('data:text/javascript;base64,'+Buffer.from(oauthSource).toString('base64'));
+const authStore=new Map();globalThis.sessionStorage={getItem:k=>authStore.get(k)??null,setItem:(k,v)=>authStore.set(k,v),removeItem:k=>authStore.delete(k)};
+let assigned='',tokenRequests=0;
+const page=(href)=>{globalThis.location={href,search:new URL(href).search,origin:new URL(href).origin,assign:url=>{assigned=url;}};};
+globalThis.history={replaceState(){}};
+const oldFetch=globalThis.fetch;
+globalThis.fetch=async(url,options)=>{tokenRequests++;assert.equal(options.body.get('redirect_uri'),location.href.split('?')[0]);return {ok:true,json:async()=>({access_token:'mock-token',scope:'write_api'})};};
+for(const env of [OSM_TEST,OSM_PRODUCTION]){
+ const auth=createOsmOAuth(env,{loadClientId:async()=> 'mock-client',configError:'config',loginRequiredError:'login'});
+ for(const uri of OSM_CALLBACK_URLS){
+  page(uri+'?debug=1#view');assigned='';
+  await auth.startLogin(()=>true);
+  const request=new URL(assigned),state=request.searchParams.get('state');
+  assert.equal(request.searchParams.get('redirect_uri'),uri);
+  assert.equal(request.searchParams.get('code_challenge_method'),'S256');
+  const wrong=OSM_CALLBACK_URLS.find(x=>x!==uri);
+  const before=tokenRequests;
+  page(wrong+'?code=mock&state='+state);await auth.finishLogin();assert.equal(tokenRequests,before);assert(authStore.has(env.authKey));
+  page(uri+'?code=mock&state=wrong');await auth.finishLogin();assert.equal(tokenRequests,before);assert(authStore.has(env.authKey));
+  page(uri+'?code=mock&state='+state);await auth.finishLogin();assert.equal(tokenRequests,before+1);assert(auth.hasToken());assert(!authStore.has(env.authKey));
+  await auth.finishLogin();assert.equal(tokenRequests,before+1);
+  auth.forgetToken();
+ }
+ page('https://shuma-fujita.github.io/unregistered/dev.html');assigned='';await assert.rejects(()=>auth.startLogin(),/登録済み/);assert.equal(assigned,'');
+ page(OSM_CALLBACK_URLS[1]);await assert.rejects(()=>auth.startLogin(()=>false),/編集内容/);assert(!authStore.has(env.authKey));assert.equal(assigned,'');
+}
+globalThis.fetch=oldFetch;
+console.log('Builder and Play OAuth callback allowlist / PKCE / state isolation PASS');

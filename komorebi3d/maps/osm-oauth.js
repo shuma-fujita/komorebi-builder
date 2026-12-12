@@ -12,7 +12,12 @@ function scopedStorageSet(key,val){sessionStorage.setItem(key,val);}
 function scopedStorageRemove(key){try{sessionStorage.removeItem(key);}catch(_){}}
 export function createOsmOAuth(environment,{loadClientId,configError,loginRequiredError}){
  const TOKEN_KEY=environment.tokenKey,AUTH_KEY=environment.authKey,ERROR_KEY=environment.errorKey;
- const redirectUri=()=>environment.redirectUri;
+ const allowedRedirects=environment.redirectUris||[environment.redirectUri];
+ const redirectUri=()=>{
+  const page=new URL(location.href);
+  page.search='';page.hash='';
+  return allowedRedirects.includes(page.href)?page.href:null;
+ };
  if(!environment.origin||!environment.redirectUri||!TOKEN_KEY||!AUTH_KEY||!ERROR_KEY||new Set([TOKEN_KEY,AUTH_KEY,ERROR_KEY]).size!==3)throw Error('OSM OAuth環境設定が不正です。');
  function hasToken(){return !!scopedStorageGet(TOKEN_KEY);}
  function forgetToken(){scopedStorageRemove(TOKEN_KEY);}
@@ -23,18 +28,19 @@ export function createOsmOAuth(environment,{loadClientId,configError,loginRequir
  async function startLogin(onRedirect=null){
   // OAuth configuration is deliberately loaded only when login is requested.
   // A missing/stale configuration must never prevent the 3D game from booting.
+  const redirect=redirectUri();
+  if(!redirect)throw Error('OSM認証は登録済みの公開ゲーム画面から開始してください。');
   let id='';
   try{
    id=String(await loadClientId()||'').trim();
   }catch(_){throw Error('OAuth設定ファイルを取得できません。公開設定を確認し、ページを再読み込みしてください。');}
   if(!id||id.length>512)throw Error(configError);
-  if(location.origin!==new URL(environment.redirectUri).origin)throw Error('OAuth認証は公開ゲーム画面 '+environment.redirectUri+' から開始してください。別のドメインでは認証情報を引き継げません。');
   if(!crypto?.subtle||!crypto?.getRandomValues)throw Error('このブラウザでは安全なPKCE認証を利用できません。');
   const verifier=randomUrlSafe(32),state=randomUrlSafe(24);
   const challenge=urlSafeBase64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-  scopedStorageSet(AUTH_KEY,JSON.stringify({verifier,state,clientId:id,redirect:redirectUri()}));
+  scopedStorageSet(AUTH_KEY,JSON.stringify({verifier,state,clientId:id,redirect}));
   const url=new URL(environment.origin+'/oauth2/authorize');
-  for(const [key,value] of Object.entries({response_type:'code',client_id:id,redirect_uri:redirectUri(),scope:'write_api',state,code_challenge:challenge,code_challenge_method:'S256'}))
+  for(const [key,value] of Object.entries({response_type:'code',client_id:id,redirect_uri:redirect,scope:'write_api',state,code_challenge:challenge,code_challenge_method:'S256'}))
    url.searchParams.set(key,value);
   // Never leave this tab when an unfinished edit could not be preserved.
   // Otherwise OAuth succeeds, but position, form and preview are all lost.
@@ -57,11 +63,11 @@ export function createOsmOAuth(environment,{loadClientId,configError,loginRequir
   // Both environments share a callback URL. Only the matching state owns it.
   let session;
   try{session=JSON.parse(raw);}catch(_){return;}
-  if(!session?.state||params.get('state')!==session.state)return;
+  if(!session?.state||params.get('state')!==session.state||!redirectUri()||session.redirect!==redirectUri())return;
   const clean=()=>{const next=new URL(location.href);for(const k of ['code','state','error','error_description'])next.searchParams.delete(k);history.replaceState(null,'',next.pathname+next.search+next.hash);};
   try{
    if(params.get('error'))throw Error('OAuth認証が中断されました: '+params.get('error'));
-   if(!session?.state||params.get('state')!==session.state||session.redirect!==redirectUri())throw Error('OAuthのstate/リダイレクト照合に失敗しました。');
+   if(!redirectUri()||!session?.state||params.get('state')!==session.state||session.redirect!==redirectUri())throw Error('OAuthのstate/リダイレクト照合に失敗しました。');
    const body=new URLSearchParams({grant_type:'authorization_code',code:params.get('code')||'',redirect_uri:session.redirect,client_id:session.clientId,code_verifier:session.verifier});
    const response=await fetch(environment.origin+'/oauth2/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
    if(!response.ok)throw Error('トークン取得失敗 HTTP '+response.status+': '+(await response.text()).slice(0,180));

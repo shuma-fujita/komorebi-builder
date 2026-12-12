@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=builder-safe-close-v1';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=builder-dual-callback-v1';
 import {createBuildingEditorPreview,buildingEditorCamera,applyBuildingEditorPreviewLogos} from './maps/building-editor-preview.js?v=builder-world-update-v1';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/logo-work-queue.js';

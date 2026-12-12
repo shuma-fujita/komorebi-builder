@@ -4,8 +4,8 @@ import {parseOsmElement,buildOsmChangeComment,makeChangesetXml as sharedChangese
 import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=server-result-20261126';
 import {createOsmApi} from './osm-api.js?v=builder-oauth-v2';
 export {buildOsmChangeComment};
-import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=builder-oauth-v1';
-import {createOsmOAuth} from './osm-oauth.js?v=oauth-resume-20261206';
+import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=dual-callback-v1';
+import {createOsmOAuth} from './osm-oauth.js?v=dual-callback-v1';
 export const OSM_TEST_ORIGIN=OSM_TEST.origin;
 const testApi=createOsmApi(OSM_TEST);
 const productionReadApi=createOsmApi(OSM_PRODUCTION);
