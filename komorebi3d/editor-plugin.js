@@ -4,12 +4,29 @@ import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=storage-p
 import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=saved-overlay-v1';
 import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 export {oauthLoginResume,buildingEditorCamera};
-export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
+import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=oauth-preview-20261206';
+export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
+import {recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=saved-overlay-v1';
 export function mount(host){
  const overlay=createSavedOverlayBridge(host);
  let changed=false;
  const connection=mountEditorHost({...host,
+  onOsmLoginRedirect:(value,editing,gesture)=>{
+   const game=host.captureGameState?.(editing?.side);
+   if(!game||!editing?.details)return false;
+   const preview=captureOsmEditorPreviewSource(editing.details);
+   const ownerKey=editing.details.building?.osmType+':'+editing.details.building?.osmId;
+   if(!isOsmEditorPreviewSource(preview,ownerKey))return false;
+   return saveOsmLoginResume({...value,game:{...game,gesture},editor:{...value.editor,ownerKey,preview}});
+  },
+  onConfirmedOsmTagSave:value=>{
+   const result=recordConfirmedOsmTagChanges(value,{onWarning:message=>host.onDiagnostic?.({event:'save-warning',message})});
+   changed=true;
+   try{overlay.notify(result.entry);connection.refresh();}catch(error){console.warn('Confirmed OSM display update failed',error);}
+   window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));
+   return result;
+  },
   onReviewStorageChange:change=>{changed=true;const result=overlay.notify(change.review.osm);connection.refresh();return result;},
   getProductionBaseTags:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.baseTags??null,
   onEditing:(open,details,side)=>{if(!open&&changed){changed=false;connection.clearSelection();}host.onEditing?.(open,details,side);},
