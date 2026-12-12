@@ -1,11 +1,11 @@
-import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/object-placement.js';
-import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/building-height.js?v=storey-height-20261206';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/object-placement.js';
+import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/building-height.js?v=storey-height-20261206';
 // Isolated OSM-building view for the tenant editor.
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
-import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/remote-logo-geometry.js';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/map-builder.js?v=production-share-3';
+import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/remote-logo-geometry.js';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;
 

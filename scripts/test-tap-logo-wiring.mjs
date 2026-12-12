@@ -87,13 +87,16 @@ function checkConnection(factory,assert,makeZone,fire){
 checkConnection(mountBuilderEditor,(ok,msg)=>assert.ok(ok,msg),()=>new EventTarget(),(target,type)=>{const event=new Event(type);Object.assign(event,{pointerId:1,isPrimary:true,pointerType:'touch',button:0,clientX:10,clientY:10});target.dispatchEvent(event);});
 console.log('Builder integrated editor connection checks PASS');
 
+
 const live=read('maps/map-live-osm-changes.js');
-assert(live.includes('import {refreshRemoteLogoBuilding,rebuildOne,removeOriginalTriangles}'));
-for(const name of ['localContext','rebuildOne','removeOriginalTriangles'])assert(!live.includes('function '+name+'('),name+' must remain World-owned');
-assert(live.includes('const replacement=rebuildOne(map,building,origin)'));
-assert(live.includes('removeOriginalTriangles(world,id,createMeshGeometry)'));
-const shared=readFileSync('.world-ci/komorebi3d/maps/remote-logo-geometry.js','utf8');
-for(const name of ['rebuildOne','removeOriginalTriangles'])assert(shared.includes('export function '+name+'('));
+for(const name of ['localContext','rebuildOne','removeOriginalTriangles','ownerBuildings','updatePoiLabel'])assert(!live.includes('function '+name+'('),name+' must remain World-owned');
+assert(b.includes('import {updateMapElement}'));
+assert(b.includes('updateMapElement(world,{type,id,version,tags:target},createMeshGeometry)'));
+assert(b.includes("if(activeSource!=='new'||activeTile!=='0_0')"));
+assert(b.includes('logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]})'));
+assert(live.includes('updateMapElement(world,'));
+const shared=readFileSync('.world-ci/komorebi3d/maps/map-building-update.js','utf8');
+assert(shared.includes('export function updateMapElement('));
 const pins=[...new Set([b,live,read('maps/building-editor-preview.js'),read('maps/map-labels.js'),read('maps/logo-mapping-editor.js'),read('maps/osm-review-storage-check.js')].flatMap(code=>[...code.matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])))];
-assert.deepEqual(pins,['49793ac6c4178e7fc69c9baa5f2f677b34085839']);
-console.log('Builder shared building regeneration and World module identity PASS');
+assert.deepEqual(pins,['551065b7cad6f345fe15d651ca4977abac8d043c']);
+console.log('Builder shared map update and World module identity PASS');

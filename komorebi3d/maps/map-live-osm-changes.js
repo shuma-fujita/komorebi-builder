@@ -1,107 +1,12 @@
-import {refreshRemoteLogoBuilding,rebuildOne,removeOriginalTriangles} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/remote-logo-geometry.js';
-// Scene-only update for successfully saved production OSM tags.
-// Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
-import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
-const facilities=['shop','amenity','tourism','office','leisure','healthcare'];
-let revision=0;
-const keyOf=e=>e.type+'/'+e.id;
-const projected=(e,origin)=>origin.xy(e);
-const inBounds=(x,z,b,m=0)=>x>=b[0]-m&&x<=b[1]+m&&z>=b[2]-m&&z<=b[3]+m;
-function outlineDistance(x,z,points){
- let distance=Infinity;
- for(let i=0;i<points.length;i++){
-  const [ax,az]=points[i],[bx,bz]=points[(i+1)%points.length];
-  const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
-  const t=len?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len)):0;
-  distance=Math.min(distance,Math.hypot(x-ax-t*dx,z-az-t*dz));
- }
- return distance;
-}
-function ownerBuildings(features,node,origin){
- const [x,z]=projected(node,origin);
- const nearby=features.filter(f=>f.type==='building'&&inBounds(x,z,f.bounds,TENANT_OUTSIDE_TOLERANCE_METRES)&&
-  (pointInFootprint(x,z,f.points)||outlineDistance(x,z,f.points)<=TENANT_OUTSIDE_TOLERANCE_METRES));
- const containing=nearby.filter(f=>pointInFootprint(x,z,f.points)).sort((a,b)=>a.area-b.area);
- // Inside a nested footprint, the smallest building owns the POI.
- if(containing.length)return [containing[0]];
- // An outside POI is accepted only if the owner is unambiguous.
- return nearby.length===1?nearby:[];
-}
-function updateLabel(world,kind,type,id,next){
- const index=world.labels.findIndex(l=>l.kind===kind&&l.osmType===type&&String(l.osmId)===String(id));
- if(index>=0){
-  if(next)world.labels[index]=next;
-  else world.labels.splice(index,1);
- }else if(next)world.labels.push(next);
-}
-function updatePoiLabel(world,node,origin){
- const tags=node.tags||{},name=String(tags['name:ja']||tags.name||'').trim();
- let label=null;
- if(name&&facilities.some(k=>tags[k])&&Number.isFinite(node.lat)&&Number.isFinite(node.lon)){
-  const [x,z]=projected(node,origin);
-  label={kind:'poi',osmType:'node',osmId:node.id,osmVersion:node.version,
-   name,tags:{...tags},x,z,y:.9};
- }
- updateLabel(world,'poi','node',node.id,label);
-}
-// After the caller has recorded a production OSM API success, update only
-// its target element and any building whose facade depends on the target POI.
-// The original batched building triangles are removed once; subsequent writes
-// only replace one small live mesh per building.
+import {updateMapElement} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/map-building-update.js';
+// Compatibility for older Builder callers. New callers supply complete tags directly.
 export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  if(!world?.ready||!world.sourceMap)return {applied:false,reason:'map-not-ready'};
- const map=world.sourceMap;
- const source=map.elements.find(e=>e.type===entry.type&&String(e.id)===String(entry.id));
+ const source=world.sourceMap.elements.find(e=>e.type===entry.type&&String(e.id)===String(entry.id));
  if(!source)return {applied:false,reason:'not-in-tile'};
- if(Number(source.version)>Number(entry.version))return {applied:false,reason:'newer-in-map'};
- const tags={...(source.tags||{})};
- for(const [k,value] of Object.entries(entry.changes)){
-  if(value===null)delete tags[k];else tags[k]=value;
- }
- source.tags=tags;source.version=entry.version;
- const origin=createMapCoordinates(map.tile);
- const affected=new Set();
- if(source.type==='way'&&Array.isArray(source.geometry)&&source.geometry.length>=4)
-  affected.add(keyOf(source));
- if(source.type==='node'&&Number.isFinite(source.lat)&&Number.isFinite(source.lon))
-  for(const b of ownerBuildings(world.mapFeatures,source,origin))
-   affected.add(b.osmType+'/'+b.osmId);
- for(const id of affected){
-  const building=map.elements.find(e=>keyOf(e)===id);
-  if(!building)continue;
-  const readyBefore=[...(world.genericReady?.get(id)||[])];
-  const replacement=rebuildOne(map,building,origin);
-  const geometry=replacement.data?.positions.length?createMeshGeometry({
-   id:'matsudo:live:'+id+':'+ ++revision,...replacement.data
-  }):null;
-  // Build first, then replace: a geometry error leaves the old 3D intact.
-  removeOriginalTriangles(world,id,createMeshGeometry);
-  if(geometry)world.liveMeshes.set(id,geometry);else world.liveMeshes.delete(id);
-  // Replace only this building's PNG UV surface as localStorage / OSM tags
-  // change. No full-tile rebuild; the app-side texture layer drops stale
-  // surfaces on its next frame while other buildings keep their identity.
-  world.texturedFaces=(world.texturedFaces||[]).filter(face=>face.ownerKey!==id)
-   .concat(replacement.texturedFaces||[]);
-  // Saved OSM edits replace the base building, then restore its independent
-  // already-loaded tenant overlays without additional remote requests.
-  for(const key of [...world.liveMeshes.keys()])if(key.startsWith(id+'|logo:'))world.liveMeshes.delete(key);
-  world.genericReady?.delete(id);
-  if(readyBefore.length)refreshRemoteLogoBuilding(world,id,readyBefore,createMeshGeometry);
-  const i=world.mapFeatures.findIndex(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id);
-  if(replacement.feature){
-   if(i>=0)world.mapFeatures[i]=replacement.feature;
-   else world.mapFeatures.push(replacement.feature);
-  }else if(i>=0)world.mapFeatures.splice(i,1);
-  const [type,osmId]=id.split('/');
-  updateLabel(world,'building',type,osmId,replacement.label);
- }
- if(source.type==='node')updatePoiLabel(world,source,origin);
- return {applied:true,rebuiltBuildings:affected.size};
+ const tags={...source.tags};
+ for(const [key,value] of Object.entries(entry.changes)){if(value===null)delete tags[key];else tags[key]=value;}
+ const result=updateMapElement(world,{type:entry.type,id:entry.id,version:entry.version,tags},createMeshGeometry);
+ return result.applied?{applied:true,rebuiltBuildings:result.buildingKeys.length}:result;
 }
-
-// Remote image UV faces and glazing stay tenant-scoped. The shared opaque
-// wall must be cut out under successful image facades (as local PNGs already
-// do), otherwise Safari depth precision causes Z-fighting. Rebuild only the
-// affected building's wall shell, without touching other tenants' UV faces.
-export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@49793ac6c4178e7fc69c9baa5f2f677b34085839/komorebi3d/maps/remote-logo-geometry.js';
+export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/remote-logo-geometry.js';
