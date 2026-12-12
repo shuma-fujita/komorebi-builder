@@ -1,5 +1,5 @@
 // Shared transport and changeset lifecycle. PROD writes require explicit internal opt-in.
-import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=builder-oauth-v1';
+import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=dual-callback-v1';
 import {makeChangesetXml} from './osm-xml.js?v=step1e-20261126';
 export function createOsmApi(environment,{enableProductionWrites=false}={}){
  if(environment!==OSM_TEST&&environment!==OSM_PRODUCTION)throw Error('OSM API環境設定が不正です。');

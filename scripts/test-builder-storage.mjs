@@ -54,3 +54,13 @@ for(const env of [OSM_TEST,OSM_PRODUCTION]){
 }
 globalThis.fetch=oldFetch;
 console.log('Builder and Play OAuth callback allowlist / PKCE / state isolation PASS');
+
+// Real ESM imports, preserving query-string identities, not independent source mocks.
+const apiModule=await import('../komorebi3d/maps/osm-api.js?v=environment-identity-v3');
+const envModule=await import('../komorebi3d/maps/osm-environments.js?v=dual-callback-v1');
+assert.doesNotThrow(()=>apiModule.createOsmApi(envModule.OSM_TEST));
+assert.doesNotThrow(()=>apiModule.createOsmApi(envModule.OSM_PRODUCTION));
+assert.throws(()=>apiModule.createOsmApi({...envModule.OSM_PRODUCTION}),/環境設定/);
+await import('../komorebi3d/maps/osm-test-api.js?v=environment-identity-v3');
+await import('../komorebi3d/maps/osm-production-write.js?v=environment-identity-v3');
+console.log('Actual OSM transport/auth module identity PASS');

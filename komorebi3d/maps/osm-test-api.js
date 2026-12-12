@@ -2,7 +2,7 @@
 // OAuth 2.0 Authorization Code + PKCE for a public browser application.
 import {parseOsmElement,buildOsmChangeComment,makeChangesetXml as sharedChangesetXml} from './osm-xml.js?v=step1e-20261126';
 import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=server-result-20261126';
-import {createOsmApi} from './osm-api.js?v=builder-oauth-v2';
+import {createOsmApi} from './osm-api.js?v=environment-identity-v3';
 export {buildOsmChangeComment};
 import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=dual-callback-v1';
 import {createOsmOAuth} from './osm-oauth.js?v=dual-callback-v1';
