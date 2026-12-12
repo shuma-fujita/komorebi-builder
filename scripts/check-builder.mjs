@@ -14,3 +14,7 @@ for(const file of files){
 }
 if(!existsSync('komorebi3d/dev.html'))throw new Error('Missing Builder entry');
 console.log('Checked '+files.length+' JavaScript modules');
+
+// All production World imports must share the exact module identity.
+const worldPins=new Set(files.flatMap(file=>[...readFileSync(file,'utf8').matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])));
+if(worldPins.size!==1||!worldPins.has('d6b447c2f0135d1ddaf96ebc9b9d962c1f14abcd'))throw new Error('Mixed World references: '+[...worldPins].join(', '));

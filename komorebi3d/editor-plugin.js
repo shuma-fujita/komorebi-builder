@@ -1,8 +1,8 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=preview-connection-v1';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=preview-connection-v1';
-import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=builder-world-update-v1';
-import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=shared-logo-world-v1';
+import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=shared-logo-world-v1';
+import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d6b447c2f0135d1ddaf96ebc9b9d962c1f14abcd/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 export {oauthLoginResume,buildingEditorCamera};
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
 export function mount(host){
