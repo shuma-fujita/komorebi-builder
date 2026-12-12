@@ -1,4 +1,4 @@
-import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=level-warning-text-v1-20261125';
+import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=logo-diagnostics-v1';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
 import {OSM_TEST_ORIGIN,hasOsmTestToken,forgetOsmTestToken,consumeOsmTestAuthError,startOsmTestLogin,finishOsmTestLogin,getOsmTestElement,sendOsmTestTags,loadOsmCopySource,createOsmTestCopy} from './osm-test-api.js?v=environment-identity-v3';
