@@ -700,8 +700,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const reference=activeSource==='production'?baseTags:(testReady?testTags:null);
    return reference!==null&&hasOsmTagChanges(reference,captureDraft());
   };
-  function emitPreviewDraft(){
-   if(!editor||review.hidden===false)return;
+  function emitPreviewDraft({allowReview=false}={}){
+   if(!editor||(!allowReview&&review.hidden===false))return;
    const tags=captureDraft();
    // An unfinished name/value pair must not be applied to the preview.
    // Preserve any previously existing value until the replacement is complete.
@@ -797,7 +797,21 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   let pending=null;
   // Both save sources now use one per-element storage key.
   // A local review writes osmVersion=null, never a confirmed OSM version.
-  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,onChange:onReviewStorageChange});
+  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,onChange:change=>{
+   // Both successful local storage actions use the same draft renderer.
+   // Keep the opening comparison (A) and the camera gesture unchanged.
+   if(activeSource==='production'){
+    const tags=change.kind==='release'?change.review.originalTags:change.review.tags;
+    productionDraft={...tags};
+    renderTags(productionDraft,true);
+    add.hidden=true; // The review sheet is still open.
+    pending=collect();
+    json.textContent=JSON.stringify({osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
+    syncProductionAuth();
+    emitPreviewDraft({allowReview:true});
+   }
+   return onReviewStorageChange?.(change);
+  }});
   reviewStorageCheck.section.hidden=true;
   confirm.addEventListener('click',()=>{
    try{

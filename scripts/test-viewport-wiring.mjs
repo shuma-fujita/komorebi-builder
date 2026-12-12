@@ -61,3 +61,15 @@ console.log('Builder shared map motion wiring PASS');
 const entry=readFileSync('komorebi3d/editor-plugin.js','utf8');
 assert(entry.includes('if(host.allowEditing?.()===false)return ()=>{};'));
 assert(entry.includes('Optional editor Registry subscription unavailable'));
+
+// Execute the shared storage action callback with a stubbed editor, not a DOM.
+const callbackStart=l.indexOf('onChange:change=>{',l.indexOf('const reviewStorageCheck=prependOsmReviewStorageCheck'));
+const callbackEnd=l.indexOf('\n  }});',callbackStart);
+assert(callbackStart>=0&&callbackEnd>callbackStart);
+const makeStorageCallback=new Function('activeSource','renderTags','add','collect','json','syncProductionAuth','emitPreviewDraft','onReviewStorageChange','let productionDraft,pending;return '+l.slice(callbackStart+'onChange:'.length,callbackEnd)+'\n}');
+let rendered=null,emits=0,notifies=0;const addStub={hidden:false},jsonStub={};
+const callback=makeStorageCallback('production',tags=>{rendered=tags;},addStub,()=>({osm:{id:1},changes:{},tags:rendered}),jsonStub,()=>{},opts=>{assert.equal(opts.allowReview,true);emits++;},()=>{notifies++;return {applied:true};});
+const reviewStub={originalTags:{level:'0',name:'店'},tags:{level:'10',name:'店'}};
+assert.equal(callback({kind:'save',review:reviewStub}).applied,true);assert.equal(rendered.level,'10');
+assert.equal(callback({kind:'release',review:reviewStub}).applied,true);assert.equal(rendered.level,'0');assert.equal(JSON.parse(jsonStub.textContent).tags.level,'0');assert.equal(addStub.hidden,true);assert.equal(emits,2);assert.equal(notifies,2);
+console.log('Shared editor storage save/release preview callback PASS');
