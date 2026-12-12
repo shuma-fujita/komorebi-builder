@@ -14,7 +14,7 @@ export function mountBuilderEditor({createLabels,previewOptions,tapOptions,canDe
   clearTap(){if(!disposed)tap.clear();},
   dispose(){
    if(disposed)return true;
-   if(tapOptions.isEditorOpen()||!canDetach())return false;
+   if(tapOptions.isEditorOpen()||!canDetach()||Object.values(layers).some(layer=>layer.current?.canDispose?.()===false))return false;
    disposed=true;
    tap.dispose();
    for(const layer of Object.values(layers))layer.detach();

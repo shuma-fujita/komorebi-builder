@@ -138,7 +138,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
 
  // JSON edit/confirm, with strictly isolated OSM development-server level test.
  let editor=null,editorMotion=null,editorScrollGuard=null,editorPreviewGestures=null,editorKeyboardLayout=null,logoMappingEditor=null,previewActive=false;
- let refreshEditorPending=null;
+ let refreshEditorPending=null,canCloseEditor=()=>true;
  function setPreviewActive(value){
   previewActive=Boolean(value);
   // The OSM label layer is independent from the editor mask (a host child).
@@ -151,19 +151,22 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   }
  }
  function closeEditor(){
+  if(!canCloseEditor())return false;
   refreshEditorPending=null;
-  if(!editor)return;
+  if(!editor)return true;
   editorMotion?.destroy();editorMotion=null;
   editorKeyboardLayout?.destroy();editorKeyboardLayout=null;
   logoMappingEditor?.destroy();logoMappingEditor=null;
   editorScrollGuard?.destroy();editorScrollGuard=null;
   editorPreviewGestures?.destroy();editorPreviewGestures=null;
   editor.remove();editor=null;
+  canCloseEditor=()=>true;
   onEditorStateChange?.(false);
+  return true;
  }
  function openEditor(item,restore=null){
   if(!item.osmType||!item.osmId)return;
-  closeEditor();
+  if(!closeEditor())return;
   let baseTags={...(getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
   let productionVersion=item.osmVersion??null;
   const initial={...(item.tags??baseTags)};
@@ -301,7 +304,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   });
   copyAuth.addEventListener('click',async()=>{
    clearCopyActionError();
-   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){copyStatus.textContent='認証開始エラー: '+e.message;}
+   if(loginBusy)return;loginBusy=true;
+   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){copyStatus.textContent='認証開始エラー: '+e.message;}finally{loginBusy=false;}
   });
   copyConsent.addEventListener('change',refreshCopyButtons);
   copyExecute.addEventListener('click',async()=>{
@@ -414,8 +418,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   };
   productionLogin.addEventListener('click',async()=>{
    productionLogin.disabled=true;
+   if(loginBusy)return;loginBusy=true;
    try{await startOsmProductionLogin(redirectSnapshot('production'));}
-   catch(e){productionAuthStatus.textContent='認証開始エラー: '+e.message;productionLogin.disabled=false;}
+   catch(e){productionAuthStatus.textContent='認証開始エラー: '+e.message;productionLogin.disabled=false;}finally{loginBusy=false;}
   });
   productionLogout.addEventListener('click',()=>{forgetOsmProductionToken();syncProductionAuth();});
   productionSend.addEventListener('click',async()=>{
@@ -520,7 +525,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   testStatus.setAttribute('role','status');
   testStatus.setAttribute('aria-live','polite');
   decorateStatus(testStatus);
-  let loaded=null,busy=false,sending=false,sent=false;
+  let loaded=null,busy=false,sending=false,sent=false,loginBusy=false;
+  canCloseEditor=()=>!copyBusy&&!productionBusy&&!busy&&!loginBusy;
   const getSendBlockers=()=>{
    const reasons=[];
    if(busy)reasons.push(sending?'送信中です。':'テスト対象の読み込み中です。');
@@ -547,7 +553,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    logout.disabled=busy;
   };
   oauth.addEventListener('click',async()=>{
-   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){testStatus.textContent='認証開始エラー: '+e.message;}
+   if(loginBusy)return;loginBusy=true;
+   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){testStatus.textContent='認証開始エラー: '+e.message;}finally{loginBusy=false;}
   });
   logout.addEventListener('click',()=>{forgetOsmTestToken();testStatus.textContent='テスト用認証を解除しました。';syncTestControls();});
   async function loadTest(){
@@ -1318,5 +1325,5 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   openEditor(item,snapshot);
   return Boolean(editor);
  }
- return {setViewportVisible,restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,dispose(){closeEditor();layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();}};
+ return {setViewportVisible,restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,canDispose:()=>canCloseEditor(),dispose(){if(!closeEditor())return false;layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();return true;}};
 }

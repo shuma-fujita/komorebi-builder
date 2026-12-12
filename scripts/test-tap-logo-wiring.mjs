@@ -100,3 +100,11 @@ assert(shared.includes('export function updateMapElement('));
 const pins=[...new Set([b,live,read('maps/building-editor-preview.js'),read('maps/map-labels.js'),read('maps/logo-mapping-editor.js'),read('maps/osm-review-storage-check.js')].flatMap(code=>[...code.matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])))];
 assert.deepEqual(pins,['551065b7cad6f345fe15d651ca4977abac8d043c']);
 console.log('Builder shared map update and World module identity PASS');
+
+const labelCode=read('maps/map-labels.js');
+assert(labelCode.includes('if(!canCloseEditor())return false;'));
+assert(labelCode.includes('canCloseEditor=()=>!copyBusy&&!productionBusy&&!busy&&!loginBusy;'));
+assert(labelCode.includes('dispose(){if(!closeEditor())return false;'));
+const layerCode=read('maps/builder-editor-layer.js');
+assert(layerCode.includes('if(current.dispose()===false)return false;'));
+console.log('Editor busy-close guards PASS');
