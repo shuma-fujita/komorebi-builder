@@ -20,7 +20,7 @@ assert.equal(map.reviewStorageOriginalTags.get('way/123').name,'old');
 const next={elements:[{type:'way',id:123,version:7,tags:{name:'new'}}]};
 assert.equal(reconcilePendingOsmTagChanges(next,{source:'new'}),1);assert.equal(getSavedOsmTagChange('way','123'),null);
 const b=readFileSync('komorebi3d/builder.js','utf8');
-assert(b.includes('onConfirmedOsmTagSave:confirmedOsmSaved'));assert(b.includes('onReviewStorageChange:syncReviewStorage'));assert(b.includes('komorebi:local-storage-deleted'));assert(b.includes('saveBuilderSettings(state)'));
+assert(b.includes('const editorConnection=mountEditor({'));const plugin=readFileSync('komorebi3d/editor-plugin.js','utf8');assert(plugin.includes('onConfirmedOsmTagSave:value=>'));assert(plugin.includes('onReviewStorageChange:change=>'));assert(b.includes('komorebi:local-storage-deleted'));assert(b.includes('saveBuilderSettings(state)'));
 console.log('Builder settings and OSM storage PASS');
 
 const envSource=readFileSync('komorebi3d/maps/osm-environments.js','utf8');

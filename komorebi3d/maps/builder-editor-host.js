@@ -5,7 +5,7 @@ import {mountBuilderEditor} from './builder-editor-connection.js?v=diagnostic-v1
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding=null}){
+ getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding=null,getDebugAnchors=null}){
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
  let editing=null,hidden=false,disposed=false;
  const report=event=>onDiagnostic?.(event);
@@ -59,6 +59,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
    record.revision=snapshot.revision;
    report({event:'viewport',side,ready:true,source:snapshot.source,tileId:snapshot.tileId,buildings:pickBuilding?'on-demand':snapshot.features.filter(f=>f.type==='building'&&f.osmId!=null).length,labels:pickBuilding?'on-demand':snapshot.labels.length});
   }
+  if(getDebugAnchors)current.setDebugAnchors?.(getDebugAnchors());
   current.setViewportVisible(true);
   const stats=current.update(snapshot.camera,snapshot.focus);
   if(onDiagnostic)report({event:'draw',side,stats,hidden});

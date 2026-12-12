@@ -12,7 +12,7 @@ console.log('Builder viewport wiring regression check PASS');
 assert(b.includes("renderMode:'B'"));assert(b.includes("state.renderMode='compare'"));assert(b.includes("editorPreview.comparison?.[screen==='A'?'before':'after']"));assert(b.includes('ensureEditorRenderer'));assert(b.includes("state.renderMode=editorModeBefore||'B'"));assert(!b.includes('createRenderer(activeBackend'));
 
 // Minimap must paint during generation, not only when world.ready becomes true.
-const paint=b.slice(b.indexOf('paint(){'),b.indexOf('function syncReviewStorage'));
+const paint=b.slice(b.indexOf('paint(){'),b.indexOf('function applyElementChange'));
 assert(!paint.includes('if(world?.ready)'));assert(paint.includes('world?.mapFeatures'));assert(paint.includes('features:features??[]'));assert(b.includes('setMapVisible(v){change(()=>{state.mapVisible=Boolean(v);});}'));assert(sync.includes('view.setMapVisible(state.mapVisible)'));assert(sync.includes('paintVisibleMaps();'));assert(b.includes('activeTile===tile&&activeSource===source'));
 
 assert(b.includes('loadController?.abort()'));assert(b.includes('signal:controller.signal'));assert(b.includes('checkCurrent();\n   const result=steps.next(control)'));assert(b.includes('(!editorScreen&&!isCurrentMap())'));assert(b.includes('target.cancelStaleLoad()'));

@@ -6,13 +6,13 @@ for(const [path,pattern] of [
  ['builder.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
  ['objects/buildings/brand-facade.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
  ['objects/buildings/logos/osm-adapter.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
- ['builder.js',/logo-registry-source\.js\?v=emission-settings-20261208/],
+ ['editor-plugin.js',/logo-registry-source\.js\?v=emission-settings-20261208/],
  ['builder.js',/map-logo-controller\.js/]
 ])assert.match(read(path),pattern,path);
 const tap=read('maps/builder-tap.js');
-assert(b.includes('mountBuilderEditor({createLabels:createMapLabels,previewOptions:'));
+assert(b.includes('const editorConnection=mountEditor({'));
 assert(tap.includes('setBuildingTagHidden(true)'));
-assert(b.includes('editorLayer.current.setTagHidden(buildingTagHidden)'));
+assert(b.includes('editorConnection.clearSelection()'));
 assert(tap.includes('screens[side].select(e.clientX,e.clientY)'));
 assert(b.includes('clearTappedBuildings()'));
 assert(!b.includes('if(!ready||busy||edit)return false'));
@@ -91,8 +91,8 @@ console.log('Builder integrated editor connection checks PASS');
 const live=read('maps/map-live-osm-changes.js');
 for(const name of ['localContext','rebuildOne','removeOriginalTriangles','ownerBuildings','updatePoiLabel'])assert(!live.includes('function '+name+'('),name+' must remain World-owned');
 assert(b.includes('import {updateMapElement}'));
-assert(b.includes('updateMapElement(world,{type,id,version,tags:target},createMeshGeometry)'));
-assert(b.includes("if(activeSource!=='new'||activeTile!=='0_0')"));
+assert(b.includes('updateMapElement(world,{type,id,version:next.version,tags:next.tags},createMeshGeometry)'));
+assert(b.includes("if(activeSource!==request.source||activeTile!==request.tileId)"));
 assert(b.includes('logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]})'));
 assert(live.includes('updateMapElement(world,'));
 const shared=readFileSync('.world-ci/komorebi3d/maps/map-building-update.js','utf8');
