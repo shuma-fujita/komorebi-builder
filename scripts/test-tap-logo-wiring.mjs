@@ -137,3 +137,12 @@ let pickedArgs=null,bulkCalls=0,selectionOptions;
 const demand=mountEditorHost({surface:{},view:{movePad:new EventTarget(),cameraPad:new EventTarget()},getViewport:()=>({identity:snap.identity,source:'new',tileId:'0_0',ready:true,revision:1,canvas:snap.canvas,camera:{},focus:{}}),isVisible:s=>s==='B',getCameraPointerCount:()=>0,pickBuilding:(...args)=>{pickedArgs=args;return null;},createLabels:(_,options)=>{selectionOptions=options;return {dispose(){return true;},setTagHidden(){},replaceCanvas(){},reconcileLabels(){bulkCalls++;},setBuildingFeatures(){bulkCalls++;},setViewportVisible(){},update(){},refreshPendingTags(){},refreshPendingTenants(){}};},previewOptions:{createPreview:()=>null,applyLogos(){},preloadLogo:()=>false,subscribeRegistry:()=>()=>{},requestFrame:()=>1,cancelFrame(){}}});
 demand.frame();demand.frame();assert.equal(bulkCalls,0);selectionOptions.pickBuilding(10,20,100,200);assert.deepEqual(pickedArgs,['B',10,20,100,200]);assert(demand.dispose());
 console.log('On-demand host selection without bulk map copies PASS');
+
+assert(labelCode.includes('if(!allowEditing()||!item.osmType||!item.osmId)return;'));
+assert(labelCode.includes('if(event.target===mask)closeEditor();'));
+assert(hostSource.includes('onEditing?.(open,details,side)'));
+const publicEntry=readFileSync('komorebi3d/editor-plugin.js','utf8');
+assert(publicEntry.includes('getScene(side,width,height)'));
+assert(publicEntry.includes("side==='A'?comparison.before:comparison.after"));
+assert(publicEntry.includes('buildingEditorCamera(shared,width/Math.max(1,height),connection.preview.gesture)'));
+console.log('Public editor preview scene bridge PASS');

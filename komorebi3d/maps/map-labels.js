@@ -28,7 +28,7 @@ import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komoreb
 import {shopsInFocusedBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@551065b7cad6f345fe15d651ca4977abac8d043c/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=builder-world-update-v1';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding=null}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding=null,allowEditing=()=>true}={}){
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
  host.appendChild(layer);
@@ -166,7 +166,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   return true;
  }
  function openEditor(item,restore=null){
-  if(!item.osmType||!item.osmId)return;
+  if(!allowEditing()||!item.osmType||!item.osmId)return;
   if(!closeEditor())return;
   let baseTags={...(getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
   let productionVersion=item.osmVersion??null;
@@ -850,7 +850,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   });
   form.addEventListener('submit',event=>event.preventDefault());
   mask.addEventListener('pointerdown',event=>event.stopPropagation());
-  mask.addEventListener('click',event=>{event.stopPropagation();if(event.target===mask)dismiss();});
+  mask.addEventListener('click',event=>{event.stopPropagation();if(event.target===mask)closeEditor();});
   controls.append(confirm);
   metadata.style.color='#9bb5a8';
   metadata.style.margin='5px 0 10px';

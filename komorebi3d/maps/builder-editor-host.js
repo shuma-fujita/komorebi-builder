@@ -35,12 +35,12 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   let record=records[side];
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,
-    pickBuilding:pickBuilding?(...args)=>pickBuilding(side,...args):null,
+    pickBuilding:pickBuilding?(...args)=>pickBuilding(side,...args):null,allowEditing,
     onEditorStateChange(open,details){
      if(open){editing={side,details};connection.clearTap();connection.preview.open(details);}
      else if(editing?.side===side){editing=null;connection.preview.close();}
      for(const key of ['A','B'])layer(key)?.setPreviewActive(Boolean(editing));
-     onEditing?.(open,details);
+     onEditing?.(open,details,side);
     },
     onEditorPreviewGesture:value=>connection.preview.mergeGesture(value),
     onEditorDraftChange:value=>connection.preview.changeDraft(value),
