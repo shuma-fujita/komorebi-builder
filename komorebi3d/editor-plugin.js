@@ -1,12 +1,19 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
-import {mountEditorHost} from './maps/builder-editor-host.js?v=preview-connection-v1';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=logo-diagnostics-v1';
-import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=logo-diagnostics-v1';
-import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ddfede45f703f177a673bb40813773efc3fe24dd/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
+import {mountEditorHost} from './maps/builder-editor-host.js?v=saved-overlay-v1';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=saved-overlay-v1';
+import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=saved-overlay-v1';
+import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 export {oauthLoginResume,buildingEditorCamera};
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js';
+import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=saved-overlay-v1';
 export function mount(host){
- const connection=mountEditorHost({...host,createLabels:createMapLabels,previewOptions:{
+ const overlay=createSavedOverlayBridge(host);
+ let changed=false;
+ const connection=mountEditorHost({...host,
+  onReviewStorageChange:change=>{changed=true;const result=overlay.notify(change.review.osm);connection.refresh();return result;},
+  getProductionBaseTags:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.baseTags??null,
+  onEditing:(open,details,side)=>{if(!open&&changed){changed=false;connection.clearSelection();}host.onEditing?.(open,details,side);},
+  createLabels:createMapLabels,previewOptions:{
   createPreview:(building,shops,draft)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft),
   applyLogos:(preview,ids)=>applyBuildingEditorPreviewLogos(preview,ids,host.createMeshGeometry),
   preloadLogo:host.preloadLogo,subscribeRegistry:listener=>{

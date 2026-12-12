@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import './world-deps.mjs';
+import {resolveSavedOverlay,createSavedOverlayBridge} from '../komorebi3d/maps/saved-overlay-bridge.js';
+const base={name:'元',level:'1'},state={baseTags:base,tags:base,version:3};
+assert.deepEqual(resolveSavedOverlay(state,{osmVersion:null,changes:{name:'新',level:null}}),{tags:{name:'新'},version:3});
+assert.deepEqual(resolveSavedOverlay({...state,tags:{name:'新'}},null),{tags:base,version:3});
+assert.deepEqual(resolveSavedOverlay(state,null),{applied:true,noop:true});
+assert.equal(resolveSavedOverlay(state,{osmVersion:2,changes:{name:'古'}}).applied,false);
+let request;const bridge=createSavedOverlayBridge({applyElementChange:r=>{request=r;return {applied:true};}});
+assert.deepEqual(bridge.notify({type:'node',id:123}),{applied:true});assert.equal(request.source,'new');assert.equal(request.tileId,'0_0');assert.equal(request.id,'123');assert.equal(typeof request.resolve,'function');
+console.log('Saved overlay bridge checks PASS');

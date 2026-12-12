@@ -67,6 +67,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   get editing(){return editing;},
   get preview(){return connection.preview;},
   frame(){if(disposed)return;if(editing){connection.preview.refresh();return;}for(const side of ['A','B'])sync(side);},
+  clearSelection(){if(disposed)return;hidden=true;for(const side of ['A','B']){layer(side)?.clearTappedBuilding();layer(side)?.setTagHidden(true);}},
   refresh(){if(disposed)return;for(const side of ['A','B']){layer(side)?.refreshPendingTags();layer(side)?.refreshPendingTenants();sync(side,true);}},
   scrollPaneAt(x,y){if(disposed||editing)return null;for(const side of ['A','B'])if(isVisible(side)){const pane=screens[side].pane(x,y);if(pane)return pane;}return null;},
   restore(side,snapshot,gesture){if(disposed||editing||!allowEditing()||!['A','B'].includes(side))return false;sync(side);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
