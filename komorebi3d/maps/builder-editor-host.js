@@ -5,7 +5,7 @@ import {mountBuilderEditor} from './builder-editor-connection.js?v=diagnostic-v1
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null}){
+ getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding=null}){
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
  let editing=null,hidden=false,disposed=false;
  const report=event=>onDiagnostic?.(event);
@@ -35,6 +35,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   let record=records[side];
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,
+    pickBuilding:pickBuilding?(...args)=>pickBuilding(side,...args):null,
     onEditorStateChange(open,details){
      if(open){editing={side,details};connection.clearTap();connection.preview.open(details);}
      else if(editing?.side===side){editing=null;connection.preview.close();}
@@ -54,8 +55,9 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   const current=layer(side);
   if(record.canvas!==snapshot.canvas){current.replaceCanvas(side,snapshot.canvas);record.canvas=snapshot.canvas;}
   if(force||record.revision!==snapshot.revision){
-   current.reconcileLabels(snapshot.labels);current.setBuildingFeatures(snapshot.features);record.revision=snapshot.revision;
-   report({event:'viewport',side,ready:true,source:snapshot.source,tileId:snapshot.tileId,buildings:snapshot.features.filter(f=>f.type==='building'&&f.osmId!=null).length,labels:snapshot.labels.length});
+   if(!pickBuilding){current.reconcileLabels(snapshot.labels);current.setBuildingFeatures(snapshot.features);}
+   record.revision=snapshot.revision;
+   report({event:'viewport',side,ready:true,source:snapshot.source,tileId:snapshot.tileId,buildings:pickBuilding?'on-demand':snapshot.features.filter(f=>f.type==='building'&&f.osmId!=null).length,labels:pickBuilding?'on-demand':snapshot.labels.length});
   }
   current.setViewportVisible(true);
   const stats=current.update(snapshot.camera,snapshot.focus);

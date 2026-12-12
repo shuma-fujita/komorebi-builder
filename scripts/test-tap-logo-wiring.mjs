@@ -129,3 +129,11 @@ console.log('Optional host editor viewport lifecycle PASS');
 const diag=[];const diagnosticZone=new EventTarget();const diagnosticTap=mountBuilderTap({view:{movePad:diagnosticZone,cameraPad:new EventTarget()},screens:{A:{hit:()=>null,pane:()=>false,select:()=>true,isTagHidden:()=>false},B:{clearTappedBuilding(){}}},isVisible:s=>s==='A',isEditorOpen:()=>false,getCameraPointerCount:()=>0,setBuildingTagHidden(){},clearTappedBuildings(){},onDiagnostic:e=>diag.push(e)});
 for(const type of ['pointerdown','pointerup']){const e=new Event(type);Object.assign(e,{pointerId:1,isPrimary:true,pointerType:'touch',button:0,clientX:10,clientY:10});diagnosticZone.dispatchEvent(e);}
 assert.deepEqual(diag.map(e=>e.event),['down','up','building-hit']);diagnosticTap.dispose();
+
+assert(labelCode.includes('if(!pickBuilding&&now-lastFocusAt>=80)'));
+assert(labelCode.includes('setBuildingFeatures([selection.building])'));
+assert(labelCode.includes('selectedShops=null;cachedShops=[];lastShopKey=null;setBuildingFeatures([]);setLabels([])'));
+let pickedArgs=null,bulkCalls=0,selectionOptions;
+const demand=mountEditorHost({surface:{},view:{movePad:new EventTarget(),cameraPad:new EventTarget()},getViewport:()=>({identity:snap.identity,source:'new',tileId:'0_0',ready:true,revision:1,canvas:snap.canvas,camera:{},focus:{}}),isVisible:s=>s==='B',getCameraPointerCount:()=>0,pickBuilding:(...args)=>{pickedArgs=args;return null;},createLabels:(_,options)=>{selectionOptions=options;return {dispose(){return true;},setTagHidden(){},replaceCanvas(){},reconcileLabels(){bulkCalls++;},setBuildingFeatures(){bulkCalls++;},setViewportVisible(){},update(){},refreshPendingTags(){},refreshPendingTenants(){}};},previewOptions:{createPreview:()=>null,applyLogos(){},preloadLogo:()=>false,subscribeRegistry:()=>()=>{},requestFrame:()=>1,cancelFrame(){}}});
+demand.frame();demand.frame();assert.equal(bulkCalls,0);selectionOptions.pickBuilding(10,20,100,200);assert.deepEqual(pickedArgs,['B',10,20,100,200]);assert(demand.dispose());
+console.log('On-demand host selection without bulk map copies PASS');
