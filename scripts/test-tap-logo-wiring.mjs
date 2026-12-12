@@ -65,7 +65,7 @@ checkLayer(createBuilderEditorLayer,(ok,msg)=>assert.ok(ok,msg));
 console.log('Builder editor layer lifecycle checks PASS');
 
 const asModule=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-const connectionSource=read('maps/builder-editor-connection.js').replace('./builder-editor-layer.js',asModule(layerSource)).replace('./builder-editor-preview-session.js',asModule(read('maps/builder-editor-preview-session.js'))).replace('./builder-tap.js',asModule(tap));
+const connectionSource=read('maps/builder-editor-connection.js').replace('./builder-editor-layer.js',asModule(layerSource)).replace('./builder-editor-preview-session.js',asModule(read('maps/builder-editor-preview-session.js'))).replace('./builder-tap.js?v=diagnostic-v1',asModule(tap));
 const {mountBuilderEditor}=await import(asModule(connectionSource));
 function checkConnection(factory,assert,makeZone,fire){
  let closed=0,unsubscribed=0,selects=0,open=false,hostIdle=true;
@@ -109,7 +109,7 @@ const layerCode=read('maps/builder-editor-layer.js');
 assert(layerCode.includes('if(current.dispose()===false)return false;'));
 console.log('Editor busy-close guards PASS');
 
-const hostSource=read('maps/builder-editor-host.js').replace('./builder-editor-connection.js',asModule(connectionSource));
+const hostSource=read('maps/builder-editor-host.js').replace('./builder-editor-connection.js?v=diagnostic-v1',asModule(connectionSource));
 const {mountEditorHost}=await import(asModule(hostSource));
 let mounted=0,removed=0,updates=0,reconciles=0,activeOptions,hostOpen=false;
 const viewHost={movePad:new EventTarget(),cameraPad:new EventTarget()};
@@ -125,3 +125,7 @@ activeOptions.onEditorStateChange(false);assert(!hostOpen);
 snap.identity={};host.frame();assert.equal(mounted,2);assert.equal(removed,1);
 assert(host.dispose());assert(host.dispose());host.frame();assert.equal(removed,2);
 console.log('Optional host editor viewport lifecycle PASS');
+
+const diag=[];const diagnosticZone=new EventTarget();const diagnosticTap=mountBuilderTap({view:{movePad:diagnosticZone,cameraPad:new EventTarget()},screens:{A:{hit:()=>null,pane:()=>false,select:()=>true,isTagHidden:()=>false},B:{}},isVisible:s=>s==='A',isEditorOpen:()=>false,getCameraPointerCount:()=>0,setBuildingTagHidden(){},clearTappedBuildings(){},onDiagnostic:e=>diag.push(e)});
+for(const type of ['pointerdown','pointerup']){const e=new Event(type);Object.assign(e,{pointerId:1,isPrimary:true,pointerType:'touch',button:0,clientX:10,clientY:10});diagnosticZone.dispatchEvent(e);}
+assert.deepEqual(diag.map(e=>e.event),['down','up','building-hit']);diagnosticTap.dispose();

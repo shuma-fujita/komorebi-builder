@@ -1,5 +1,5 @@
  // Builder's existing tap behavior, independent of the host app's input adapter.
-export function mountBuilderTap({view,screens,isVisible,isEditorOpen,getCameraPointerCount,setBuildingTagHidden,clearTappedBuildings}){
+export function mountBuilderTap({view,screens,isVisible,isEditorOpen,getCameraPointerCount,setBuildingTagHidden,clearTappedBuildings,onDiagnostic=()=>{}}){
 function findLabelHit(x,y){
  for(const side of ['A','B'])if(isVisible(side)){
   const hit=screens[side].hit(x,y);if(hit)return {side,hit};
@@ -11,6 +11,7 @@ const pointers=new Map(),listeners=[];
  function listen(zone,event,handler){zone.addEventListener(event,handler);listeners.push([zone,event,handler]);}
 for(const zone of [view.movePad,view.cameraPad]){
  listen(zone,'pointerdown',e=>{
+  onDiagnostic({event:'down',zone:zone===view.cameraPad?'camera':'move'});
   if(isEditorOpen()||(!e.isPrimary&&e.pointerType!=='touch')||e.button!==0)return;
   const label=findLabelHit(e.clientX,e.clientY);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,label,maxDistance:0,blocked:tenantPaneAt(e.clientX,e.clientY)});
@@ -26,18 +27,21 @@ for(const zone of [view.movePad,view.cameraPad]){
  });
  listen(zone,'pointerup',e=>{
   const p=pointers.get(e.pointerId);pointers.delete(e.pointerId);
+  onDiagnostic({event:'up',tracked:Boolean(p),blocked:Boolean(p?.blocked),distance:p?Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y)):null});
   if(!p||p.blocked||isEditorOpen()||Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y))>8)return;
   const current=findLabelHit(e.clientX,e.clientY);
   if(p.label){if(!pointers.size&&current?.side===p.label.side&&current.hit===p.label.hit)screens[current.side].openHit(current.hit);return;}
   if(current||tenantPaneAt(e.clientX,e.clientY))return;
   for(const side of ['A','B'])if(isVisible(side)&&screens[side].select(e.clientX,e.clientY)){
    const hidden=screens[side].isTagHidden();setBuildingTagHidden(hidden);
+   onDiagnostic({event:'building-hit',side,hidden});
    if(!hidden)for(const other of ['A','B'])if(other!==side)screens[other].clearTappedBuilding();
    return;
   }
+  onDiagnostic({event:'building-miss'});
   setBuildingTagHidden(true);
  });
- for(const event of ['pointercancel','lostpointercapture'])listen(zone,event,e=>pointers.delete(e.pointerId));
+ for(const event of ['pointercancel','lostpointercapture'])listen(zone,event,e=>{onDiagnostic({event,tracked:pointers.has(e.pointerId)});pointers.delete(e.pointerId);});
 }
  return {clear(){pointers.clear();},dispose(){pointers.clear();for(const [zone,event,handler] of listeners)zone.removeEventListener(event,handler);listeners.length=0;}};
 }

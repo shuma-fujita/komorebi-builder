@@ -1,13 +1,14 @@
 // Host-neutral integration of the existing Builder editor. No game boot or map loading.
-import {mountBuilderEditor} from './builder-editor-connection.js';
+import {mountBuilderEditor} from './builder-editor-connection.js?v=diagnostic-v1';
 
 // Inject the actual label factory and preview implementation at the public entry.
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true}){
- const records={A:null,B:null},screens={};
+ getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null}){
+ const records={A:null,B:null},screens={},waiting={A:false,B:false};
  let editing=null,hidden=false,disposed=false;
+ const report=event=>onDiagnostic?.(event);
  const layer=side=>connection.layers[side].current;
  for(const side of ['A','B'])screens[side]={
   hit:(x,y)=>layer(side)?.hitTest(x,y),
@@ -19,7 +20,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
  };
  const connection=mountBuilderEditor({createLabels,previewOptions,
   tapOptions:{view,screens,isVisible:side=>!disposed&&!editing&&isVisible(side)&&Boolean(records[side]),
-   isEditorOpen:()=>Boolean(editing),getCameraPointerCount,
+   isEditorOpen:()=>Boolean(editing),getCameraPointerCount,onDiagnostic:report,
    setBuildingTagHidden(value){hidden=value;for(const side of ['A','B'])layer(side)?.setTagHidden(value);},
    clearTappedBuildings(){for(const side of ['A','B'])screens[side].clearTappedBuilding();}},
   canDetach});
@@ -27,8 +28,10 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   if(disposed||editing)return;
   const snapshot=isVisible(side)?getViewport(side):null;
   if(!snapshot?.ready){
+   if(!waiting[side])report({event:'viewport',side,ready:false});waiting[side]=true;
    connection.layers[side].detach();records[side]=null;return;
   }
+  waiting[side]=false;
   let record=records[side];
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,
@@ -52,9 +55,11 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   if(record.canvas!==snapshot.canvas){current.replaceCanvas(side,snapshot.canvas);record.canvas=snapshot.canvas;}
   if(force||record.revision!==snapshot.revision){
    current.reconcileLabels(snapshot.labels);current.setBuildingFeatures(snapshot.features);record.revision=snapshot.revision;
+   report({event:'viewport',side,ready:true,source:snapshot.source,tileId:snapshot.tileId,buildings:snapshot.features.filter(f=>f.type==='building'&&f.osmId!=null).length,labels:snapshot.labels.length});
   }
   current.setViewportVisible(true);
-  current.update(snapshot.camera,snapshot.focus);
+  const stats=current.update(snapshot.camera,snapshot.focus);
+  if(onDiagnostic)report({event:'draw',side,stats,hidden});
  }
  return {
   get editing(){return editing;},

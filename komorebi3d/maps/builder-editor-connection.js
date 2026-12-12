@@ -1,6 +1,6 @@
 import {createBuilderEditorLayer} from './builder-editor-layer.js';
 import {createBuilderEditorPreview} from './builder-editor-preview-session.js';
-import {mountBuilderTap} from './builder-tap.js';
+import {mountBuilderTap} from './builder-tap.js?v=diagnostic-v1';
 
 // Builder-owned connection. The host must permit disposal only while idle.
 export function mountBuilderEditor({createLabels,previewOptions,tapOptions,canDetach}){
