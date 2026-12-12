@@ -24,6 +24,7 @@ jobs:
       - run: node scripts/test-viewport-wiring.mjs
       - run: node scripts/test-tap-logo-wiring.mjs
       - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-builder-storage.mjs
+      - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-saved-overlay-bridge.mjs
       - name: Checkout pinned Engine for offline map tests
         uses: actions/checkout@v4
         with:

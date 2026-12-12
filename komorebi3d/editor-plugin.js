@@ -1,6 +1,6 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
-import {mountEditorHost} from './maps/builder-editor-host.js?v=standalone-host-v1';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=storage-preview-sync-v1';
+import {mountEditorHost} from './maps/builder-editor-host.js?v=on-demand-only-v1';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=on-demand-only-v1';
 import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from './maps/building-editor-preview.js?v=saved-overlay-v1';
 import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 export {oauthLoginResume,buildingEditorCamera};

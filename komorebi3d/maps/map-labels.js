@@ -23,12 +23,11 @@ import {sendOsmProductionTags} from './osm-production-write.js?v=environment-ide
 const osmTestOAuthReturn=finishOsmTestLogin();
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
-import {pickFocusedBuilding,pickBuildingAtScreen} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-focus.js';
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/object-placement.js';
-import {shopsInFocusedBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-occupants.js?v=shared-outside-1m-20261119';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=saved-overlay-v1';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding=null,allowEditing=()=>true}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,allowEditing=()=>true}={}){
+ if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
  host.appendChild(layer);
@@ -67,24 +66,14 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  refreshPendingTenants();
  const tenantIsPending=item=>mapSource==='new'&&
   pendingTenantKeys.has(item.osmType+'/'+item.osmId);
- let cachedShops=[],lastShopKey=null,shopIndexDirty=true;
- function shopsForFocus(key){
-  if(pickBuilding)return tappedBuilding?.key===key?(selectedShops||[]):[];
-  if(shopIndexDirty||lastShopKey!==key){
-   cachedShops=shopsInFocusedBuilding(buildings,entries,key);
-   shopIndexDirty=false;lastShopKey=key;
-  }
-  return cachedShops;
- }
- let focusedKey=null,focusedHit=null,pendingKey=null,pendingSince=0,lastFocusAt=-Infinity;
+ function shopsForFocus(key){return tappedBuilding?.key===key?(selectedShops||[]):[];}
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
- // A blank-space tap or second tap of the same building suppresses ALL
- // camera-driven tags until a building is explicitly tapped again.
+ // Blank space or a second tap clears the selected building and its tenants.
  let tagHidden=false;
  function displayedSelection(){
   if(tagHidden)return {key:null,hitPoint:null};
   return tappedBuilding?{key:tappedBuilding.key,hitPoint:tappedBuilding.hitPoint}:
-   {key:pickBuilding?null:focusedKey,hitPoint:pickBuilding?null:focusedHit};
+   {key:null,hitPoint:null};
  }
  function setTagHidden(value){
   tagHidden=Boolean(value);
@@ -97,19 +86,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
  function isTagHidden(){return tagHidden;}
 
- function appendBuildingFeatures(features){
-  if(!features?.length)return;
-  for(const feature of features)if(feature.type==='building'&&feature.osmId!=null){
-   buildings.push(feature);indexFirst(buildingByKey,feature);
-  }
-  lastFocusAt=-Infinity;shopIndexDirty=true;
- }
  function setBuildingFeatures(features){
-  buildings=[];
-  buildingByKey.clear();
-  focusedKey=null;focusedHit=null;pendingKey=null;pendingSince=0;
+  buildings=features.filter(feature=>feature.type==='building'&&feature.osmId!=null);
+  buildingByKey.clear();for(const feature of buildings)indexFirst(buildingByKey,feature);
   tappedBuilding=null;
-  appendBuildingFeatures(features);
  }
  let debugAnchors=false;
  const debugSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -917,52 +897,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // Add only newly completed feature labels; preserve the existing HTML
  // cards and their OSM editing callbacks between progressive display batches.
  // Actual card DOM is still lazy-created only after entering the viewport.
- function appendLabels(labels){
-  if(!labels.length)return;
-  for(const label of labels){
-   const entry={...label,source:label};entries.push(entry);
-   if(entry.kind==='building')indexFirst(labelByKey,entry);
-  }
-  for(const viewport of viewports)for(let i=0;i<labels.length;i++)viewport.items.push(null);
-  shopIndexDirty=true;
- }
  function setLabels(labels){
   layer.replaceChildren(debugSvg);
-  entries=[];
-  labelByKey.clear();
-  for(const viewport of viewports){viewport.items=[];viewport.summary?.el.remove();viewport.summary=null;}
-  appendLabels(labels);
- }
- // Finalize POI/building merges without discarding unchanged tag cards.
- // Original label objects survive the builder's POI reconciliation.
- function reconcileLabels(labels){
-  const previous=entries;
-  const previousIndex=new Map(previous.map((item,i)=>[item.source,i]));
-  const retained=new Set();
-  const next=labels.map(label=>{
-   const index=previousIndex.get(label);
-   const old=index===undefined?null:previous[index];
-   if(old&&old.name===label.name&&old.x===label.x&&old.y===label.y&&old.z===label.z&&
-      old.tags===label.tags&&old.osmType===label.osmType&&old.osmId===label.osmId){
-    retained.add(index);
-    return old;
-   }
-   return {...label,source:label};
-  });
-  for(const viewport of viewports){
-   const before=viewport.items;
-   const after=labels.map(label=>{
-    const index=previousIndex.get(label);
-    return index!==undefined&&retained.has(index)?before[index]:null;
-   });
-   for(let i=0;i<before.length;i++)if(before[i]&&!retained.has(i))before[i].el.remove();
-   viewport.items=after;
-  }
-  entries=next;
-  labelByKey.clear();
-  for(const entry of entries)if(entry.kind==='building')indexFirst(labelByKey,entry);
-  shopIndexDirty=true;
-  for(const viewport of viewports){viewport.summary?.el.remove();viewport.summary=null;}
+  entries=labels.map(label=>({...label,source:label}));
+  labelByKey.clear();for(const entry of entries)if(entry.kind==='building')indexFirst(labelByKey,entry);
+  for(const viewport of viewports){viewport.items=entries.map(()=>null);viewport.summary?.el.remove();viewport.summary=null;}
  }
  // Instantiate HTML only when a feature enters the screen, not for every OSM POI.
  function createItem(item,widthLimit,heightLimit){
@@ -1201,18 +1140,6 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const ux=ry*fz-rz*fy,uy=rz*fx-rx*fz,uz=rx*fy-ry*fx;
   const tanHalf=Math.tan((camera.fovDegrees??45)*Math.PI/360);
   if(!(tanHalf>0))return empty;
-  // Select the frontmost actual building along the camera's center ray.
-  // A short dwell avoids rapid label flicker when the crosshair crosses an edge.
-  const now=performance.now();
-  if(!pickBuilding&&now-lastFocusAt>=80){
-   const selected=pickFocusedBuilding(buildings,camera);
-   const key=selected?selected.osmType+':'+selected.osmId:null;
-   if(key!==pendingKey){pendingKey=key;pendingSince=now;}
-   if(focusedKey!==pendingKey&&now-pendingSince>=120){focusedKey=pendingKey;focusedHit=null;}
-   if(focusedKey===key)focusedHit=selected?.hitPoint??null;
-   lastFocusAt=now;
-  }
-  // Do not clear tagHidden when the camera turns to another building.
   const {key:selectedKey,hitPoint:selectedHit}=displayedSelection();
   const selectedEntry=selectedKey===null?null:labelByKey.get(selectedKey);
   const focusedBuilding=selectedKey===null?null:buildingByKey.get(selectedKey);
@@ -1298,35 +1225,21 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    if(!viewport.canvas.isConnected)continue;
    const rect=viewport.canvas.getBoundingClientRect();
    if(clientX<rect.left||clientX>rect.right||clientY<rect.top||clientY>rect.bottom)continue;
-   if(pickBuilding){
-    const selection=pickBuilding(clientX-rect.left,clientY-rect.top,rect.width,rect.height);
-    if(!selection?.building)return false;
-    if(!tagHidden&&tappedBuilding?.key===selection.key){setTagHidden(true);return true;}
-    clearTappedBuilding();
-    setBuildingFeatures([selection.building]);
-    setLabels([...(selection.label?[selection.label]:[]),...selection.shops]);
-    selectedShops=selection.shops;
-    tappedBuilding={key:selection.key,hitPoint:selection.hitPoint};
-    setTagHidden(false);return true;
-   }
-   const selected=pickBuildingAtScreen(buildings,lastCamera,clientX-rect.left,clientY-rect.top,rect.width,rect.height);
-   if(!selected)return false;
-   const key=selected.osmType+':'+selected.osmId;
-   if(!tagHidden&&displayedSelection().key===key){
-    // A second tap on the currently displayed building hides all tags.
-    setTagHidden(true);
-   }else{
-    // Any actual building tap is the only way to lift suppression.
-    setTagHidden(false);
-    tappedBuilding={key,hitPoint:selected.hitPoint};
-   }
-   return true;
+   const selection=pickBuilding(clientX-rect.left,clientY-rect.top,rect.width,rect.height);
+   if(!selection?.building)return false;
+   if(!tagHidden&&tappedBuilding?.key===selection.key){setTagHidden(true);return true;}
+   clearTappedBuilding();
+   setBuildingFeatures([selection.building]);
+   setLabels([...(selection.label?[selection.label]:[]),...selection.shops]);
+   selectedShops=selection.shops;
+   tappedBuilding={key:selection.key,hitPoint:selection.hitPoint};
+   setTagHidden(false);return true;
   }
   return false;
  }
  function clearTappedBuilding(){
   tappedBuilding=null;
-  if(pickBuilding){selectedShops=null;cachedShops=[];lastShopKey=null;setBuildingFeatures([]);setLabels([]);}
+  selectedShops=null;setBuildingFeatures([]);setLabels([]);
  }
  // Restore by original OSM identity, independent of lazy label DOM/visibility.
  // The containing building is provided explicitly so a POI can be opened
@@ -1354,5 +1267,5 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   openEditor(item,snapshot);
   return Boolean(editor);
  }
- return {setViewportVisible,restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,canDispose:()=>canCloseEditor(),dispose(){if(!closeEditor())return false;layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();return true;}};
+ return {setViewportVisible,restoreEditor,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,canDispose:()=>canCloseEditor(),dispose(){if(!closeEditor())return false;layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();return true;}};
 }

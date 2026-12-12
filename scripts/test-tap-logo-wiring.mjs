@@ -114,11 +114,11 @@ const {mountEditorHost}=await import(asModule(hostSource));
 let mounted=0,removed=0,updates=0,reconciles=0,activeOptions,hostOpen=false;
 const viewHost={movePad:new EventTarget(),cameraPad:new EventTarget()};
 const snap={identity:{},source:'new',tileId:'0_0',ready:true,revision:1,canvas:{},labels:[],features:[],camera:{},focus:{}};
-const host=mountEditorHost({surface:{},view:viewHost,getViewport:()=>snap,isVisible:side=>side==='B',getCameraPointerCount:()=>0,
+const host=mountEditorHost({surface:{},view:viewHost,getViewport:()=>snap,isVisible:side=>side==='B',getCameraPointerCount:()=>0,pickBuilding:()=>null,
  createLabels:(_,options)=>{mounted++;activeOptions=options;return {dispose(){removed++;return true;},setTagHidden(){},replaceCanvas(){},reconcileLabels(){reconciles++;},setBuildingFeatures(){},setViewportVisible(){},update(){updates++;},setPreviewActive(){},refreshPendingTags(){},refreshPendingTenants(){},restoreEditor(){options.onEditorStateChange(true,{});return true;}};},
  previewOptions:{createPreview:()=>null,applyLogos(){},preloadLogo:()=>false,subscribeRegistry:()=>()=>{},requestFrame:()=>1,cancelFrame(){}},onEditing:open=>{hostOpen=open;}});
-host.frame();host.frame();assert.equal(mounted,1);assert.equal(updates,2);assert.equal(reconciles,1);
-snap.revision++;host.frame();assert.equal(reconciles,2);
+host.frame();host.frame();assert.equal(mounted,1);assert.equal(updates,2);assert.equal(reconciles,0);
+snap.revision++;host.frame();assert.equal(reconciles,0);
 assert(host.restore('B',{},{}));assert(hostOpen);assert.equal(host.dispose(),false);
 host.frame();assert.equal(updates,4);
 activeOptions.onEditorStateChange(false);assert(!hostOpen);
@@ -130,9 +130,9 @@ const diag=[];const diagnosticZone=new EventTarget();const diagnosticTap=mountBu
 for(const type of ['pointerdown','pointerup']){const e=new Event(type);Object.assign(e,{pointerId:1,isPrimary:true,pointerType:'touch',button:0,clientX:10,clientY:10});diagnosticZone.dispatchEvent(e);}
 assert.deepEqual(diag.map(e=>e.event),['down','up','building-hit']);diagnosticTap.dispose();
 
-assert(labelCode.includes('if(!pickBuilding&&now-lastFocusAt>=80)'));
+assert(!labelCode.includes('pickFocusedBuilding'));assert(!labelCode.includes('pickBuildingAtScreen'));assert(!hostSource.includes('snapshot.features'));assert(!hostSource.includes('snapshot.labels'));
 assert(labelCode.includes('setBuildingFeatures([selection.building])'));
-assert(labelCode.includes('selectedShops=null;cachedShops=[];lastShopKey=null;setBuildingFeatures([]);setLabels([])'));
+assert(labelCode.includes('selectedShops=null;setBuildingFeatures([]);setLabels([])'));
 let pickedArgs=null,bulkCalls=0,selectionOptions;
 const demand=mountEditorHost({surface:{},view:{movePad:new EventTarget(),cameraPad:new EventTarget()},getViewport:()=>({identity:snap.identity,source:'new',tileId:'0_0',ready:true,revision:1,canvas:snap.canvas,camera:{},focus:{}}),isVisible:s=>s==='B',getCameraPointerCount:()=>0,pickBuilding:(...args)=>{pickedArgs=args;return null;},createLabels:(_,options)=>{selectionOptions=options;return {dispose(){return true;},setTagHidden(){},replaceCanvas(){},reconcileLabels(){bulkCalls++;},setBuildingFeatures(){bulkCalls++;},setViewportVisible(){},update(){},refreshPendingTags(){},refreshPendingTenants(){}};},previewOptions:{createPreview:()=>null,applyLogos(){},preloadLogo:()=>false,subscribeRegistry:()=>()=>{},requestFrame:()=>1,cancelFrame(){}}});
 demand.frame();demand.frame();assert.equal(bulkCalls,0);selectionOptions.pickBuilding(10,20,100,200);assert.deepEqual(pickedArgs,['B',10,20,100,200]);assert(demand.dispose());

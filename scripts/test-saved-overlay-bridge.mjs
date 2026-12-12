@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import './world-deps.mjs';
 import {resolveSavedOverlay,createSavedOverlayBridge} from '../komorebi3d/maps/saved-overlay-bridge.js';
 const base={name:'元',level:'1'},state={baseTags:base,tags:base,version:3};
 assert.deepEqual(resolveSavedOverlay(state,{osmVersion:null,changes:{name:'新',level:null}}),{tags:{name:'新'},version:3});

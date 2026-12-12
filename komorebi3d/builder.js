@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {mount as mountEditor,oauthLoginResume,buildingEditorCamera} from './editor-plugin.js?v=standalone-host-v1';
+import {mount as mountEditor,oauthLoginResume,buildingEditorCamera} from './editor-plugin.js?v=on-demand-only-v1';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/logo-work-queue.js';
 import {selectMapBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@4dc1445ef8c1c8c37eeda8f2fb6bded172147c6e/komorebi3d/maps/map-building-selection.js';
@@ -128,7 +128,7 @@ function applyChange(request){
 }
 function getViewport(){
  if(!ready||!world||!lastMapPose||!isCurrentMap())return null;
- return {identity:world,source:activeSource,tileId:activeTile,ready:true,canvas,revision:0,camera:lastMapPose,focus:{x:poseState.x,y:poseState.altitude,z:poseState.z}};
+ return {identity:world,source:activeSource,tileId:activeTile,ready:true,canvas,camera:lastMapPose,focus:{x:poseState.x,y:poseState.altitude,z:poseState.z}};
 }
 let world=null,lastMapPose=null;
 const currentPreview=()=>editorPreview.comparison?.[screen==='A'?'before':'after']||null;
