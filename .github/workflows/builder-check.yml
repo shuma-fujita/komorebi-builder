@@ -31,6 +31,13 @@ jobs:
           ref: 823efbbd31c247d74fc5aa11541d6bed9ff13bcb
           path: .engine-ci
           persist-credentials: false
+      - name: Checkout World coordinate dependency for offline map tests
+        uses: actions/checkout@v4
+        with:
+          repository: shuma-fujita/komorebi-engine
+          ref: 396cc0a8b9ed0c19948e972df481989b8d17b975
+          path: .engine-world-ci
+          persist-credentials: false
       - name: Validate and generate all four map snapshots
         run: node --max-old-space-size=4096 --import ./scripts/world-deps.mjs scripts/test-map-build.mjs
       - uses: actions/setup-python@v5
