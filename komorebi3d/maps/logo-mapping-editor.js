@@ -41,7 +41,7 @@ export function attachLogoMappingEditor(form,item){
  const save=document.createElement('button');
  save.type='button';save.textContent='GitHubに紐付けを保存';
  const token=document.createElement('input');
- token.type='password';token.autocomplete='off';token.placeholder='World書き込み権限のあるGitHub PAT（保存時のみ）';
+ token.type='password';token.id='github-pat';token.name='github-pat';token.autocomplete='current-password';token.autocapitalize='none';token.spellcheck=false;token.placeholder='World書き込み権限のあるGitHub PAT（保存時のみ）';
  token.setAttribute('aria-label','GitHub Personal Access Token');
  const frameWrap=document.createElement('div');frameWrap.hidden=true;
  const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='検索画面を閉じる';
@@ -64,7 +64,7 @@ export function attachLogoMappingEditor(form,item){
  const emission=attachEmissionEditor(form,{onChange:value=>{emissionDraft=value;}});
  const emissionScope=document.createElement('p');emissionScope.style.cssText='font-size:12px;color:#c4e2d4;';
  const emissionStatus=document.createElement('p');emissionStatus.setAttribute('role','status');emissionStatus.style.cssText='font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;';
- const emissionToken=token.cloneNode();emissionToken.setAttribute('aria-label','発光設定保存用GitHub PAT');
+ const emissionToken=token.cloneNode();emissionToken.id='github-emission-pat';emissionToken.name='github-emission-pat';emissionToken.setAttribute('aria-label','発光設定保存用GitHub PAT');
  const emissionSave=save.cloneNode();emissionSave.textContent='GitHubに発光設定を保存';
  emission.element.append(emissionScope,emissionToken,emissionSave,emissionStatus);
  const refreshEmission=()=>{

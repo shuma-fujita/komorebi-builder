@@ -154,3 +154,14 @@ assert(!b.includes('editorLayer.current.appendLabels('));
 assert(!b.includes('editorLayer.current.setBuildingFeatures('));
 assert(!b.includes('editorLayer.current.reconcileLabels('));
 console.log('Standalone Builder on-demand World selection PASS');
+
+// PAT fields support OS password AutoFill without persisting credentials in the app.
+const logoEditor=read('maps/logo-mapping-editor.js');
+assert(logoEditor.includes("token.type='password'"));
+assert(logoEditor.includes("token.autocomplete='current-password'"));
+assert(logoEditor.includes("token.id='github-pat';token.name='github-pat'"));
+assert(logoEditor.includes("emissionToken.id='github-emission-pat';emissionToken.name='github-emission-pat'"));
+assert(logoEditor.includes("finally{token.value=''"));
+assert(logoEditor.includes("finally{emissionToken.value=''"));
+assert(!/localStorage|sessionStorage/.test(logoEditor));
+console.log('PAT AutoFill attributes and credential clearing PASS');
