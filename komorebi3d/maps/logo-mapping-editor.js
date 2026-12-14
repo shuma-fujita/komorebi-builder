@@ -1,4 +1,4 @@
-import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings,saveLogoMapping,getLogoEmission,saveLogoEmission} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b7f23937de28607922a7427170036c6662d07c0/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings,saveLogoMapping,getLogoEmission,saveLogoEmission} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@769b3ba694d04d8989588285eb6c9f5e6489d879/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
 import {attachEmissionEditor} from './emission-editor.js?v=emission-settings-20261208';
 
 // Optional editor panel; neither the game loop nor OSM tag updates wait for it.
@@ -9,7 +9,7 @@ export function attachLogoMappingEditor(form,item){
  const title=document.createElement('h4');title.textContent='◇ ロゴ設定（Komorebi共通）';
  title.style.cssText='margin:0 0 5px;font-size:15px';
  const description=document.createElement('p');
- description.textContent='OSMタグとは別に管理。brand/name共通・店舗個別の設定はKomorebi GitHubに保存され、3D描画に使われます。';
+ description.textContent='OSMタグとは別に管理。brand/name共通・店舗個別の設定はKomorebi World GitHubに保存され、3D描画に使われます。';
  description.style.cssText='font-size:12px;color:#c4e2d4;margin:4px 0 8px';
  const scopeRow=document.createElement('label');scopeRow.textContent='設定範囲';
  scopeRow.style.cssText='display:block;font-size:13px';
@@ -40,7 +40,7 @@ export function attachLogoMappingEditor(form,item){
  const save=document.createElement('button');
  save.type='button';save.textContent='GitHubに紐付けを保存';
  const token=document.createElement('input');
- token.type='password';token.autocomplete='off';token.placeholder='Komorebi GitHub PAT（保存時のみ）';
+ token.type='password';token.autocomplete='off';token.placeholder='World書き込み権限のあるGitHub PAT（保存時のみ）';
  token.setAttribute('aria-label','GitHub Personal Access Token');
  const frameWrap=document.createElement('div');frameWrap.hidden=true;
  const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='検索画面を閉じる';
@@ -151,7 +151,7 @@ export function attachLogoMappingEditor(form,item){
   const value=draft||null;
   if(busy)return;
   if(value&&(!draftDisplay||!['horizontal','symbol'].every(type=>typeof draftDisplay[type]?.reversed==='boolean'&&typeof draftDisplay[type]?.background==='string'))){status.textContent='ロゴを選び直してReverse・背景色設定を取得してください。';return;}
-  if(!confirm('Komorebi GitHub mainの「'+scope.options[scope.selectedIndex].textContent+'」を'+(value?'「'+value+'」に設定':'解除')+'しますか？'))return;
+  if(!confirm('Komorebi World GitHub mainの「'+scope.options[scope.selectedIndex].textContent+'」を'+(value?'「'+value+'」に設定':'解除')+'しますか？'))return;
   busy=true;show();status.textContent='GitHubへ保存しています…';
   try{
    const updated=await saveLogoMapping(token.value,item,scope.value,value,draftDisplay);
