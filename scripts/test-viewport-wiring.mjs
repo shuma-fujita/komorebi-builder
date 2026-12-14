@@ -58,7 +58,7 @@ motion.moveWorldPose({moveX:1,moveY:1},.05);assert.deepEqual(calls[0],{east:4,so
 state.worldId='free';motion.resetMapMotion();assert.equal(resets[1].tile.id,'-6_-4');assert.deepEqual(resets[1].start,{x:11,z:22,height:33});
 console.log('Builder shared map motion wiring PASS');
 
-const entry=readFileSync('komorebi3d/editor-plugin.js','utf8');
+const entry=readFileSync('komorebi3d/editor-plugin-host.js','utf8');
 assert(entry.includes('if(host.allowEditing?.()===false)return ()=>{};'));
 assert(entry.includes('Optional editor Registry subscription unavailable'));
 
@@ -73,3 +73,28 @@ const reviewStub={originalTags:{level:'0',name:'店'},tags:{level:'10',name:'店
 assert.equal(callback({kind:'save',review:reviewStub}).applied,true);assert.equal(rendered.level,'10');
 assert.equal(callback({kind:'release',review:reviewStub}).applied,true);assert.equal(rendered.level,'0');assert.equal(JSON.parse(jsonStub.textContent).tags.level,'0');assert.equal(addStub.hidden,true);assert.equal(emits,2);assert.equal(notifies,2);
 console.log('Shared editor storage save/release preview callback PASS');
+
+
+const previewToolsCode=readFileSync('komorebi3d/maps/building-editor-preview-host.js','utf8');
+assert(!previewToolsCode.includes('komorebi-world@'));
+assert(!entry.includes('import {subscribeLogoRegistryEntries}'));
+const previewLayout=readFileSync('komorebi3d/maps/building-editor-layout.js','utf8');
+const asData=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
+const {createBuildingEditorPreviewTools}=await import(asData(previewToolsCode.replace('./building-editor-layout.js?v=ratio-centered-20261121',asData(previewLayout))));
+// Simulate two hosts with distinct Registry state. Only the selected host's
+// operations may build geometry, determine logo candidates and apply them.
+for(const hostName of ['play','builder']){
+ const id='registry:'+hostName+':horizontal';let built=0,applied=0,placed=0;
+ const world={DEFAULT_STOREY_HEIGHT_M:3,estimateBuildingHeight:n=>n*3,validBuildingHeight:Number.isFinite,createMapCoordinates:()=>({osmAt:()=>({lat:35,lon:139})}),placeObjectPoint:(_,point)=>{placed++;return point;},buildMap(map){built++;assert.equal(map.elements[1].tags.name,'shop');return {displayBatches:[{meshes:[{positions:[0,2,0]}],buildingSlices:[],genericLogoCandidates:[{osmKey:'way/1',ids:[id]}]}],mapFeatures:[{type:'building',osmId:1,height:4}],texturedFaces:[]};},refreshRemoteLogoBuilding(preview,key,ids){applied++;assert.equal(key,'way/1');assert.deepEqual(ids,[id]);preview.genericReady.set(key,ids);return true;}};
+ const tools=createBuildingEditorPreviewTools(world);
+ const feature={osmType:'way',osmId:1,height:4,bounds:[0,4,0,4],previewTile:{},previewSource:{type:'way',id:1,tags:{building:'yes'}}};
+ const shop={kind:'poi',osmType:'node',osmId:2,x:1,z:1,tags:{name:'shop'}};
+ const preview=tools.createBuildingEditorPreview(feature,[shop],mesh=>mesh);
+ assert.deepEqual(preview.logoCandidates,[id]);assert.equal(built,1);
+ assert.equal(tools.applyBuildingEditorPreviewLogos(preview,['registry:other:horizontal'],mesh=>mesh),false);assert.equal(applied,0);
+ assert.equal(tools.applyBuildingEditorPreviewLogos(preview,[id],mesh=>mesh),true);assert.equal(applied,1);
+ assert(tools.buildingEditorCamera(preview,1).eye.every(Number.isFinite));assert.equal(placed,1);
+}
+assert.throws(()=>createBuildingEditorPreviewTools({}),/host World/);
+assert(b.includes('createMeshGeometry,worldPreview,isVisible'));
+console.log('Host-owned preview generation, logo application and camera contract PASS');

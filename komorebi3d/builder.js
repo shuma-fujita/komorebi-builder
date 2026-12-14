@@ -12,7 +12,8 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@7bebcdc628a6b2f2e27e3b5cda11f3ad8a73f00e/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@7bebcdc628a6b2f2e27e3b5cda11f3ad8a73f00e/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {mount as mountEditor,oauthLoginResume,buildingEditorCamera} from './editor-plugin.js?v=on-demand-only-v1';
+import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=host-world-v1';
+import {worldPreview} from './maps/standalone-world-preview.js?v=host-world-v1';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@7bebcdc628a6b2f2e27e3b5cda11f3ad8a73f00e/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@7bebcdc628a6b2f2e27e3b5cda11f3ad8a73f00e/komorebi3d/maps/logo-work-queue.js';
 import {selectMapBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@7bebcdc628a6b2f2e27e3b5cda11f3ad8a73f00e/komorebi3d/maps/map-building-selection.js';
@@ -64,7 +65,7 @@ function notify(){for(const fn of subscribers)fn({type:'state'});}
 function isVisible(screen){return state.renderMode==='compare'||state.renderMode===screen;}
 const screens={};
 const editorConnection=mountEditor({
- surface:host,view,createMeshGeometry,isVisible,getCameraPointerCount:()=>adapter.cameraPointers.size,
+ surface:host,view,createMeshGeometry,worldPreview,isVisible,getCameraPointerCount:()=>adapter.cameraPointers.size,
  getViewport:side=>screens[side]?.getViewport(),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
  getElementState:(side,type,id)=>screens[side]?.getElementState(type,id),
@@ -213,9 +214,7 @@ function render(now){
  let completed=false;
  try{
   const preview=currentPreview();
-  const comparison=editorPreview.comparison;
-  const shared=comparison?{...comparison.before,height:Math.max(comparison.before.height,comparison.after.height)}:null;
-  const pose=preview?{...buildingEditorCamera(shared,canvas.clientWidth/Math.max(1,canvas.clientHeight),editorPreview.gesture),fovDegrees:45,near:.1,far:2200}:mapCameraRenderPose(world?.coordinates,camera(),poseState.x,poseState.z);
+  const pose=preview?editorConnection.getScene(screen,canvas.clientWidth,canvas.clientHeight).camera:mapCameraRenderPose(world?.coordinates,camera(),poseState.x,poseState.z);
   try{if(!editorScreen)logos.refresh();}catch(error){console.warn('Optional logo update failed',error);}
   const active=preview||world;
   if(sample){sample.context.camera=pose;sample.context.lighting=renderer.getLighting();markPerformance(sample,'setupMs');}

@@ -6,7 +6,7 @@ for(const [path,pattern] of [
  ['builder.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
  ['objects/buildings/brand-facade.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
  ['objects/buildings/logos/osm-adapter.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
- ['editor-plugin.js',/logo-registry-source\.js\?v=emission-settings-20261208/],
+ ['maps/standalone-world-preview.js',/logo-registry-source\.js\?v=emission-settings-20261208/],
  ['builder.js',/map-logo-controller\.js/]
 ])assert.match(read(path),pattern,path);
 const tap=read('maps/builder-tap.js');
@@ -141,7 +141,7 @@ console.log('On-demand host selection without bulk map copies PASS');
 assert(labelCode.includes('if(!allowEditing()||!item.osmType||!item.osmId)return;'));
 assert(labelCode.includes('if(event.target===mask)closeEditor();'));
 assert(hostSource.includes('onEditing?.(open,details,side)'));
-const publicEntry=readFileSync('komorebi3d/editor-plugin.js','utf8');
+const publicEntry=readFileSync('komorebi3d/editor-plugin-host.js','utf8');
 assert(publicEntry.includes('getScene(side,width,height)'));
 assert(publicEntry.includes("side==='A'?comparison.before:comparison.after"));
 assert(publicEntry.includes('buildingEditorCamera(shared,width/Math.max(1,height),connection.preview.gesture)'));

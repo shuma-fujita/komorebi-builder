@@ -1,0 +1,72 @@
+// Public optional Builder module. Import from Builder Pages, not the Play source tree.
+import {mountEditorHost} from './maps/builder-editor-host.js?v=on-demand-only-v1';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=on-demand-only-v1';
+import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=host-world-v1';
+export {oauthLoginResume};
+import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=oauth-preview-20261206';
+export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
+import {recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@7bebcdc628a6b2f2e27e3b5cda11f3ad8a73f00e/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=saved-overlay-v1';
+export function mount(host){
+ const {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera}=createBuildingEditorPreviewTools(host.worldPreview);
+ const subscribeLogoRegistryEntries=host.worldPreview.subscribeLogoRegistryEntries;
+ if(typeof subscribeLogoRegistryEntries!=='function')throw TypeError('Missing host World Registry subscription');
+ const overlay=createSavedOverlayBridge(host);
+ let changed=false;
+ const connection=mountEditorHost({...host,
+  onOsmLoginRedirect:(value,editing,gesture)=>{
+   const game=host.captureGameState?.(editing?.side);
+   if(!game||!editing?.details)return false;
+   const preview=captureOsmEditorPreviewSource(editing.details);
+   const ownerKey=editing.details.building?.osmType+':'+editing.details.building?.osmId;
+   if(!isOsmEditorPreviewSource(preview,ownerKey))return false;
+   return saveOsmLoginResume({...value,game:{...game,gesture},editor:{...value.editor,ownerKey,preview}});
+  },
+  onConfirmedOsmTagSave:value=>{
+   const result=recordConfirmedOsmTagChanges(value,{onWarning:message=>host.onDiagnostic?.({event:'save-warning',message})});
+   changed=true;
+   try{overlay.notify(result.entry);connection.refresh();}catch(error){console.warn('Confirmed OSM display update failed',error);}
+   window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));
+   return result;
+  },
+  onReviewStorageChange:change=>{changed=true;const result=overlay.notify(change.review.osm);connection.refresh();return result;},
+  getProductionBaseTags:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.baseTags??null,
+  onEditing:(open,details,side)=>{if(!open&&changed){changed=false;connection.clearSelection();}host.onEditing?.(open,details,side);},
+  createLabels:createMapLabels,previewOptions:{
+  createPreview:(building,shops,draft)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft),
+  applyLogos:(preview,ids)=>applyBuildingEditorPreviewLogos(preview,ids,host.createMeshGeometry),
+  preloadLogo:host.preloadLogo,subscribeRegistry:listener=>{
+   // Read-only connections do not need the editor preview's Registry subscription.
+   if(host.allowEditing?.()===false)return ()=>{};
+   try{return subscribeLogoRegistryEntries(listener);}
+   catch(error){console.warn('Optional editor Registry subscription unavailable',error);return ()=>{};}
+  },
+  requestFrame:requestAnimationFrame.bind(window),cancelFrame:cancelAnimationFrame.bind(window)
+ }});
+ // Builder owns the comparison camera; the host receives only a generic scene.
+ let diagnosticAt=-Infinity,diagnosticText='';
+ const frame=connection.frame.bind(connection);
+ return Object.assign(connection,{notifySavedChange(osm){const result=overlay.notify(osm);connection.refresh();return result;},frame(){
+  frame();
+  if(!connection.editing){diagnosticText='';diagnosticAt=-Infinity;return;}
+  const now=performance.now();
+  if(now-diagnosticAt<500)return;
+  diagnosticAt=now;
+  const comparison=connection.preview.comparison;
+  if(!comparison||!host.onDiagnostic)return;
+  const describe=p=>({key:p.ownerKey,candidates:p.logoCandidates||[],applied:[...(p.genericReady?.get(p.ownerKey)||[])],faces:[...new Set((p.texturedFaces||[]).filter(f=>f.ownerKey===p.ownerKey).map(f=>f.remoteLogoId||f.texture).filter(Boolean))],tenants:(p.sourceMap?.elements||[]).filter(e=>e.type==='node').map(e=>({id:e.id,name:e.tags?.name||e.tags?.brand||'',level:e.tags?.level??null}))});
+  const before=describe(comparison.before),after=describe(comparison.after);
+  const ids=[...new Set([...before.candidates,...after.candidates])];
+  const map=host.getLogoDiagnostics?.(connection.editing.side,before.key,ids)??null;
+  const resources=host.getLogoResourceDiagnostics?.(ids)??null;
+  const data={map,before,after,resources};
+  const signature=JSON.stringify(data);
+  if(signature!==diagnosticText){diagnosticText=signature;host.onDiagnostic({event:'preview-logos',...data});}
+ },getScene(side,width,height){
+  const comparison=connection.preview.comparison;
+  if(!connection.editing||!comparison)return null;
+  const scene=side==='A'?comparison.before:comparison.after;
+  const shared={...comparison.before,height:Math.max(comparison.before.height,comparison.after.height)};
+  return {camera:{...buildingEditorCamera(shared,width/Math.max(1,height),connection.preview.gesture),fovDegrees:45,near:.1,far:2200},geometry:scene.geometry,texturedFaces:scene.texturedFaces||[]};
+ }});
+}
