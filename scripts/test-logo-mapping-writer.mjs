@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {loadPublicLogoMappings,resolveLogoMapping} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@229a2ff3fd23f60b8eb7e8b65df8b7797a3c3db6/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {loadPublicLogoMappings,resolveLogoMapping} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@052b08e8a55b3712f9ab8f95d82dcf823a4f5b62/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
 import {saveLogoMapping,validLogoSelection} from '../komorebi3d/maps/logo-mapping-writer.js';
 
 const file='komorebi3d/maps/logo-mappings.json';
 const publicUrl='https://raw.githubusercontent.com/shuma-fujita/komorebi-world/main/'+file;
 const apiUrl='https://api.github.com/repos/shuma-fujita/komorebi-world/contents/'+file;
 const emission={enabled:true,mode:'logo',color:'original',intensity:1.5};
-const data={version:2,logos:{Existing:{domain:'existing.example',match:['brand','name'],emission},'New Brand':{domain:'new.example',match:['brand','name'],emission}},stores:{}};
+const data={version:3,logos:{Existing:{domain:'existing.example',match:['brand','name'],emission},'New Brand':{domain:'new.example',match:['brand','name'],emission}},stores:{},tags:{'amenity=post_office':{domain:'post.japanpost.jp',horizontal:{background:'#CC0000',reversed:false}}}};
 const item={tags:{brand:'New Brand',name:'New Branch'},osmType:'node',osmId:123};
 const unrelated={tags:{brand:'Another Brand',name:'Other Branch'},osmType:'node',osmId:456};
 const display={horizontal:{background:'auto',reversed:false},symbol:{background:'#FFFFFF',reversed:false}};
@@ -37,6 +37,8 @@ try{
  assert.equal(resolveLogoMapping(updated,item),'new.example');
  assert.equal(resolveLogoMapping(updated,unrelated),'');
  assert.deepEqual(updated.logos.Existing,data.logos.Existing);
+ assert.deepEqual(updated.tags,data.tags);
+ assert.equal(resolveLogoMapping(updated,{tags:{amenity:'post_office'}}),'post.japanpost.jp');
  assert.deepEqual(updated.logos['New Brand'].horizontal,display.horizontal);
  assert.deepEqual(updated.logos['New Brand'].emission,emission);
  assert.deepEqual(await loadPublicLogoMappings(),updated);
