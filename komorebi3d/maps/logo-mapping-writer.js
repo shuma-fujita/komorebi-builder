@@ -1,5 +1,5 @@
 // Builder owns all logo editing and authenticated writes. World owns schema and public data.
-import {validLogoDomain,logoMappingKey,parseLogoMappings,parseEmission,getLogoMapping,displaySettings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@229a2ff3fd23f60b8eb7e8b65df8b7797a3c3db6/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {validLogoDomain,logoMappingKey,parseLogoMappings,displaySettings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@229a2ff3fd23f60b8eb7e8b65df8b7797a3c3db6/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
 const REPO_API='https://api.github.com/repos/shuma-fujita/komorebi-world';
 const FILE='komorebi3d/maps/logo-mappings.json';
 export const LOGO_PICKER_URL='https://shuma-fujita.github.io/chappy-devkit/logo-registry/index.html';
@@ -63,22 +63,10 @@ export function setLogoMapping(data,item,scope,domain,display=null){
  put(next.logos,key,{...(old||{}),domain,match,...(config??{})});
  return next;
 }
-export function setLogoEmission(data,item,scope,expectedDomain,emission){
- const next=parseLogoMappings(data),key=logoMappingKey(item,scope);
- if(!key||!validLogoDomain(expectedDomain)||getLogoMapping(next,item,scope)!==expectedDomain)
-  throw Error('ロゴ紐付けが未設定または変更されています。再読み込みしてください');
- const entry=scope==='store'?next.stores[key]:next.logos[key];
- entry.emission=parseEmission(emission);
- return next;
-}
 function encodeBase64Unicode(str){
  const bytes=new TextEncoder().encode(str);let binary='';
  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return btoa(binary);
-}
-export function saveLogoEmission(token,item,scope,domain,emission){
- const validated=parseEmission(emission);
- return updateLogoFile(token,item,scope,data=>setLogoEmission(data,item,scope,domain,validated),'Update logo emission');
 }
 export function saveLogoMapping(token,item,scope,domain,display=null){
  if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');

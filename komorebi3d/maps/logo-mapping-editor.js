@@ -1,6 +1,5 @@
-import {logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings,getLogoEmission} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@229a2ff3fd23f60b8eb7e8b65df8b7797a3c3db6/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
-import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,saveLogoMapping,saveLogoEmission} from './logo-mapping-writer.js?v=builder-logo-write-v1';
-import {attachEmissionEditor} from './emission-editor.js?v=emission-settings-20261208';
+import {logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@229a2ff3fd23f60b8eb7e8b65df8b7797a3c3db6/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,saveLogoMapping} from './logo-mapping-writer.js?v=logo-only-v1';
 
 // Optional editor panel; neither the game loop nor OSM tag updates wait for it.
 export function attachLogoMappingEditor(form,item){
@@ -60,33 +59,7 @@ export function attachLogoMappingEditor(form,item){
  token.style.cssText='box-sizing:border-box;width:100%;min-width:0;margin:6px 0;padding:9px;background:#fff;color:#132f26;border:1px solid #a0c3ae;border-radius:8px';
  section.append(title,description,scopeRow,current,selected,actions,frameWrap,token,save,status);
  form.appendChild(section);
- let mapping=null,draft='',draftDisplay=null,busy=false,disposed=false,emissionDraft=null;
- const emission=attachEmissionEditor(form,{onChange:value=>{emissionDraft=value;}});
- const emissionScope=document.createElement('p');emissionScope.style.cssText='font-size:12px;color:#c4e2d4;';
- const emissionStatus=document.createElement('p');emissionStatus.setAttribute('role','status');emissionStatus.style.cssText='font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;';
- const emissionToken=token.cloneNode();emissionToken.id='github-emission-pat';emissionToken.name='github-emission-pat';emissionToken.setAttribute('aria-label','発光設定保存用GitHub PAT');
- const emissionSave=save.cloneNode();emissionSave.textContent='GitHubに発光設定を保存';
- emission.element.append(emissionScope,emissionToken,emissionSave,emissionStatus);
- const refreshEmission=()=>{
-  const domain=mapping?getLogoMapping(mapping,item,scope.value):'';
-  emissionScope.textContent='設定範囲：'+scope.options[scope.selectedIndex].textContent+'（上のロゴ設定と共通）';
-  emission.setValue(mapping?getLogoEmission(mapping,item,scope.value):null);
-  emissionStatus.textContent=domain?'対象ロゴ：'+domain:'先にこの設定範囲のロゴ紐付けを保存してください。';
-  emissionSave.disabled=busy||!domain;
- };
- emissionSave.onclick=async()=>{
-  const domain=mapping?getLogoMapping(mapping,item,scope.value):'';
-  if(busy||!domain)return;
-  if(!emissionDraft?.color){emissionStatus.textContent='発光色を正しいHEX形式で入力してください。';return;}
-  if(!confirm('「'+scope.options[scope.selectedIndex].textContent+'」の発光設定をGitHub mainに保存しますか？'))return;
-  busy=true;show();emissionStatus.textContent='保存中…';
-  try{
-   const updated=await saveLogoEmission(emissionToken.value,item,scope.value,domain,emissionDraft);
-   if(disposed)return;
-   mapping=updated;refreshEmission();emissionStatus.textContent='発光設定を保存しました。';
-  }catch(e){if(!disposed)emissionStatus.textContent='保存失敗：'+displayError(e)}
-  finally{emissionToken.value='';busy=false;if(!disposed)show();}
- };
+ let mapping=null,draft='',draftDisplay=null,busy=false,disposed=false;
  const show=()=>{
   const existing=mapping?getLogoMapping(mapping,item,scope.value):'';
   current.textContent='現在のGitHub設定：'+(existing||'未設定');
@@ -97,7 +70,6 @@ export function attachLogoMappingEditor(form,item){
   selected.textContent='選択中：'+(draft||'なし')+(settings?'\n'+settings:'');
   selected.style.whiteSpace='pre-wrap';
   clear.disabled=busy;save.disabled=busy;pick.disabled=busy;scope.disabled=busy;
-  emissionSave.disabled=busy||!mapping||!getLogoMapping(mapping,item,scope.value);
  };
  const displayError=err=>String(err?.message||err).slice(0,240);
  const read=async()=>{
@@ -112,10 +84,10 @@ export function attachLogoMappingEditor(form,item){
    if(disposed)return;
    status.textContent='設定取得失敗：'+displayError(e)+'。保存時はGitHub mainの最新内容を使います。';
   }
-  show();refreshEmission();
+  show();
  };
  scope.onchange=()=>{draft=mapping?getLogoMapping(mapping,item,scope.value):'';
-  draftDisplay=mapping?getLogoMappingDisplay(mapping,item,scope.value):null;show();refreshEmission()};
+  draftDisplay=mapping?getLogoMappingDisplay(mapping,item,scope.value):null;show()};
  pick.onclick=()=>{
   const url=new URL(LOGO_PICKER_URL);
   url.searchParams.set('view','picker');
@@ -159,14 +131,13 @@ export function attachLogoMappingEditor(form,item){
    if(disposed)return;
    mapping=updated;draft=value||'';
    draftDisplay=getLogoMappingDisplay(updated,item,scope.value);
-   refreshEmission();
    status.textContent='GitHub設定確認完了（変更がある場合のみコミット）。保存済み設定：'+JSON.stringify(draftDisplay);
   }catch(e){if(!disposed)status.textContent='保存失敗：'+displayError(e)}
   finally{token.value='';busy=false;if(!disposed)show()}
  };
- show();refreshEmission();void read();
+ show();void read();
  return {element:section,destroy(){
   disposed=true;window.removeEventListener('message',onMessage);
-  iframe.removeAttribute('src');token.value='';emissionToken.value='';
+  iframe.removeAttribute('src');token.value='';
  }};
 }
