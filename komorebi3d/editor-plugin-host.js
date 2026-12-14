@@ -1,11 +1,11 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=on-demand-only-v1';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=world-logo-main-v1';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=builder-logo-write-v1';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=host-world-v1';
 export {oauthLoginResume};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=oauth-preview-20261206';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
-import {recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@769b3ba694d04d8989588285eb6c9f5e6489d879/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@229a2ff3fd23f60b8eb7e8b65df8b7797a3c3db6/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=saved-overlay-v1';
 export function mount(host){
  const {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera}=createBuildingEditorPreviewTools(host.worldPreview);

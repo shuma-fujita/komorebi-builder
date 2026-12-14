@@ -1,2 +1,2 @@
-// Compatibility entry: the sole mutable mapping source and save API are owned by World.
-export * from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@769b3ba694d04d8989588285eb6c9f5e6489d879/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+// Read-only compatibility entry. Editing and authenticated writes are Builder-only.
+export * from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@229a2ff3fd23f60b8eb7e8b65df8b7797a3c3db6/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
