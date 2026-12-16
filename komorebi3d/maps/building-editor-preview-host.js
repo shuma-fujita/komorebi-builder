@@ -11,7 +11,7 @@ export function createBuildingEditorPreviewTools(world){
  if(!Number.isFinite(DEFAULT_STOREY_HEIGHT_M)||DEFAULT_STOREY_HEIGHT_M<=0)throw TypeError('Missing host World storey height');
 
 // Optional draft tags affect only this isolated preview, never OSM or the map.
-function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null){
+function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null,tenantFacades='off'){
 
  if(!feature||!feature.previewSource||!Array.isArray(feature.bounds))return null;
  const [minX,maxX,minZ,maxZ]=feature.bounds;
@@ -69,7 +69,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  }
  const building={...e,tags:buildingTags};
  const map={tile,elements:[building,...tenantNodes]};
- const result=buildMap(map,{halfSize:Math.max(1000,Math.abs(minX)+30,Math.abs(maxX)+30,Math.abs(minZ)+30,Math.abs(maxZ)+30),
+ const result=buildMap(map,{tenantFacades,halfSize:Math.max(1000,Math.abs(minX)+30,Math.abs(maxX)+30,Math.abs(minZ)+30,Math.abs(maxZ)+30),
   priorityX:(minX+maxX)/2,priorityZ:(minZ+maxZ)/2});
  // Keep a miniature, independent map world so the regular remote-logo
  // replacement path can cut out the old wall/roof rather than overlay it.
@@ -99,7 +99,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  const logoCandidates=[...new Set(result.displayBatches.flatMap(batch=>
   (batch.genericLogoCandidates||[]).filter(candidate=>candidate.osmKey===ownerKey)
    .flatMap(candidate=>candidate.ids||[])))];
- return {geometry:meshes,meshes,liveMeshes:new Map(),buildingSlices,sourceMap:map,
+ return {tenantFacades,geometry:meshes,meshes,liveMeshes:new Map(),buildingSlices,sourceMap:map,
   genericReady:new Map(),ownerKey,logoCandidates,mapFeatures:result.mapFeatures,
   texturedFaces:result.texturedFaces,pose:result.mapFeatures.find(f=>f.type==='building'&&String(f.osmId)===String(feature.osmId))?.pose,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,
   width:Math.max(3,maxX-minX),depth:Math.max(3,maxZ-minZ),height:Math.max(3,result.mapFeatures.find(f=>f.type==='building'&&String(f.osmId)===String(feature.osmId))?.height??previewHeight)};
