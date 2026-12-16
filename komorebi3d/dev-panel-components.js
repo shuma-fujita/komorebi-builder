@@ -176,7 +176,8 @@ export function mountTestControlsPanel(root,api){
    find('mode-compare')?.getAttribute('aria-pressed')==='true'?'compare':'B',
   screens:{A:{map:'old',engine:'B'},B:{map:'new',engine:'B'}},
   mapVisible:find('map-toggle')?.getAttribute('aria-pressed')==='true',
-  labelDebugVisible:false
+  labelDebugVisible:false,
+  tenantFacades:'off'
  });
  let localState={...initial};
  const readState=()=>api?api.getState():localState;
@@ -196,6 +197,7 @@ export function mountTestControlsPanel(root,api){
   else if(method==='setNpcRenderDistance')localState.npcRenderDistance=Number(value);
   else if(method==='setMapVisible')localState.mapVisible=Boolean(value);
   else if(method==='setLabelDebugVisible')localState.labelDebugVisible=Boolean(value);
+  else if(method==='setTenantFacades')localState.tenantFacades=['logo','all'].includes(value)?value:'off';
   // A location button has no game world to teleport in standalone mode.
   render();
  };
@@ -225,6 +227,7 @@ export function mountTestControlsPanel(root,api){
    debugButton.classList.toggle('selected',Boolean(s.labelDebugVisible));
   }
   renderScreenSettingsUI(root,s);
+  for(const input of root.querySelectorAll('#tenant-facades-setting input'))input.checked=input.value===(s.tenantFacades??'off');
   for(const button of root.querySelectorAll('[data-world]')){
    const selected=(s.worldId||'forest')===button.dataset.world;
    button.setAttribute('aria-pressed',String(selected));
@@ -251,6 +254,7 @@ export function mountTestControlsPanel(root,api){
   const setting=input.closest('[data-setting]')?.dataset.setting;
   if(screen&&setting)act('setScreenConfig',{screen,setting,value:input.value});
  });
+ for(const input of root.querySelectorAll('#tenant-facades-setting input'))bind(input,'change',()=>{if(input.checked)act('setTenantFacades',input.value);});
  bind(find('npc-render-limit'),'input',e=>act('setNpcRenderLimit',e.currentTarget.value));
  bind(find('npc-render-distance'),'input',e=>act('setNpcRenderDistance',e.currentTarget.value));
  for(const button of root.querySelectorAll('[data-step-target]')){
