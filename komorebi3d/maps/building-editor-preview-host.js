@@ -35,9 +35,10 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
   for(const entry of plan){
    const base=byKey.get(entry.id),type=entry.t==='Way'?'way':'node';
    if(!Array.isArray(entry.p)||!entry.p.every(q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite))||!entry.p.length||type==='way'&&(!entry.closed||entry.p.length<3))continue;
-   const id=base?.id??-Number(String(entry.id).split('/').at(-1));
+   // Converted Nodes need a distinct temporary Way ID, not an existing Way's OSM ID.
+   const id=base&&base.type!==type?-(1000000000000+Number(base.id)):base?.id??-Number(String(entry.id).split('/').at(-1));
    if(!Number.isFinite(Number(id)))continue;
-   const tags=base?{...base.tags}:{shop:'yes',level:String(entry.l??'')};
+   const tags=base?{...(draft?.tags&&draft.osmType===base.type&&String(draft.osmId)===String(base.id)?draft.tags:base.tags)}:{shop:'yes',level:String(entry.l??'')};
    const pts=entry.p.map(q=>coordinates.osmAt(...q));
    elements.push(type==='node'?{type,id,tags,...pts[0]}:{type,id,tags,geometry:[...pts,pts[0]]});
   }

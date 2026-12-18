@@ -39,3 +39,22 @@ export function createNodeRegionDisplay(buildTenantLayout){
   return regions;
  };
 }
+
+// Assemble the exact displayed boundary into one simple closed Way.
+// A disconnected region or a region with a hole cannot be one OSM Way.
+export function regionWayPolygon(region){
+ const edges=region?.boundary;if(!Array.isArray(edges)||edges.length<3)return null;
+ const near=(a,b)=>Math.hypot(...sub(a,b))<=EPS;
+ const vertices=[],links=[];
+ const key=p=>{let i=vertices.findIndex(q=>near(p,q));if(i<0){i=vertices.length;vertices.push(p.slice())}return i};
+ for(const [a,b] of edges){const i=key(a),j=key(b);if(i===j)continue;links.push([i,j])}
+ if(links.length<3)return null;
+ const outgoing=new Map(),incoming=new Map();
+ for(const [i,j] of links){if(outgoing.has(i)||incoming.has(j))return null;outgoing.set(i,j);incoming.set(j,i)}
+ const first=links[0][0],visited=new Set(),ring=[];let at=first;
+ while(!visited.has(at)){if(!outgoing.has(at))return null;visited.add(at);ring.push(vertices[at]);at=outgoing.get(at)}
+ if(at!==first||visited.size!==links.length||ring.length<3)return null;
+ // Remove only collinear intermediate vertices, retaining the exact boundary.
+ let changed=true;while(changed&&ring.length>3){changed=false;for(let i=0;i<ring.length;i++){const a=ring[(i+ring.length-1)%ring.length],b=ring[i],c=ring[(i+1)%ring.length],u=sub(b,a),v=sub(c,b);if(Math.abs(cross(u,v))<=EPS*Math.max(1,Math.hypot(...u),Math.hypot(...v))&&dot(u,v)>0){ring.splice(i,1);changed=true;break}}}
+ return ring;
+}

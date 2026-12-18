@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const load=async p=>import('data:text/javascript;base64,'+readFileSync(p).toString('base64'));
 const {buildTenantLayout}=await load('.world-ci/komorebi3d/objects/buildings/tenant-layout.js');
-const {regionBoundary,createNodeRegionDisplay}=await load('komorebi3d/maps/floor-node-regions.js');
+const {regionBoundary,createNodeRegionDisplay,regionWayPolygon}=await load('komorebi3d/maps/floor-node-regions.js');
 const perimeter=edges=>edges.reduce((s,[a,b])=>s+Math.hypot(a[0]-b[0],a[1]-b[1]),0);
 const pieces=[[[0,0],[2,0],[2,2],[0,2]],[[2,0],[3,0],[3,1],[2,1]],[[2,1],[3,1],[3,2],[2,2]]];
 assert.ok(Math.abs(perimeter(regionBoundary(pieces))-10)<1e-6);
@@ -17,3 +17,9 @@ const mixed=[{id:'w',t:'Way',closed:true,p:[[0,0],[40,0],[40,60],[0,60]]},{id:'n
 const mixedRegions=display(outline,mixed,'2');assert.equal(mixedRegions.length,1);assert.equal(mixedRegions[0].key,'n');assert.ok(Math.abs(perimeter(mixedRegions[0].boundary)-240)<1e-6);
 assert.deepEqual(display(outline,[{id:'x',t:'Node',p:[[150,30]]}],'2'),[]);
 console.log('World tenant layout / display boundary PASS');
+
+const polygon=regionWayPolygon({boundary:regionBoundary(pieces)});assert.equal(polygon.length,4);assert.ok(Math.abs(perimeter(regionBoundary([polygon]))-10)<1e-6);
+for(const region of regions){const ring=regionWayPolygon(region);assert.ok(ring);assert.ok(Math.abs(perimeter(regionBoundary([ring]))-perimeter(region.boundary))<1e-6)}
+const disconnected=[[[0,0],[1,0],[1,1],[0,1]],[[3,0],[4,0],[4,1],[3,1]]];assert.equal(regionWayPolygon({boundary:regionBoundary(disconnected)}),null);
+const hole=[[[0,0],[3,0],[3,1],[0,1]],[[0,2],[3,2],[3,3],[0,3]],[[0,1],[1,1],[1,2],[0,2]],[[2,1],[3,1],[3,2],[2,2]]];assert.equal(regionWayPolygon({boundary:regionBoundary(hole)}),null);
+console.log('Exact displayed region to Way PASS');
