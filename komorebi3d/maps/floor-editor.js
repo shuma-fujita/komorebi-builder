@@ -42,7 +42,7 @@ function syncDraftFrame(){root.classList.toggle('has-draft',history.hasChanges(d
 function emitDraft(){syncDraftFrame();onDraftChange(copy(data))}
 function snapshot(){history.record(view,data);emitDraft()}
 function start(id){edit=view;active=id;selections.set(view,id);vertex=-1;hide()}
-function selectLevel(l){if(l===view)return;if(gesture?.kind==='vertex'&&gesture.moved)snapshot();pointers.clear();gesture=null;hide();view=l;active=selections.get(l)??null;if(!current())active=null;edit=active!==null?l:null;vertex=-1;render()}
+function selectLevel(l){if(l===view)return;resetGesture();view=l;active=selections.get(l)??null;if(!current())active=null;edit=active!==null?l:null;vertex=-1;render()}
 const levelButtons=new Map();
 for(const l of ['ALL',...new Set(floorLevels.filter(l=>l!=='ALL').sort((a,b)=>Number(a)-Number(b)))]){
  const b=l==='ALL'?$('[data-all]'):document.createElement('button');b.type='button';b.onclick=e=>{if(skipClick===l){skipClick=null;return}if(l===view)hide();else selectLevel(l)};
@@ -119,10 +119,15 @@ root.addEventListener('dragstart',preventNative);
 // Keep the non-passive guard on the drawing surface, not floor buttons or the sheet.
 c.addEventListener('touchstart',preventCanvasTouch,{passive:false});
 c.addEventListener('touchmove',preventCanvasTouch,{passive:false});
-c.onpointerdown=e=>{if(three)return;if(e.cancelable)e.preventDefault();hide();let p=pt(e);c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p);if(pointers.size===2){if(gesture?.kind==='vertex'&&gesture.moved){snapshot()}let[a,b]=[...pointers.values()],m=mid(a,b);gesture={kind:'pinch',d:dist(a,b),r:Math.atan2(b[1]-a[1],b[0]-a[0]),z:zoom,a:angle,focus:world(m)};hide();return}if(pointers.size>2)return;let d=current(),i=-1;if(view!=='ALL'&&(edit===null||edit===view)&&!(edit!==null&&d?.t==='Way'&&!d.closed)){const hit=hitVertex(p);if(hit){if(edit!==view||active!==hit.d.id)start(hit.d.id);d=hit.d;i=hit.i}}gesture={kind:i>=0?'vertex':'pan',p,last:p,i,moved:false};if(i>=0){vertex=i;render();if(d.t==='Node'||d.t==='Way'&&d.closed){const h=gesture;holdTimer=setTimeout(()=>{if(gesture!==h||h.moved||pointers.size!==1||edit!==view||current()!==d)return;h.kind='hold';menu(screen(d.p[i]),d.t==='Node'?'node':'vertex')},500)}}};
+function resetGesture(){if(gesture?.kind==='vertex'&&gesture.moved)snapshot();const ids=[...pointers.keys()];pointers.clear();gesture=null;hide();for(const id of ids)if(c.hasPointerCapture?.(id))c.releasePointerCapture(id)}
+c.onpointerdown=e=>{if(three)return;if(e.cancelable)e.preventDefault();if(e.isPrimary&&pointers.size)resetGesture();hide();let p=pt(e);c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p);if(pointers.size===2){if(gesture?.kind==='vertex'&&gesture.moved){snapshot()}let[a,b]=[...pointers.values()],m=mid(a,b);gesture={kind:'pinch',d:dist(a,b),r:Math.atan2(b[1]-a[1],b[0]-a[0]),z:zoom,a:angle,focus:world(m)};hide();return}if(pointers.size>2)return;let d=current(),i=-1;if(view!=='ALL'&&(edit===null||edit===view)&&!(edit!==null&&d?.t==='Way'&&!d.closed)){const hit=hitVertex(p);if(hit){if(edit!==view||active!==hit.d.id)start(hit.d.id);d=hit.d;i=hit.i}}gesture={kind:i>=0?'vertex':'pan',p,last:p,i,moved:false};if(i>=0){vertex=i;render();if(d.t==='Node'||d.t==='Way'&&d.closed){const h=gesture;holdTimer=setTimeout(()=>{if(gesture!==h||h.moved||pointers.size!==1||edit!==view||current()!==d)return;h.kind='hold';menu(screen(d.p[i]),d.t==='Node'?'node':'vertex')},500)}}};
 c.onpointermove=e=>{if(!pointers.has(e.pointerId)||!gesture)return;let p=pt(e);pointers.set(e.pointerId,p);if(gesture.kind==='pinch'){if(pointers.size!==2)return;let[a,b]=[...pointers.values()];zoom=Math.max(.5,Math.min(8,gesture.z*dist(a,b)/Math.max(1,gesture.d)));angle=gesture.a+Math.atan2(b[1]-a[1],b[0]-a[0])-gesture.r;let m=mid(a,b),s=screen(gesture.focus);pan[0]+=m[0]-s[0];pan[1]+=m[1]-s[1];draw();return}if(gesture.kind==='hold')return;if(dist(p,gesture.p)>4){gesture.moved=true;clearTimeout(holdTimer)}if(gesture.moved){hide();if(gesture.kind==='vertex'&&current()){current().p[gesture.i]=snap(world(p),gesture.i,true);emitDraft()}else{pan[0]+=p[0]-gesture.last[0];pan[1]+=p[1]-gesture.last[1]}draw()}gesture.last=p};
-c.onpointerup=e=>{clearTimeout(holdTimer);pointers.delete(e.pointerId);if(pointers.size||!gesture)return;let h=gesture;gesture=null;guides=[];if(h.kind==='vertex'){if(h.moved)snapshot();render()}else if(h.kind==='pan'&&!h.moved)tap(pt(e))};
-c.onpointercancel=()=>{hide();if(gesture?.kind==='vertex'&&gesture.moved)snapshot();pointers.clear();gesture=null;render()};
+c.onpointerup=e=>{if(!pointers.has(e.pointerId))return;clearTimeout(holdTimer);pointers.delete(e.pointerId);if(!gesture)return;if(pointers.size){if(gesture.kind==='pinch'&&pointers.size===1){const p=[...pointers.values()][0];gesture={kind:'pan',p,last:p,moved:true};}return}let h=gesture;gesture=null;guides=[];if(h.kind==='vertex'){if(h.moved)snapshot();render()}else if(h.kind==='pan'&&!h.moved)tap(pt(e))};
+c.onpointercancel=e=>{if(!pointers.has(e.pointerId))return;resetGesture();render()};
+c.onlostpointercapture=e=>{if(!pointers.has(e.pointerId))return;resetGesture();render()};
+const onBlur=()=>{if(pointers.size)resetGesture()};
+const onVisibility=()=>{if(document.hidden)onBlur()};
+window.addEventListener('blur',onBlur);document.addEventListener('visibilitychange',onVisibility);
 c.onwheel=e=>{if(three)return;e.preventDefault();let p=pt(e),focus=world(p);zoom=Math.max(.5,Math.min(8,zoom*Math.exp(-e.deltaY*.001)));let q=screen(focus);pan[0]+=p[0]-q[0];pan[1]+=p[1]-q[1];draw()};
 $('[data-insert]').onclick=()=>{let d=current();if(edit!==view||three||d?.t!=='Way'||!d.closed||vertex<0)return;let a=d.p[vertex],b=d.p[(vertex+1)%d.p.length];d.p.splice(vertex+1,0,mid(a,b));vertex++;hide();snapshot();render()};$('[data-delete]').onclick=()=>{let d=current();if(edit===view&&!three&&d?.t==='Way'&&d.closed&&d.p.length>3&&vertex>=0){d.p.splice(vertex,1);vertex=-1;hide();snapshot();render()}};
 function restoreHistory(direction){hide();if(three||view==='ALL'||gesture)return;const nextData=history[direction](view,data);if(!nextData)return;data=nextData;active=selections.get(view)??null;if(!current())active=null;edit=active!==null?view:null;vertex=-1;emitDraft();render()}
@@ -137,7 +142,7 @@ $('[data-rotate]').onclick=()=>changeView(zoom,angle+Math.PI/12);
 $('[data-view-reset]').onclick=()=>{pan=[0,0];changeView(1,0)};
 const keydown=e=>{if(root.hidden||three)return;if(e.key==='Escape'&&!$('.popup').hidden){hide();draw();return}if(!(e.ctrlKey||e.metaKey))return;if(e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(e.key.toLowerCase()==='y'){e.preventDefault();redo()}};document.addEventListener('keydown',keydown);
 $('[data-back]').onclick=()=>{hide();if(edit!==null){let d=current();if(d?.t==='Way'&&!d.closed){data=data.filter(x=>x.id!==d.id);snapshot()}selections.delete(view);edit=null;active=null;vertex=-1;render()}else onExit()};
-$('[data-three]').onclick=()=>{three=true;hide();render();onTab(true)};$('[data-plan]').onclick=()=>{three=false;render();onTab(false);resize()};
+$('[data-three]').onclick=()=>{resetGesture();three=true;hide();render();onTab(true)};$('[data-plan]').onclick=()=>{three=false;render();onTab(false);resize()};
 
 for(const button of root.querySelectorAll('button'))button.type='button';
 if(sheetMode){
@@ -157,5 +162,5 @@ if(sheetMode){
  $('.field').style.cssText='flex:1;min-height:0;pointer-events:auto';
 }else{root.style.cssText='position:fixed;inset:0;z-index:9999';$('.field').style.height='min(48vh,420px)';}
 const observer=new ResizeObserver(resize);observer.observe(c);render();resize();
-return {setVisible(value){root.hidden=!value;if(value){render();resize();}else hide();},destroy(){hide();observer.disconnect();document.removeEventListener('keydown',keydown);for(const type of ['contextmenu','selectstart','dragstart'])root.removeEventListener(type,preventNative);for(const type of ['touchstart','touchmove'])c.removeEventListener(type,preventCanvasTouch);pointers.clear();gesture=null;root.replaceChildren();},getDraft:()=>copy(data)};
+return {setVisible(value){root.hidden=!value;if(value){render();resize();}else resetGesture();},destroy(){resetGesture();window.removeEventListener('blur',onBlur);document.removeEventListener('visibilitychange',onVisibility);observer.disconnect();document.removeEventListener('keydown',keydown);for(const type of ['contextmenu','selectstart','dragstart'])root.removeEventListener(type,preventNative);for(const type of ['touchstart','touchmove'])c.removeEventListener(type,preventCanvasTouch);pointers.clear();gesture=null;root.replaceChildren();},getDraft:()=>copy(data)};
 }
