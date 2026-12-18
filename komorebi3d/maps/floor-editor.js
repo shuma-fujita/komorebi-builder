@@ -19,13 +19,13 @@ if(guideX!==null||guideY!==null){g.save();g.strokeStyle='#24ae70';g.lineWidth=1.
 path(outline,true);g.strokeStyle='#a4afa7';g.lineWidth=1.5;g.stroke();
 for(const d of visible()){let a=edit===view&&active===d.id;g.strokeStyle=d.color;g.fillStyle=d.color+'22';g.lineWidth=a?2:1.5;
 if(d.t==='Way'){path(d.p,d.closed);if(d.closed)g.fill();g.stroke()}
-if(a||d.t==='Node')d.p.forEach((p,i)=>{g.beginPath();g.arc(...screen(p),a&&i===vertex?6:4.5,0,Math.PI*2);g.fillStyle=a&&i===vertex&&(guideX!==null||guideY!==null)?'#24ae70':d.color;g.fill();g.strokeStyle='#eee';g.stroke()});
+if(a||d.t==='Node'||edit===view&&d.t==='Way'&&d.closed)d.p.forEach((p,i)=>{g.beginPath();g.arc(...screen(p),a&&i===vertex?6:4.5,0,Math.PI*2);g.fillStyle=a&&i===vertex&&(guideX!==null||guideY!==null)?'#24ae70':d.color;g.fill();g.strokeStyle='#eee';g.stroke()});
 if(d.n&&d.p.length){let p=d.p.reduce((a,b)=>[a[0]+b[0]/d.p.length,a[1]+b[1]/d.p.length],[0,0]),q=screen(p);g.font='12px system-ui';g.textAlign='center';g.fillStyle=d.color;g.fillText(d.n,q[0],q[1]+(d.t==='Node'?16:0));if(view==='ALL')g.fillText('level='+d.l,q[0],q[1]+(d.t==='Node'?29:13))}
 }}
 function resize(){if(root.hidden)return;let r=c.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);draw()}
 function hide(){guideX=guideY=null;anchor=null;$('.popup').hidden=true;clearTimeout(holdTimer)}
 function snapshot(){history=history.slice(0,hi+1);history.push(copy(data));hi=history.length-1}
-function start(id){edit=view;active=id;vertex=-1;history=[copy(data)];hi=0;hide()}
+function start(id){if(edit!==view){edit=view;history=[copy(data)];hi=0}active=id;vertex=-1;hide()}
 function render(){if(embedded||sheetMode){$('.field').hidden=three;$('.levels').hidden=three;$('[data-back]').hidden=three||edit===null;}let levels=$('.levels');levels.replaceChildren();for(const l of floorLevels){let b=document.createElement('button');b.type='button';b.textContent=(edit===l?'✎ ':'')+l;b.className=(view===l?'selected ':'')+(edit===l?'editing':'');b.setAttribute('aria-pressed',String(view===l));b.onclick=()=>{view=l;hide();render()};levels.append(b)}
 $('.map-controls').hidden=three;$('.map-compass').hidden=three;let allowed=!three&&edit!==null&&view===edit,d=current();$('[data-undo]').disabled=!allowed||hi===0;$('[data-redo]').disabled=!allowed||hi>=history.length-1;
 
@@ -50,12 +50,20 @@ function snap(p,exclude=-1,show=false){
  if(show){guideX=x;guideY=y}
  return best?[...best]:[x??p[0],y??p[1]];
 }
-function add(t){if(!anchor||edit!==null||view==='ALL')return;let p=anchor,id='draft/'+next++;start(id);data.push({id,l:edit,t,p:[snap(p)],closed:false,n:'',color:'#5398df'});snapshot();render()}
+function add(t){if(!anchor||view==='ALL'||edit!==null&&edit!==view||current()?.t==='Way'&&!current().closed)return;let p=anchor,id='draft/'+next++;start(id);data.push({id,l:edit,t,p:[snap(p)],closed:false,n:'',color:'#5398df'});snapshot();render()}
 $('[data-node]').onclick=()=>add('Node');$('[data-way]').onclick=()=>add('Way');
 function inside(p,ps){let v=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){let a=ps[i],b=ps[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])v=!v}return v}
+function hitVertex(q){
+ let best=null,min=14;
+ for(const d of visible()){
+  if(d.t!=='Node'&&!(d.t==='Way'&&d.closed))continue;
+  d.p.forEach((v,i)=>{const distance=dist(screen(v),q);if(distance<min||distance===min&&d.id===active){min=distance;best={d,i}}});
+ }
+ return best;
+}
 function tap(q){if(three||view==='ALL'||edit!==null&&view!==edit)return;let p=world(q),d=current();
-if(edit!==null){if(!d)return;if(d.t==='Way'&&!d.closed){if(d.p.length>=3&&dist(q,screen(d.p[0]))<14)d.closed=true;else d.p.push(snap(p));snapshot();render()}return}
-let ds=visible(),found=ds.find(d=>d.t==='Node'&&dist(q,screen(d.p[0]))<14)||ds.find(d=>d.t==='Way'&&d.closed&&(inside(p,d.p)||d.p.some((a,i)=>dist(p,project(p,a,d.p[(i+1)%d.p.length]))*scale()<8)));if(found){start(found.id);render()}else menu(q)}
+if(edit!==null&&d?.t==='Way'&&!d.closed){if(d.p.length>=3&&dist(q,screen(d.p[0]))<14)d.closed=true;else d.p.push(snap(p));snapshot();render();return}
+let ds=visible(),found=hitVertex(q)?.d||ds.find(d=>d.t==='Way'&&d.closed&&(inside(p,d.p)||d.p.some((a,i)=>dist(p,project(p,a,d.p[(i+1)%d.p.length]))*scale()<8)));if(found){start(found.id);render()}else menu(q)}
 const pointers=new Map();let gesture=null,holdTimer=null;
 const pt=e=>{let r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -69,14 +77,14 @@ root.addEventListener('dragstart',preventNative);
 // Keep the non-passive guard on the drawing surface, not floor buttons or the sheet.
 c.addEventListener('touchstart',preventCanvasTouch,{passive:false});
 c.addEventListener('touchmove',preventCanvasTouch,{passive:false});
-c.onpointerdown=e=>{if(three)return;if(e.cancelable)e.preventDefault();hide();let p=pt(e);c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p);if(pointers.size===2){if(gesture?.kind==='vertex'&&gesture.moved){snapshot()}let[a,b]=[...pointers.values()],m=mid(a,b);gesture={kind:'pinch',d:dist(a,b),r:Math.atan2(b[1]-a[1],b[0]-a[0]),z:zoom,a:angle,focus:world(m)};hide();return}if(pointers.size>2)return;let d=current(),i=edit===view&&d&&(d.closed||d.t==='Node')?d.p.findIndex(v=>dist(screen(v),p)<14):-1;gesture={kind:i>=0?'vertex':'pan',p,last:p,i,moved:false};if(i>=0){vertex=i;render();if(d.t==='Way'&&d.closed){const h=gesture;holdTimer=setTimeout(()=>{if(gesture!==h||h.moved||pointers.size!==1||edit!==view||current()!==d)return;h.kind='hold';menu(screen(d.p[i]),'vertex')},500)}}};
+c.onpointerdown=e=>{if(three)return;if(e.cancelable)e.preventDefault();hide();let p=pt(e);c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p);if(pointers.size===2){if(gesture?.kind==='vertex'&&gesture.moved){snapshot()}let[a,b]=[...pointers.values()],m=mid(a,b);gesture={kind:'pinch',d:dist(a,b),r:Math.atan2(b[1]-a[1],b[0]-a[0]),z:zoom,a:angle,focus:world(m)};hide();return}if(pointers.size>2)return;let d=current(),i=-1;if(view!=='ALL'&&(edit===null||edit===view)&&!(edit!==null&&d?.t==='Way'&&!d.closed)){const hit=hitVertex(p);if(hit){if(edit!==view||active!==hit.d.id)start(hit.d.id);d=hit.d;i=hit.i}}gesture={kind:i>=0?'vertex':'pan',p,last:p,i,moved:false};if(i>=0){vertex=i;render();if(d.t==='Way'&&d.closed){const h=gesture;holdTimer=setTimeout(()=>{if(gesture!==h||h.moved||pointers.size!==1||edit!==view||current()!==d)return;h.kind='hold';menu(screen(d.p[i]),'vertex')},500)}}};
 c.onpointermove=e=>{if(!pointers.has(e.pointerId)||!gesture)return;let p=pt(e);pointers.set(e.pointerId,p);if(gesture.kind==='pinch'){if(pointers.size!==2)return;let[a,b]=[...pointers.values()];zoom=Math.max(.5,Math.min(8,gesture.z*dist(a,b)/Math.max(1,gesture.d)));angle=gesture.a+Math.atan2(b[1]-a[1],b[0]-a[0])-gesture.r;let m=mid(a,b),s=screen(gesture.focus);pan[0]+=m[0]-s[0];pan[1]+=m[1]-s[1];draw();return}if(gesture.kind==='hold')return;if(dist(p,gesture.p)>4){gesture.moved=true;clearTimeout(holdTimer)}if(gesture.moved){hide();if(gesture.kind==='vertex'&&current()){current().p[gesture.i]=snap(world(p),gesture.i,true)}else{pan[0]+=p[0]-gesture.last[0];pan[1]+=p[1]-gesture.last[1]}draw()}gesture.last=p};
 c.onpointerup=e=>{clearTimeout(holdTimer);pointers.delete(e.pointerId);if(pointers.size||!gesture)return;let h=gesture;gesture=null;guideX=guideY=null;if(h.kind==='vertex'){if(h.moved)snapshot();render()}else if(h.kind==='pan'&&!h.moved)tap(pt(e))};
 c.onpointercancel=()=>{hide();if(gesture?.kind==='vertex'&&gesture.moved)snapshot();pointers.clear();gesture=null;render()};
 c.onwheel=e=>{if(three)return;e.preventDefault();let p=pt(e),focus=world(p);zoom=Math.max(.5,Math.min(8,zoom*Math.exp(-e.deltaY*.001)));let q=screen(focus);pan[0]+=p[0]-q[0];pan[1]+=p[1]-q[1];draw()};
 $('[data-insert]').onclick=()=>{let d=current();if(edit!==view||three||d?.t!=='Way'||!d.closed||vertex<0)return;let a=d.p[vertex],b=d.p[(vertex+1)%d.p.length];d.p.splice(vertex+1,0,mid(a,b));vertex++;hide();snapshot();render()};$('[data-delete]').onclick=()=>{let d=current();if(edit===view&&!three&&d?.t==='Way'&&d.closed&&d.p.length>3&&vertex>=0){d.p.splice(vertex,1);vertex=-1;hide();snapshot();render()}};
-function undo(){hide();if(edit===view&&hi>0){data=copy(history[--hi]);vertex=-1;render()}}
-function redo(){hide();if(edit===view&&hi<history.length-1){data=copy(history[++hi]);vertex=-1;render()}}
+function undo(){hide();if(edit===view&&hi>0){data=copy(history[--hi]);if(!current())active=null;vertex=-1;render()}}
+function redo(){hide();if(edit===view&&hi<history.length-1){data=copy(history[++hi]);if(!current())active=null;vertex=-1;render()}}
 $('[data-undo]').onclick=undo;$('[data-redo]').onclick=redo;
 function changeView(z,a){hide();zoom=Math.max(.5,Math.min(8,z));angle=a;draw()}
 $('[data-zoom-in]').onclick=()=>changeView(zoom*1.25,angle);
