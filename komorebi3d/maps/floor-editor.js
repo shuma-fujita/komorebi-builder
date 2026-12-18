@@ -1,4 +1,4 @@
-import {snapOwnEdges} from './floor-edge-snap.js?v=20261219';
+import {snapFloorPoint} from './floor-edge-snap.js?v=outline-first-20261219';
 // Shared floor plan editor; session-local geometry only.
 export function mountFloorEditor(root,{outline,sample,levels:floorLevels,onExit=()=>{},onTab=()=>{},initialThree=false,embedded=false,sheetMode=false}){
 root.classList.add('komo-floor-editor');
@@ -37,18 +37,9 @@ $('[data-three]').classList.toggle('selected',three);$('[data-plan]').classList.
 function menu(p,kind='new'){anchor=kind==='new'?world(p):null;for(const key of ['node','way'])$('[data-'+key+']').hidden=kind!=='new';for(const key of ['insert','delete'])$('[data-'+key+']').hidden=kind!=='vertex';$('[data-delete]').disabled=(current()?.p.length||0)<=3;let m=$('.popup');m.hidden=false;m.style.left=Math.max(0,Math.min(W-m.offsetWidth-2,p[0]+6))+'px';m.style.top=Math.max(0,Math.min(H-m.offsetHeight-2,p[1]+5))+'px'}
 function project(p,a,b){let dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return[a[0]+t*dx,a[1]+t*dy]}
 function snap(p,exclude=-1,show=false){
- const d=current(),tol=12/scale();
- const own=d?.t==='Way'?snapOwnEdges(p,d.p,exclude,d.closed,tol):null;
- if(show)guides=own?.guides||[];
- if(own)return own.point;
- // Keep existing exact external vertex and edge snapping.
- let best=null,min=8/scale();
- for(const shape of [{p:outline,closed:true},...data.filter(v=>v.id!==active)]){
-  for(let i=0;i<shape.p.length;i++){let a=shape.p[i],b=shape.p[i+1]||(shape.closed?shape.p[0]:null);
-   for(const q of b?[a,project(p,a,b)]:[a]){const z=dist(p,q);if(z<min){min=z;best=q}}
-  }
- }
- return best?[...best]:p;
+ const d=current(),hit=snapFloorPoint(p,{outline,others:visible().filter(v=>v.id!==active),points:d?.t==='Way'?d.p:[],exclude,closed:d?.closed||false,externalTolerance:12/scale(),ownTolerance:12/scale()});
+ if(show)guides=hit.guides;
+ return hit.point;
 }
 function add(t){if(!anchor||view==='ALL'||edit!==null&&edit!==view||current()?.t==='Way'&&!current().closed)return;let p=anchor,id='draft/'+next++;start(id);data.push({id,l:edit,t,p:[snap(p)],closed:false,n:'',color:'#5398df'});snapshot();render()}
 $('[data-node]').onclick=()=>add('Node');$('[data-way]').onclick=()=>add('Way');
