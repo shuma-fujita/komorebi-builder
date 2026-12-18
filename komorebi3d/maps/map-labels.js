@@ -1,3 +1,4 @@
+import {mountFloorEditor} from './floor-editor.js?v=20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=ground-back-v2';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -26,7 +27,7 @@ const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,allowEditing=()=>true}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,allowEditing=()=>true}={}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
@@ -118,6 +119,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
 
  // JSON edit/confirm, with strictly isolated OSM development-server level test.
+ let floorEditor=null;
  let editor=null,editorMotion=null,editorScrollGuard=null,editorPreviewGestures=null,editorKeyboardLayout=null,logoMappingEditor=null,previewActive=false;
  let refreshEditorPending=null,canCloseEditor=()=>true;
  function setPreviewActive(value){
@@ -135,6 +137,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   if(!canCloseEditor())return false;
   refreshEditorPending=null;
   if(!editor)return true;
+  floorEditor?.destroy();floorEditor=null;
   editorMotion?.destroy();editorMotion=null;
   editorKeyboardLayout?.destroy();editorKeyboardLayout=null;
   logoMappingEditor?.destroy();logoMappingEditor=null;
@@ -868,6 +871,22 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    selectedFeature?shopsForFocus(selectedKey):[];
   onEditorStateChange?.(true,{building:selectedFeature,shops:selectedShops,screen});
   if(selectedFeature)editorPreviewGestures?.startAutoRotate();
+  if(item.kind==='building'&&selectedFeature?.points?.length>=3){
+   try{
+    const tenants=getFloorTenants?.(selectedFeature)||[];
+    const sample=tenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon))).map(t=>{
+     const levels=String(t.level??'').split(';').map(v=>v.trim()).filter(Boolean);
+     return {id:t.key,l:levels.join(';'),levels,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};
+    });
+    const tags=selectedFeature.tags||{},count=Number(tags['building:levels']),below=Number(tags['building:levels:underground']);
+    const levels=new Set(sample.flatMap(t=>t.levels));
+    for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
+    for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
+    const floorRoot=document.createElement('div');previewTouch.parentNode.insertBefore(floorRoot,form);
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],embedded:true,initialThree:true,onTab:three=>{previewTouch.hidden=!three;}});
+    floorRoot.style.height=previewTouch.style.height;floorRoot.style.bottom='auto';
+   }catch(error){console.warn('Floor editor unavailable',error);}
+  }
   if(restore){
    // Apply the original row list as-is, including incomplete new tag names
    // and empty values. Never auto-confirm or send the restored draft.
