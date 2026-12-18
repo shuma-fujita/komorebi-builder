@@ -10,7 +10,7 @@ root.id='floor-mock';document.body.append(root);
 const $=s=>root.querySelector(s),c=$('canvas'),g=c.getContext('2d'),copy=x=>JSON.parse(JSON.stringify(x));
 const outline=[[0,0],[240,0],[240,55],[275,55],[275,190],[0,190]];
 const sample=[{id:1,l:'0',t:'Way',p:[[0,0],[105,0],[105,190],[0,190]],closed:true,n:'店舗A',color:'#5398df'},{id:2,l:'0',t:'Way',p:[[105,0],[240,0],[240,55],[275,55],[275,190],[105,190]],closed:true,n:'店舗B',color:'#24ae70'},{id:3,l:'1',t:'Way',p:[[0,0],[180,0],[180,115],[0,115]],closed:true,n:'店舗C',color:'#a879df'},{id:4,l:'1',t:'Node',p:[[225,145]],n:'店舗D',color:'#d99a35'},{id:5,l:'2',t:'Way',p:[[0,0],[240,0],[240,55],[0,55]],closed:true,n:'店舗E',color:'#d99a35'},{id:6,l:'-1',t:'Node',p:[[135,105]],n:'施設A',color:'#24ae70'}];
-let data=copy(sample),view='ALL',edit=null,active=null,next=7,history=[],hi=0,anchor=null,vertex=-1,three=false,W=320,H=320,zoom=1,angle=0,pan=[0,0];
+let data=copy(sample),view='ALL',edit=null,active=null,next=7,history=[],hi=0,anchor=null,vertex=-1,three=false,W=320,H=320,zoom=1,angle=0,pan=[0,0],guideX=null,guideY=null;
 const current=()=>data.find(d=>d.id===active),visible=()=>data.filter(d=>view==='ALL'||d.l===view),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const scale=()=>Math.max(.01,Math.min((W-44)/275,(H-44)/190))*zoom;
 function screen(p){let x=(p[0]-137.5)*scale(),y=(p[1]-95)*scale();return[W/2+pan[0]+x*Math.cos(angle)-y*Math.sin(angle),H/2+pan[1]+x*Math.sin(angle)+y*Math.cos(angle)]}
@@ -18,14 +18,15 @@ function world(p){let x=p[0]-W/2-pan[0],y=p[1]-H/2-pan[1];return[(x*Math.cos(ang
 function path(ps,closed){g.beginPath();ps.forEach((p,i)=>{let q=screen(p);i?g.lineTo(...q):g.moveTo(...q)});if(closed)g.closePath()}
 function draw(){$('[data-needle]').setAttribute('transform','rotate('+(angle*180/Math.PI)+' 16 16)');g.clearRect(0,0,W,H);if(three){g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#a6b8aa';g.textAlign='center';g.fillText('3D描画なし',W/2,H/2);return}
 g.strokeStyle='#ffffff0d';g.lineWidth=1;for(let x=0;x<W;x+=20){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=20){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+if(guideX!==null||guideY!==null){g.save();g.strokeStyle='#24ae70';g.lineWidth=1.3;g.setLineDash([5,4]);const span=(W+H+Math.abs(pan[0])+Math.abs(pan[1]))/scale()+500;if(guideX!==null){path([[guideX,95-span],[guideX,95+span]],false);g.stroke()}if(guideY!==null){path([[137.5-span,guideY],[137.5+span,guideY]],false);g.stroke()}g.restore()}
 path(outline,true);g.strokeStyle='#a4afa7';g.lineWidth=1.5;g.stroke();
 for(const d of visible()){let a=edit===view&&active===d.id;g.strokeStyle=d.color;g.fillStyle=d.color+'22';g.lineWidth=a?2:1.5;
 if(d.t==='Way'){path(d.p,d.closed);if(d.closed)g.fill();g.stroke()}
-if(a||d.t==='Node')d.p.forEach((p,i)=>{g.beginPath();g.arc(...screen(p),a&&i===vertex?6:4.5,0,Math.PI*2);g.fillStyle=d.color;g.fill();g.strokeStyle='#eee';g.stroke()});
+if(a||d.t==='Node')d.p.forEach((p,i)=>{g.beginPath();g.arc(...screen(p),a&&i===vertex?6:4.5,0,Math.PI*2);g.fillStyle=a&&i===vertex&&(guideX!==null||guideY!==null)?'#24ae70':d.color;g.fill();g.strokeStyle='#eee';g.stroke()});
 if(d.n&&d.p.length){let p=d.p.reduce((a,b)=>[a[0]+b[0]/d.p.length,a[1]+b[1]/d.p.length],[0,0]),q=screen(p);g.font='12px system-ui';g.textAlign='center';g.fillStyle=d.color;g.fillText(d.n,q[0],q[1]+(d.t==='Node'?16:0));if(view==='ALL')g.fillText('level='+d.l,q[0],q[1]+(d.t==='Node'?29:13))}
 }}
 function resize(){if(root.hidden)return;let r=c.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);draw()}
-function hide(){anchor=null;$('.popup').hidden=true;clearTimeout(holdTimer)}
+function hide(){guideX=guideY=null;anchor=null;$('.popup').hidden=true;clearTimeout(holdTimer)}
 function snapshot(){history=history.slice(0,hi+1);history.push(copy(data));hi=history.length-1}
 function start(id){edit=view;active=id;vertex=-1;history=[copy(data)];hi=0;hide()}
 function render(){let levels=$('.levels');levels.replaceChildren();for(const l of ['ALL','-1','0','1','2']){let b=document.createElement('button');b.textContent=(edit===l?'✎ ':'')+l;b.className=(view===l?'selected ':'')+(edit===l?'editing':'');b.setAttribute('aria-pressed',String(view===l));b.onclick=()=>{view=l;hide();render()};levels.append(b)}
@@ -35,7 +36,23 @@ $('[data-hint]').textContent=three?'':view==='ALL'?'全level表示':allowed&&d?.
 $('[data-three]').classList.toggle('selected',three);$('[data-plan]').classList.toggle('selected',!three);draw()}
 function menu(p,kind='new'){anchor=kind==='new'?world(p):null;for(const key of ['node','way'])$('[data-'+key+']').hidden=kind!=='new';for(const key of ['insert','delete'])$('[data-'+key+']').hidden=kind!=='vertex';$('[data-delete]').disabled=(current()?.p.length||0)<=3;let m=$('.popup');m.hidden=false;m.style.left=Math.max(0,Math.min(W-m.offsetWidth-2,p[0]+6))+'px';m.style.top=Math.max(0,Math.min(H-m.offsetHeight-2,p[1]+5))+'px'}
 function project(p,a,b){let dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return[a[0]+t*dx,a[1]+t*dy]}
-function snap(p){let best=p,min=8/scale();for(const d of [{p:outline,closed:true},...data.filter(d=>d.id!==active)]){for(let i=0;i<d.p.length;i++){let a=d.p[i],b=d.p[i+1]||(d.closed?d.p[0]:null);for(const q of b?[a,project(p,a,b)]:[a]){let z=dist(p,q);if(z<min){min=z;best=q}}}}return [...best]}
+function snap(p,exclude=-1,show=false){
+ // Align in unrotated map coordinates; thresholds remain constant in CSS pixels.
+ const d=current(),tol=12/scale();let x=null,y=null,dx=tol,dy=tol;
+ if(d?.t==='Way')d.p.forEach((v,i)=>{if(i===exclude)return;let a=Math.abs(p[0]-v[0]),b=Math.abs(p[1]-v[1]);if(a<dx){dx=a;x=v[0]}if(b<dy){dy=b;y=v[1]}});
+ // Preserve exact external vertex/edge snapping when compatible with own axes.
+ let best=null,min=8/scale();
+ for(const shape of [{p:outline,closed:true},...data.filter(v=>v.id!==active)]){
+  for(let i=0;i<shape.p.length;i++){let a=shape.p[i],b=shape.p[i+1]||(shape.closed?shape.p[0]:null);
+   const candidates=b?[a,project(p,a,b)]:[a];
+   if(b&&x!==null&&Math.abs(b[0]-a[0])>1e-9){let t=(x-a[0])/(b[0]-a[0]);if(t>=0&&t<=1)candidates.push([x,a[1]+t*(b[1]-a[1])])}
+   if(b&&y!==null&&Math.abs(b[1]-a[1])>1e-9){let t=(y-a[1])/(b[1]-a[1]);if(t>=0&&t<=1)candidates.push([a[0]+t*(b[0]-a[0]),y])}
+   for(const q of candidates){if(x!==null&&Math.abs(q[0]-x)>1e-7||y!==null&&Math.abs(q[1]-y)>1e-7)continue;let z=dist(p,q);if(z<min){min=z;best=q}}
+  }
+ }
+ if(show){guideX=x;guideY=y}
+ return best?[...best]:[x??p[0],y??p[1]];
+}
 function add(t){if(!anchor||edit!==null||view==='ALL')return;let p=anchor,id=next++;start(id);data.push({id,l:edit,t,p:[snap(p)],closed:false,n:'',color:'#5398df'});snapshot();render()}
 $('[data-node]').onclick=()=>add('Node');$('[data-way]').onclick=()=>add('Way');
 function inside(p,ps){let v=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){let a=ps[i],b=ps[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])v=!v}return v}
@@ -47,8 +64,8 @@ const pt=e=>{let r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r
 const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 c.oncontextmenu=e=>e.preventDefault();
 c.onpointerdown=e=>{if(three)return;hide();let p=pt(e);c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p);if(pointers.size===2){if(gesture?.kind==='vertex'&&gesture.moved){snapshot()}let[a,b]=[...pointers.values()],m=mid(a,b);gesture={kind:'pinch',d:dist(a,b),r:Math.atan2(b[1]-a[1],b[0]-a[0]),z:zoom,a:angle,focus:world(m)};hide();return}if(pointers.size>2)return;let d=current(),i=edit===view&&d&&(d.closed||d.t==='Node')?d.p.findIndex(v=>dist(screen(v),p)<14):-1;gesture={kind:i>=0?'vertex':'pan',p,last:p,i,moved:false};if(i>=0){vertex=i;render();if(d.t==='Way'&&d.closed){const h=gesture;holdTimer=setTimeout(()=>{if(gesture!==h||h.moved||pointers.size!==1||edit!==view||current()!==d)return;h.kind='hold';menu(screen(d.p[i]),'vertex')},500)}}};
-c.onpointermove=e=>{if(!pointers.has(e.pointerId)||!gesture)return;let p=pt(e);pointers.set(e.pointerId,p);if(gesture.kind==='pinch'){if(pointers.size!==2)return;let[a,b]=[...pointers.values()];zoom=Math.max(.5,Math.min(8,gesture.z*dist(a,b)/Math.max(1,gesture.d)));angle=gesture.a+Math.atan2(b[1]-a[1],b[0]-a[0])-gesture.r;let m=mid(a,b),s=screen(gesture.focus);pan[0]+=m[0]-s[0];pan[1]+=m[1]-s[1];draw();return}if(gesture.kind==='hold')return;if(dist(p,gesture.p)>4){gesture.moved=true;clearTimeout(holdTimer)}if(gesture.moved){hide();if(gesture.kind==='vertex'&&current()){current().p[gesture.i]=snap(world(p))}else{pan[0]+=p[0]-gesture.last[0];pan[1]+=p[1]-gesture.last[1]}draw()}gesture.last=p};
-c.onpointerup=e=>{clearTimeout(holdTimer);pointers.delete(e.pointerId);if(pointers.size||!gesture)return;let h=gesture;gesture=null;if(h.kind==='vertex'){if(h.moved)snapshot();render()}else if(h.kind==='pan'&&!h.moved)tap(pt(e))};
+c.onpointermove=e=>{if(!pointers.has(e.pointerId)||!gesture)return;let p=pt(e);pointers.set(e.pointerId,p);if(gesture.kind==='pinch'){if(pointers.size!==2)return;let[a,b]=[...pointers.values()];zoom=Math.max(.5,Math.min(8,gesture.z*dist(a,b)/Math.max(1,gesture.d)));angle=gesture.a+Math.atan2(b[1]-a[1],b[0]-a[0])-gesture.r;let m=mid(a,b),s=screen(gesture.focus);pan[0]+=m[0]-s[0];pan[1]+=m[1]-s[1];draw();return}if(gesture.kind==='hold')return;if(dist(p,gesture.p)>4){gesture.moved=true;clearTimeout(holdTimer)}if(gesture.moved){hide();if(gesture.kind==='vertex'&&current()){current().p[gesture.i]=snap(world(p),gesture.i,true)}else{pan[0]+=p[0]-gesture.last[0];pan[1]+=p[1]-gesture.last[1]}draw()}gesture.last=p};
+c.onpointerup=e=>{clearTimeout(holdTimer);pointers.delete(e.pointerId);if(pointers.size||!gesture)return;let h=gesture;gesture=null;guideX=guideY=null;if(h.kind==='vertex'){if(h.moved)snapshot();render()}else if(h.kind==='pan'&&!h.moved)tap(pt(e))};
 c.onpointercancel=()=>{hide();if(gesture?.kind==='vertex'&&gesture.moved)snapshot();pointers.clear();gesture=null;render()};
 c.onwheel=e=>{if(three)return;e.preventDefault();let p=pt(e),focus=world(p);zoom=Math.max(.5,Math.min(8,zoom*Math.exp(-e.deltaY*.001)));let q=screen(focus);pan[0]+=p[0]-q[0];pan[1]+=p[1]-q[1];draw()};
 $('[data-insert]').onclick=()=>{let d=current();if(edit!==view||three||d?.t!=='Way'||!d.closed||vertex<0)return;let a=d.p[vertex],b=d.p[(vertex+1)%d.p.length];d.p.splice(vertex+1,0,mid(a,b));vertex++;hide();snapshot();render()};$('[data-delete]').onclick=()=>{let d=current();if(edit===view&&!three&&d?.t==='Way'&&d.closed&&d.p.length>3&&vertex>=0){d.p.splice(vertex,1);vertex=-1;hide();snapshot();render()}};
