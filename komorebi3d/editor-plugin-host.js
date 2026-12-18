@@ -1,7 +1,7 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
-import {mountEditorHost} from './maps/builder-editor-host.js?v=floor-node-regions-20261219';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=floor-node-regions-20261219';
-import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=tenant-modes-live-20261217';
+import {mountEditorHost} from './maps/builder-editor-host.js?v=floor-live-preview-20261219';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=floor-live-preview-20261219';
+import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=floor-live-preview-20261219';
 export {oauthLoginResume};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=oauth-preview-20261206';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
@@ -33,7 +33,7 @@ export function mount(host){
   getProductionBaseTags:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.baseTags??null,
   onEditing:(open,details,side)=>{if(!open&&changed){changed=false;connection.clearSelection();}host.onEditing?.(open,details,side);},
   createLabels:createMapLabels,previewOptions:{
-  createPreview:(building,shops,draft)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft,host.getTenantFacades?.()??'off'),
+  createPreview:(building,shops,draft,floorTenants)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft,draft?.floorDraft?'all':host.getTenantFacades?.()??'off',floorTenants),
   applyLogos:(preview,ids)=>applyBuildingEditorPreviewLogos(preview,ids,host.createMeshGeometry),
   preloadLogo:host.preloadLogo,subscribeRegistry:listener=>{
    // Read-only connections do not need the editor preview's Registry subscription.

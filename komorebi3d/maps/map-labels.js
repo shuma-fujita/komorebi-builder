@@ -1,4 +1,4 @@
-import {mountFloorEditor} from './floor-editor.js?v=floor-node-regions-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=floor-live-preview-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=ground-back-v2';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -683,6 +683,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const reference=activeSource==='production'?baseTags:(testReady?testTags:null);
    return reference!==null&&hasOsmTagChanges(reference,captureDraft());
   };
+  let floorDraft=null;
   function emitPreviewDraft({allowReview=false}={}){
    if(!editor||(!allowReview&&review.hidden===false))return;
    const tags=captureDraft();
@@ -697,7 +698,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      else delete tags[key];
     }
    }
-   onEditorDraftChange?.({...editTarget,tags,source:activeSource});
+   onEditorDraftChange?.({...editTarget,tags,source:activeSource,...(floorDraft?{floorDraft}: {})});
   }
   // Keep the confirmation action visible even when there are no edits.
   // Confirming without changes is allowed; storage-save then reports that
@@ -869,11 +870,15 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    (useCached?cachedPreview.building:null);
   const selectedShops=useCached?cachedPreview.shops:
    selectedFeature?shopsForFocus(selectedKey):[];
-  onEditorStateChange?.(true,{building:selectedFeature,shops:selectedShops,screen});
+  let floorTenants=null;
+  if(item.kind==='building'&&selectedFeature?.points?.length>=3&&getFloorTenants){
+   try{const value=getFloorTenants(selectedFeature);if(Array.isArray(value))floorTenants=value;}catch(error){console.warn('Floor data unavailable',error);}
+  }
+  onEditorStateChange?.(true,{building:selectedFeature,shops:selectedShops,screen,floorTenants});
   if(selectedFeature)editorPreviewGestures?.startAutoRotate();
   if(item.kind==='building'&&selectedFeature?.points?.length>=3&&getFloorTenants){
    try{
-    const tenants=getFloorTenants(selectedFeature);if(!Array.isArray(tenants))throw Error('平面図データ未準備');
+    const tenants=floorTenants;if(!Array.isArray(tenants))throw Error('平面図データ未準備');
     const sample=tenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon))).map(t=>{
      const levels=String(t.level??'').split(';').map(v=>v.trim()).filter(Boolean);
      return {id:t.key,l:levels.join(';'),levels,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};
@@ -888,7 +893,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     const toggle=document.createElement('button');toggle.type='button';toggle.textContent='平面図編集';
     toggle.style.cssText='display:block;flex:0 0 auto;align-self:flex-end;height:auto;min-height:0;max-height:none;margin:6px 0 10px auto;padding:6px 12px;border:1px solid #9db7a9;border-radius:7px;background:#edf4ee;color:#18352f;font:inherit;';
     toggle.setAttribute('aria-expanded','false');
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,onDraftChange:value=>{floorDraft=value;emitPreviewDraft();}});
     const tagChildren=[...form.children].filter(child=>child!==handle&&child!==header);
     form.append(toggle,tagContent,floorRoot);
     tagContent.append(...tagChildren);

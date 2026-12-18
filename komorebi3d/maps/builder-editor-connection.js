@@ -1,5 +1,5 @@
 import {createBuilderEditorLayer} from './builder-editor-layer.js';
-import {createBuilderEditorPreview} from './builder-editor-preview-session.js';
+import {createBuilderEditorPreview} from './builder-editor-preview-session.js?v=floor-live-preview-20261219';
 import {mountBuilderTap} from './builder-tap.js?v=diagnostic-v1';
 
 // Builder-owned connection. The host must permit disposal only while idle.

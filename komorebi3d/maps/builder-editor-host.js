@@ -1,5 +1,5 @@
 // Host-neutral integration of the existing Builder editor. No game boot or map loading.
-import {mountBuilderEditor} from './builder-editor-connection.js?v=diagnostic-v1';
+import {mountBuilderEditor} from './builder-editor-connection.js?v=floor-live-preview-20261219';
 
 // Inject the actual label factory and preview implementation at the public entry.
 // The host provides viewport snapshots and rendering, never OSM editor internals.

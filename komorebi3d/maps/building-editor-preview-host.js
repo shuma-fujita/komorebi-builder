@@ -11,7 +11,7 @@ export function createBuildingEditorPreviewTools(world){
  if(!Number.isFinite(DEFAULT_STOREY_HEIGHT_M)||DEFAULT_STOREY_HEIGHT_M<=0)throw TypeError('Missing host World storey height');
 
 // Optional draft tags affect only this isolated preview, never OSM or the map.
-function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null,tenantFacades='off'){
+function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null,tenantFacades='off',floorTenants=null){
 
  if(!feature||!feature.previewSource||!Array.isArray(feature.bounds))return null;
  const [minX,maxX,minZ,maxZ]=feature.bounds;
@@ -19,12 +19,30 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  const tile=feature.previewTile;
  const coordinates=createMapCoordinates(tile);
  // Supply nearby store nodes so the existing facade/tenant matching logic runs.
- const tenantNodes=(shops||[]).filter(s=>s.kind==='poi'&&s.osmType==='node'&&
+ let tenantNodes=(shops||[]).filter(s=>s.kind==='poi'&&s.osmType==='node'&&
   Number.isFinite(s.x)&&Number.isFinite(s.z)).map(s=>({
    type:'node',id:s.osmId,version:s.osmVersion??null,
    ...coordinates.osmAt(s.x,s.z),
    tags:{...(s.tags||{})}
  }));
+ // Use authoritative tenant geometry for both sides; overlay session-local floor drafts only on After.
+ if(Array.isArray(floorTenants)){
+  const original=floorTenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon)));
+  const keys=new Set(original.map(t=>t.key));
+  const byKey=new Map(original.map(t=>[t.key,t]));
+  const plan=Array.isArray(draft?.floorDraft)?draft.floorDraft:original.map(t=>({id:t.key,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',l:t.level}));
+  const elements=[];
+  for(const entry of plan){
+   const base=byKey.get(entry.id),type=entry.t==='Way'?'way':'node';
+   if(!Array.isArray(entry.p)||!entry.p.every(q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite))||!entry.p.length||type==='way'&&(!entry.closed||entry.p.length<3))continue;
+   const id=base?.id??-Number(String(entry.id).split('/').at(-1));
+   if(!Number.isFinite(Number(id)))continue;
+   const tags=base?{...base.tags}:{shop:'yes',level:String(entry.l??'')};
+   const pts=entry.p.map(q=>coordinates.osmAt(...q));
+   elements.push(type==='node'?{type,id,tags,...pts[0]}:{type,id,tags,geometry:[...pts,pts[0]]});
+  }
+  tenantNodes=[...tenantNodes.filter(n=>!keys.has(n.type+'/'+n.id)),...elements];
+ }
  // Match by original OSM ID, never by a copied development-server ID.
  let tenantLevelChanged=false;
  if(draft?.tags){
