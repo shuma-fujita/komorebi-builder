@@ -1,4 +1,4 @@
-import {mountFloorEditor} from './floor-editor.js?v=floor-fill-sheet-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=floor-fill-only-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=ground-back-v2';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -886,7 +886,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     const tagContent=document.createElement('div');
     const floorRoot=document.createElement('div');floorRoot.hidden=true;
     const toggle=document.createElement('button');toggle.type='button';toggle.textContent='平面図編集';
-    toggle.style.cssText='display:block;margin:6px 0 10px auto;padding:6px 12px;border:1px solid #9db7a9;border-radius:7px;background:#edf4ee;color:#18352f;font:inherit;';
+    toggle.style.cssText='display:block;flex:0 0 auto;align-self:flex-end;height:auto;min-height:0;max-height:none;margin:6px 0 10px auto;padding:6px 12px;border:1px solid #9db7a9;border-radius:7px;background:#edf4ee;color:#18352f;font:inherit;';
     toggle.setAttribute('aria-expanded','false');
     floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true});
     const tagChildren=[...form.children].filter(child=>child!==handle&&child!==header);
