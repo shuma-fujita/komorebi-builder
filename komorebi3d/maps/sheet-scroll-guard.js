@@ -22,11 +22,19 @@ export function guardSheetScroll(mask,sheet,handle){
   }
   return false;
  }
+ // Horizontal floor tabs own their native swipe, including momentum and edges.
+ // The tab scroller is confined to the sheet; its overflow cannot move the game.
+ function horizontalFloorTabs(target){
+  const element=target instanceof Element?target:target?.parentElement;
+  const tabs=element?.closest('.komo-floor-editor .level-scroll');
+  return Boolean(tabs&&sheet.contains(tabs)&&!belongsToGrip(target));
+ }
  function touchStart(event){
   for(const touch of event.changedTouches)
    touches.set(touch.identifier,touch.clientY);
  }
  function touchMove(event){
+  if(horizontalFloorTabs(event.target))return;
   // If the gesture began on the grip, it belongs to sheet-motion,
   // even when the sheet's content happens to be scrollable.
   let block=belongsToGrip(event.target)||!belongsToSheet(event.target);
@@ -44,6 +52,7 @@ export function guardSheetScroll(mask,sheet,handle){
   for(const touch of event.changedTouches)touches.delete(touch.identifier);
  }
  function wheel(event){
+  if(horizontalFloorTabs(event.target)&&Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
   if(belongsToGrip(event.target)||!belongsToSheet(event.target)||!scrollable(event.target,-event.deltaY)){
    if(event.cancelable)event.preventDefault();
   }

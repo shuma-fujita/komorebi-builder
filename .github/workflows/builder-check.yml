@@ -26,6 +26,7 @@ jobs:
       - run: node scripts/test-floor-edge-snap.mjs
       - run: node scripts/test-floor-node-regions.mjs
       - run: node scripts/test-floor-history.mjs
+      - run: node scripts/test-floor-scroll-guard.mjs
       - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-logo-mapping-writer.mjs
       - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-builder-storage.mjs
       - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-saved-overlay-bridge.mjs

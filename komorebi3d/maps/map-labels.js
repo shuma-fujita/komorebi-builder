@@ -1,4 +1,4 @@
-import {mountFloorEditor} from './floor-editor.js?v=floor-scroll-touch-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=floor-scroll-guard-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=ground-back-v2';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -8,7 +8,7 @@ import {osmElementPageUrl} from './osm-element-page-url.js?v=element-link-202611
 import {attachSheetMotion} from './sheet-motion.js?v=tag-focus-scroll-only-20261121';
 import {attachEditorKeyboardLayout,attachNewTagKeyNext} from './editor-keyboard-layout.js?v=tag-key-next-20261122';
 import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-layout.js?v=ratio-centered-20261121';
-import {guardSheetScroll} from './sheet-scroll-guard.js?v=ios-scroll-containment-20261120';
+import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-20261219';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=copy-auth-error-under-action-20261121';
 import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
