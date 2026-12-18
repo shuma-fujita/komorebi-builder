@@ -1,4 +1,4 @@
-import {mountFloorEditor} from './floor-editor.js?v=floor-live-preview-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=floor-multi-edit-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=ground-back-v2';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -906,6 +906,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      tagContent.hidden=show;
      form.style.display=show?'flex':originalDisplay;
      form.style.flexDirection=show?'column':originalDirection;
+     form.style.touchAction=show?'auto':'pan-y';
      for(const [el,shrink] of fixed)el.style.flexShrink=show?'0':shrink;
      floorEditor.setVisible(show);
      toggle.textContent=show?'OSMタグ編集':'平面図編集';

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {createFloorHistory}=await import('data:text/javascript;base64,'+readFileSync('komorebi3d/maps/floor-history.js').toString('base64'));
+const a={id:'node/1',l:'3',p:[[1,1]]},b={id:'node/2',l:'4',p:[[2,2]]};
+let data=[a,b];const h=createFloorHistory(data);
+data=[{...a,p:[[3,3]]},b];h.record('3',data);
+assert.ok(h.canUndo('3',data));assert.ok(!h.canUndo('4',data));assert.ok(!h.canUndo('ALL',data));
+data=[data[0],{...b,p:[[4,4]]}];h.record('4',data);
+data=h.undo('3',data);assert.deepEqual(data,[a,{...b,p:[[4,4]]}]);assert.ok(!h.dirty('3',data));assert.ok(h.dirty('4',data));assert.ok(h.canRedo('3',data));
+data=h.redo('3',data);assert.ok(h.dirty('3',data));data=h.undo('4',data);assert.deepEqual(data,[{...a,p:[[3,3]]},b]);
+const shared={id:'node/3',levels:['3','4'],p:[[0,0]]};data=[shared];const k=createFloorHistory(data);
+data=[{...shared,p:[[1,1]]}];k.record('3',data);assert.ok(k.dirty('4',data));
+data=[{...shared,p:[[2,2]]}];k.record('4',data);assert.ok(!k.canUndo('3',data));data=k.undo('4',data);assert.ok(k.canUndo('3',data));data=k.undo('3',data);assert.deepEqual(data,[shared]);
+console.log('Independent floor history PASS');
