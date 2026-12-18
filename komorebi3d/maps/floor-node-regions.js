@@ -58,3 +58,65 @@ export function regionWayPolygon(region){
  let changed=true;while(changed&&ring.length>3){changed=false;for(let i=0;i<ring.length;i++){const a=ring[(i+ring.length-1)%ring.length],b=ring[i],c=ring[(i+1)%ring.length],u=sub(b,a),v=sub(c,b);if(Math.abs(cross(u,v))<=EPS*Math.max(1,Math.hypot(...u),Math.hypot(...v))&&dot(u,v)>0){ring.splice(i,1);changed=true;break}}}
  return ring;
 }
+
+// Search with the actual World partitioner, comparing exact convex-piece overlap.
+// No hidden copy of the old Way is needed for a later round trip.
+const signedArea=p=>p.reduce((s,a,i)=>s+cross(a,p[(i+1)%p.length]),0)/2;
+const area=p=>Math.abs(signedArea(p));
+function centroid(p){
+ let x=0,y=0,s=0;
+ for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],v=cross(a,b);s+=v;x+=(a[0]+b[0])*v;y+=(a[1]+b[1])*v}
+ return Math.abs(s)>EPS?[x/(3*s),y/(3*s)]:null;
+}
+function inside(p,ring){
+ let yes=false;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const a=ring[i],b=ring[j];
+  if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes;
+ }
+ return yes;
+}
+function overlap(a,b){
+ let p=a;const sign=Math.sign(signedArea(b));
+ for(let i=0;i<b.length&&p.length;i++){
+  const u=b[i],v=sub(b[(i+1)%b.length],u),out=[];
+  for(let j=0;j<p.length;j++){
+   const x=p[j],y=p[(j+1)%p.length],s=sign*cross(v,sub(x,u)),t=sign*cross(v,sub(y,u));
+   if(s>=0)out.push(x);
+   if((s>=0)!==(t>=0)){const k=s/(s-t);out.push([x[0]+(y[0]-x[0])*k,x[1]+(y[1]-x[1])*k])}
+  }
+  p=out;
+ }
+ return p.length>=3?area(p):0;
+}
+export function findWayNodePoint(buildTenantLayout,outline,tenants,id){
+ if(typeof buildTenantLayout!=='function')return null;
+ const target=tenants.find(t=>t.id===id);
+ if(target?.t!=='Way'||!target.closed||(target.levels||[target.l]).length!==1)return null;
+ const input=tenants.filter(t=>t.t==='Node'||t.closed).map(t=>t.t==='Node'?{key:String(t.id),type:'node',point:t.p[0]}:{key:String(t.id),type:'way',polygon:t.p});
+ const original=buildTenantLayout(outline,input);
+ const key=String(id),pieces=original.ok&&original.regions.find(r=>r.key===key)?.pieces;
+ if(!pieces?.length)return null;
+ const total=pieces.reduce((s,p)=>s+area(p),0);if(total<=EPS)return null;
+ const center=pieces.reduce((s,p)=>{const c=centroid(p),w=area(p)/total;return c?[s[0]+c[0]*w,s[1]+c[1]*w]:s},[0,0]);
+ const points=pieces.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ let best=null,score=-1,centerDist=Infinity;const seen=new Set();
+ function test(p){
+  if(!pieces.some(q=>inside(p,q))&&!inside(p,target.p))return;
+  const k=p.map(v=>v.toFixed(7)).join(',');if(seen.has(k))return;seen.add(k);
+  const layout=buildTenantLayout(outline,input.map(t=>t.key===key?{key,type:'node',point:p}:t));
+  if(!layout.ok)return;
+  const result=layout.regions.find(r=>r.key===key)?.pieces;if(!result?.length)return;
+  const size=result.reduce((s,q)=>s+area(q),0),intersection=result.reduce((s,q)=>s+pieces.reduce((v,r)=>v+overlap(q,r),0),0);
+  const iou=Math.min(1,intersection/Math.max(EPS,total+size-intersection)),d=Math.hypot(...sub(p,center));
+  if(iou>score+1e-10||Math.abs(iou-score)<=1e-10&&d<centerDist){best=p.slice();score=iou;centerDist=d}
+ }
+ test(center);for(const p of pieces){const c=centroid(p);if(c)test(c)}
+ // Bounded coarse grid followed by local refinement; stop once exact.
+ for(let i=0;i<7&&score<1-1e-9;i++)for(let j=0;j<7&&score<1-1e-9;j++)test([x0+(x1-x0)*(i+.5)/7,y0+(y1-y0)*(j+.5)/7]);
+ for(let i=0;i<12&&best&&score<1-1e-9;i++){
+  const p=best.slice(),dx=(x1-x0)/7/2**i,dy=(y1-y0)/7/2**i;
+  for(const x of [-1,0,1])for(const y of [-1,0,1])if(x||y)test([p[0]+x*dx,p[1]+y*dy]);
+ }
+ return best?{point:best,score}:null;
+}

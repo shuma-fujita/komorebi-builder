@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const load=async p=>import('data:text/javascript;base64,'+readFileSync(p).toString('base64'));
 const {buildTenantLayout}=await load('.world-ci/komorebi3d/objects/buildings/tenant-layout.js');
-const {regionBoundary,createNodeRegionDisplay,regionWayPolygon}=await load('komorebi3d/maps/floor-node-regions.js');
+const {regionBoundary,createNodeRegionDisplay,regionWayPolygon,findWayNodePoint}=await load('komorebi3d/maps/floor-node-regions.js');
 const perimeter=edges=>edges.reduce((s,[a,b])=>s+Math.hypot(a[0]-b[0],a[1]-b[1]),0);
 const pieces=[[[0,0],[2,0],[2,2],[0,2]],[[2,0],[3,0],[3,1],[2,1]],[[2,1],[3,1],[3,2],[2,2]]];
 assert.ok(Math.abs(perimeter(regionBoundary(pieces))-10)<1e-6);
@@ -23,3 +23,10 @@ for(const region of regions){const ring=regionWayPolygon(region);assert.ok(ring)
 const disconnected=[[[0,0],[1,0],[1,1],[0,1]],[[3,0],[4,0],[4,1],[3,1]]];assert.equal(regionWayPolygon({boundary:regionBoundary(disconnected)}),null);
 const hole=[[[0,0],[3,0],[3,1],[0,1]],[[0,2],[3,2],[3,3],[0,3]],[[0,1],[1,1],[1,2],[0,2]],[[2,1],[3,1],[3,2],[2,2]]];assert.equal(regionWayPolygon({boundary:regionBoundary(hole)}),null);
 console.log('Exact displayed region to Way PASS');
+
+const converted=tenants.map(t=>t.id==='a'?{...t,t:'Way',closed:true,p:[[0,0],[50,0],[50,60],[0,60]]}:t);
+const restored=findWayNodePoint(buildTenantLayout,outline,converted,'a');assert.ok(restored&&restored.score>0.999999);assert.ok(Math.abs(restored.point[0]-25)<1e-5);
+const offCenter=[{id:'w',t:'Way',closed:true,p:[[0,0],[40,0],[40,60],[0,60]]},{id:'n',t:'Node',p:[[65,30]]}];const fitted=findWayNodePoint(buildTenantLayout,outline,offCenter,'w');assert.ok(fitted&&fitted.score>0.9999);assert.ok(Math.abs(fitted.point[0]-15)<.01);
+const concave=[[0,0],[60,0],[60,20],[20,20],[20,60],[0,60]];const single=findWayNodePoint(buildTenantLayout,concave,[{id:'w',t:'Way',closed:true,p:concave}],'w');assert.ok(single&&single.score>0.999999);
+assert.equal(findWayNodePoint(buildTenantLayout,outline,[{...converted[0],levels:['1','2']},converted[1]],'a'),null);
+console.log('Way to Node inverse fit PASS');
