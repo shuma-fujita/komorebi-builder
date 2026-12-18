@@ -98,13 +98,14 @@ $('[data-three]').onclick=()=>{three=true;hide();render();onTab(true)};$('[data-
 
 for(const button of root.querySelectorAll('button'))button.type='button';
 if(sheetMode){
- root.style.cssText='position:relative;width:100%;padding:0;display:block;background:transparent';
- const sheet=$('.sheet');sheet.style.cssText='width:100%;max-height:none;overflow:visible;padding:6px;border-radius:8px';
+ root.style.cssText='position:relative;width:100%;padding:0;display:flex;flex:1 0 0;min-height:240px;align-items:stretch;justify-content:stretch;background:transparent';
+ const sheet=$('.sheet');sheet.style.cssText='width:100%;min-height:0;max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:6px;border-radius:8px';
  const rows=sheet.querySelectorAll('.row');
  rows[0].querySelector('strong').textContent='平面図編集';
  rows[1].hidden=true;
- $('.levels').style.cssText='overflow-x:auto;touch-action:pan-x;margin-bottom:6px';
- $('.field').style.cssText='height:clamp(180px,30vh,340px);touch-action:none';
+ rows[0].style.flexShrink='0';
+ $('.levels').style.cssText='flex:none;overflow-x:auto;touch-action:pan-x;margin-bottom:6px';
+ $('.field').style.cssText='flex:1 1 0;min-height:140px;touch-action:none';
 }else if(embedded){
  root.style.cssText='position:absolute;inset:0;z-index:1;display:flex;align-items:stretch;justify-content:stretch;padding:0;background:transparent;pointer-events:none';
  const sheet=$('.sheet');sheet.style.cssText='width:100%;height:100%;max-height:none;display:flex;flex-direction:column;overflow:hidden;border:0;border-radius:0;padding:4px;background:transparent;pointer-events:none';

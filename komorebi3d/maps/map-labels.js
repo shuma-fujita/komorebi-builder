@@ -1,4 +1,4 @@
-import {mountFloorEditor} from './floor-editor.js?v=floor-rotate-pair-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=floor-fill-sheet-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=ground-back-v2';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -892,10 +892,17 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     const tagChildren=[...form.children].filter(child=>child!==handle&&child!==header);
     form.append(toggle,tagContent,floorRoot);
     tagContent.append(...tagChildren);
+    // Only plan mode uses flex layout; normal tag scrolling stays unchanged.
+    const originalDisplay=form.style.display,originalDirection=form.style.flexDirection;
+    const fixed=[handle,header,toggle].map(el=>[el,el.style.flexShrink]);
     toggle.onclick=()=>{
      const show=floorRoot.hidden;
      if(show&&(busy||productionBusy||copyBusy||loginBusy))return;
-     tagContent.hidden=show;floorEditor.setVisible(show);
+     tagContent.hidden=show;
+     form.style.display=show?'flex':originalDisplay;
+     form.style.flexDirection=show?'column':originalDirection;
+     for(const [el,shrink] of fixed)el.style.flexShrink=show?'0':shrink;
+     floorEditor.setVisible(show);
      toggle.textContent=show?'OSMタグ編集':'平面図編集';
      toggle.setAttribute('aria-expanded',String(show));
      form.scrollTop=0;
