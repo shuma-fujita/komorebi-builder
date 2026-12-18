@@ -65,7 +65,7 @@ checkLayer(createBuilderEditorLayer,(ok,msg)=>assert.ok(ok,msg));
 console.log('Builder editor layer lifecycle checks PASS');
 
 const asModule=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-const connectionSource=read('maps/builder-editor-connection.js').replace('./builder-editor-layer.js',asModule(layerSource)).replace('./builder-editor-preview-session.js',asModule(read('maps/builder-editor-preview-session.js'))).replace('./builder-tap.js?v=diagnostic-v1',asModule(tap));
+const connectionSource=read('maps/builder-editor-connection.js').replace('./builder-editor-layer.js',asModule(layerSource)).replace(/\.\/builder-editor-preview-session\.js(?:\?[^'"\s]*)?/,asModule(read('maps/builder-editor-preview-session.js'))).replace('./builder-tap.js?v=diagnostic-v1',asModule(tap));
 const {mountBuilderEditor}=await import(asModule(connectionSource));
 function checkConnection(factory,assert,makeZone,fire){
  let closed=0,unsubscribed=0,selects=0,open=false,hostIdle=true;
@@ -109,7 +109,7 @@ const layerCode=read('maps/builder-editor-layer.js');
 assert(layerCode.includes('if(current.dispose()===false)return false;'));
 console.log('Editor busy-close guards PASS');
 
-const hostSource=read('maps/builder-editor-host.js').replace('./builder-editor-connection.js?v=diagnostic-v1',asModule(connectionSource));
+const hostSource=read('maps/builder-editor-host.js').replace(/\.\/builder-editor-connection\.js(?:\?[^'"\s]*)?/,asModule(connectionSource));
 const {mountEditorHost}=await import(asModule(hostSource));
 let mounted=0,removed=0,updates=0,reconciles=0,activeOptions,hostOpen=false;
 const viewHost={movePad:new EventTarget(),cameraPad:new EventTarget()};
