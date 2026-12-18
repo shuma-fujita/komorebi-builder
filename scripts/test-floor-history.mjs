@@ -12,3 +12,7 @@ const shared={id:'node/3',levels:['3','4'],p:[[0,0]]};data=[shared];const k=crea
 data=[{...shared,p:[[1,1]]}];k.record('3',data);assert.ok(k.dirty('4',data));
 data=[{...shared,p:[[2,2]]}];k.record('4',data);assert.ok(!k.canUndo('3',data));data=k.undo('4',data);assert.ok(k.canUndo('3',data));data=k.undo('3',data);assert.deepEqual(data,[shared]);
 console.log('Independent floor history PASS');
+
+let d=[a,b],m=createFloorHistory(d);d=[{...a,p:[[8,8]]},b];m.record('3',d);d=[d[0],{...b,p:[[9,9]]}];m.record('4',d);d=m.discard('3',d);assert.deepEqual(d,[a,{...b,p:[[9,9]]}]);assert.ok(!m.canUndo('3',d));assert.ok(!m.canRedo('3',d));assert.ok(!m.dirty('3',d));assert.ok(m.canUndo('4',d));
+let q=[shared],n=createFloorHistory(q);q=[{...shared,p:[[1,1]]}];n.record('3',q);q=[{...shared,p:[[2,2]]}];n.record('4',q);assert.equal(n.discard('3',q),null);assert.equal(n.discard('4',q),null);
+console.log('Floor discard isolation PASS');
