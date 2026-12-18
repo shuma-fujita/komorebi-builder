@@ -76,6 +76,31 @@ function inside(p,ring){
  }
  return yes;
 }
+// Display-only anchor: area centroid of the actual region. If it lies outside
+// a concave region, choose an interior scanline midpoint near that centroid.
+export function regionLabelPoint(pieces){
+ const weighted=pieces.map(p=>({p,c:centroid(p),a:area(p)})).filter(v=>v.c&&v.a>EPS);
+ const total=weighted.reduce((s,v)=>s+v.a,0);if(!total)return null;
+ const center=weighted.reduce((s,v)=>[s[0]+v.c[0]*v.a/total,s[1]+v.c[1]*v.a/total],[0,0]);
+ if(weighted.some(v=>inside(center,v.p)))return center;
+ let best=null,dist=Infinity;
+ function candidate(p){
+  if(!weighted.some(v=>inside(p,v.p)))return;
+  const d=Math.hypot(...sub(p,center));if(d<dist){best=p;dist=d}
+ }
+ for(const {p,c} of weighted){
+  candidate(c);
+  const ys=[...new Set(p.map(v=>v[1]))].sort((a,b)=>a-b);
+  const levels=[center[1],...ys.slice(1).map((y,i)=>(y+ys[i])/2)];
+  for(const y of levels){
+   const xs=[];
+   for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]))}
+   xs.sort((a,b)=>a-b);
+   for(let i=1;i<xs.length;i+=2)if(xs[i]-xs[i-1]>EPS)candidate([(xs[i]+xs[i-1])/2,y]);
+  }
+ }
+ return best;
+}
 function overlap(a,b){
  let p=a;const sign=Math.sign(signedArea(b));
  for(let i=0;i<b.length&&p.length;i++){

@@ -1,5 +1,5 @@
 import {createFloorHistory} from './floor-history.js?v=floor-dirty-frame-20261219';
-import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint} from './floor-node-regions.js?v=way-node-center-20261219';
+import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint} from './floor-node-regions.js?v=floor-label-center-20261219';
 import {snapFloorPoint} from './floor-edge-snap.js?v=outline-first-20261219';
 // Shared floor plan editor; session-local geometry only.
 export function mountFloorEditor(root,{outline,sample,levels:floorLevels,onExit=()=>{},onTab=()=>{},initialThree=false,embedded=false,sheetMode=false,buildTenantLayout=null,onDraftChange=()=>{}}){
@@ -22,7 +22,9 @@ function world(p){let x=p[0]-W/2-pan[0],y=p[1]-H/2-pan[1];return[(x*Math.cos(ang
 function path(ps,closed){g.beginPath();ps.forEach((p,i)=>{let q=screen(p);i?g.lineTo(...q):g.moveTo(...q)});if(closed)g.closePath()}
 function draw(){$('[data-needle]').setAttribute('transform','rotate('+(angle*180/Math.PI)+' 16 16)');g.clearRect(0,0,W,H);if(three){if(embedded)return;g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#a6b8aa';g.textAlign='center';g.fillText('3D描画なし',W/2,H/2);return}
 g.strokeStyle='#ffffff0d';g.lineWidth=1;for(let x=0;x<W;x+=20){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=20){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
-for(const region of nodeRegions(outline,visible(),view)){
+const displayedRegions=nodeRegions(outline,visible(),view),labels=new Map();
+for(const region of displayedRegions){
+ labels.set(region.key,regionLabelPoint(region.pieces));
  g.save();g.fillStyle='#d9b36e18';g.strokeStyle='#d9b36e';g.lineWidth=1.5;
  g.beginPath();for(const poly of region.pieces){poly.forEach((p,i)=>i?g.lineTo(...screen(p)):g.moveTo(...screen(p)));g.closePath()}g.fill();
  g.setLineDash([5,3]);for(const segment of region.boundary){path(segment,false);g.stroke()}g.restore();
@@ -31,7 +33,7 @@ path(outline,true);g.strokeStyle='#a4afa7';g.lineWidth=1.5;g.stroke();
 for(const d of visible()){let a=edit===view&&active===d.id;g.strokeStyle=d.color;g.fillStyle=d.color+'22';g.lineWidth=a?2:1.5;
 if(d.t==='Way'){path(d.p,d.closed);if(d.closed)g.fill();g.stroke()}
 if(a||d.t==='Node'||edit===view&&d.t==='Way'&&d.closed)d.p.forEach((p,i)=>{g.beginPath();g.arc(...screen(p),a&&i===vertex?6:4.5,0,Math.PI*2);g.fillStyle=a&&i===vertex&&(guides.length>0)?'#24ae70':d.color;g.fill();g.strokeStyle='#eee';g.stroke()});
-if(d.n&&d.p.length){let p=d.p.reduce((a,b)=>[a[0]+b[0]/d.p.length,a[1]+b[1]/d.p.length],[0,0]),q=screen(p);g.font='12px system-ui';g.textAlign='center';g.fillStyle=d.color;g.fillText(d.n,q[0],q[1]+(d.t==='Node'?16:0));if(view==='ALL')g.fillText('level='+d.l,q[0],q[1]+(d.t==='Node'?29:13))}
+if(d.n&&d.p.length){const anchor=view==='ALL'?null:d.t==='Node'?labels.get(String(d.id)):d.closed?regionLabelPoint([d.p]):null;let p=anchor||d.p.reduce((a,b)=>[a[0]+b[0]/d.p.length,a[1]+b[1]/d.p.length],[0,0]),q=screen(p);g.save();g.font='12px system-ui';g.textAlign='center';g.fillStyle=d.color;if(anchor)g.textBaseline='middle';g.fillText(d.n,q[0],q[1]+(!anchor&&d.t==='Node'?16:0));if(view==='ALL')g.fillText('level='+d.l,q[0],q[1]+(d.t==='Node'?29:13));g.restore()}
 }
 // Draw guides above the blue edges, using the exact snapped line geometry.
 if(guides.length){g.save();g.strokeStyle='#24ae70';g.lineWidth=1.3;g.setLineDash([5,4]);const span=(W+H+Math.abs(pan[0])+Math.abs(pan[1]))/scale()+bw+bh;for(const {a,u} of guides){path([[a[0]-u[0]*span,a[1]-u[1]*span],[a[0]+u[0]*span,a[1]+u[1]*span]],false);g.stroke()}g.restore();const d=current();if(d&&vertex>=0&&d.p[vertex]){g.beginPath();g.arc(...screen(d.p[vertex]),6,0,Math.PI*2);g.fillStyle='#24ae70';g.fill();g.strokeStyle='#eee';g.stroke()}}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const load=async p=>import('data:text/javascript;base64,'+readFileSync(p).toString('base64'));
 const {buildTenantLayout}=await load('.world-ci/komorebi3d/objects/buildings/tenant-layout.js');
-const {regionBoundary,createNodeRegionDisplay,regionWayPolygon,findWayNodePoint}=await load('komorebi3d/maps/floor-node-regions.js');
+const {regionBoundary,createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint}=await load('komorebi3d/maps/floor-node-regions.js');
 const perimeter=edges=>edges.reduce((s,[a,b])=>s+Math.hypot(a[0]-b[0],a[1]-b[1]),0);
 const pieces=[[[0,0],[2,0],[2,2],[0,2]],[[2,0],[3,0],[3,1],[2,1]],[[2,1],[3,1],[3,2],[2,2]]];
 assert.ok(Math.abs(perimeter(regionBoundary(pieces))-10)<1e-6);
@@ -37,3 +37,11 @@ assert.ok(centered&&centered.score>1-1e-9);
 assert.ok(Math.abs(centered.point[0]-20)<1e-5);
 assert.ok(Math.abs(centered.point[1]-30)<.01);
 console.log('Way to Node inverse fit PASS');
+
+// Labels follow area, not Node position or polygon vertex density.
+assert.deepEqual(regionLabelPoint([[[0,0],[2,0],[10,0],[10,6],[0,6]]]),[5,3]);
+const labelLayout=buildTenantLayout(outline,[{key:'a',type:'node',point:[10,5]},{key:'b',type:'node',point:[70,5]}]);
+const anchor=regionLabelPoint(labelLayout.regions.find(r=>r.key==='a').pieces);
+assert.ok(Math.hypot(anchor[0]-20,anchor[1]-30)<1e-6);
+const elbow=regionLabelPoint([concave]);assert.ok(elbow&&elbow[0]>0&&elbow[1]>0&&elbow[0]<60&&elbow[1]<60&&(elbow[0]<20||elbow[1]<20));
+console.log('Region label anchor PASS');
