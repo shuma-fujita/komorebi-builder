@@ -102,7 +102,7 @@ export function findWayNodePoint(buildTenantLayout,outline,tenants,id){
  const points=pieces.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
  let best=null,score=-1,centerDist=Infinity;const seen=new Set();
  function test(p){
-  if(!pieces.some(q=>inside(p,q))&&!inside(p,target.p))return;
+  if(!inside(p,target.p)||!pieces.some(q=>q.every((a,i)=>cross(sub(q[(i+1)%q.length],a),sub(p,a))>=-EPS)))return;
   const k=p.map(v=>v.toFixed(7)).join(',');if(seen.has(k))return;seen.add(k);
   const layout=buildTenantLayout(outline,input.map(t=>t.key===key?{key,type:'node',point:p}:t));
   if(!layout.ok)return;
@@ -112,11 +112,21 @@ export function findWayNodePoint(buildTenantLayout,outline,tenants,id){
   if(iou>score+1e-10||Math.abs(iou-score)<=1e-10&&d<centerDist){best=p.slice();score=iou;centerDist=d}
  }
  test(center);for(const p of pieces){const c=centroid(p);if(c)test(c)}
- // Bounded coarse grid followed by local refinement; stop once exact.
- for(let i=0;i<7&&score<1-1e-9;i++)for(let j=0;j<7&&score<1-1e-9;j++)test([x0+(x1-x0)*(i+.5)/7,y0+(y1-y0)*(j+.5)/7]);
- for(let i=0;i<12&&best&&score<1-1e-9;i++){
+ // An exact fit only ends the search if it is also at the area centroid.
+ const done=()=>score>=1-1e-10&&centerDist<=EPS;
+ const axes=original.axes;
+ function centerCandidates(){
+  if(!best||done())return;
+  const p=best.slice();
+  for(const axis of axes){const d=dot(sub(center,p),axis);test([p[0]+axis[0]*d,p[1]+axis[1]*d])}
+  for(const t of [.25,.5,.75])test([p[0]+(center[0]-p[0])*t,p[1]+(center[1]-p[1])*t]);
+ }
+ for(let i=0;i<7&&!done();i++)for(let j=0;j<7&&!done();j++)test([x0+(x1-x0)*(i+.5)/7,y0+(y1-y0)*(j+.5)/7]);
+ centerCandidates();
+ for(let i=0;i<12&&best&&!done();i++){
   const p=best.slice(),dx=(x1-x0)/7/2**i,dy=(y1-y0)/7/2**i;
   for(const x of [-1,0,1])for(const y of [-1,0,1])if(x||y)test([p[0]+x*dx,p[1]+y*dy]);
+  centerCandidates();
  }
  return best?{point:best,score}:null;
 }

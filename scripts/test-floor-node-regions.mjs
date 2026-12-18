@@ -29,4 +29,11 @@ const restored=findWayNodePoint(buildTenantLayout,outline,converted,'a');assert.
 const offCenter=[{id:'w',t:'Way',closed:true,p:[[0,0],[40,0],[40,60],[0,60]]},{id:'n',t:'Node',p:[[65,30]]}];const fitted=findWayNodePoint(buildTenantLayout,outline,offCenter,'w');assert.ok(fitted&&fitted.score>0.9999);assert.ok(Math.abs(fitted.point[0]-15)<.01);
 const concave=[[0,0],[60,0],[60,20],[20,20],[20,60],[0,60]];const single=findWayNodePoint(buildTenantLayout,concave,[{id:'w',t:'Way',closed:true,p:concave}],'w');assert.ok(single&&single.score>0.999999);
 assert.equal(findWayNodePoint(buildTenantLayout,outline,[{...converted[0],levels:['1','2']},converted[1]],'a'),null);
+// The x coordinate determines the split, but several y coordinates give the
+// same exact region. Prefer the area center rather than the first exact fit.
+const equalFits=[{id:'w',t:'Way',closed:true,p:[[0,0],[30,0],[30,60],[0,60]]},{id:'n',t:'Node',p:[[40,15]]}];
+const centered=findWayNodePoint(buildTenantLayout,outline,equalFits,'w');
+assert.ok(centered&&centered.score>1-1e-9);
+assert.ok(Math.abs(centered.point[0]-20)<1e-5);
+assert.ok(Math.abs(centered.point[1]-30)<.01);
 console.log('Way to Node inverse fit PASS');

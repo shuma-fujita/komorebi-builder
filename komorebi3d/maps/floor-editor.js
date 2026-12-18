@@ -1,5 +1,5 @@
 import {createFloorHistory} from './floor-history.js?v=floor-dirty-frame-20261219';
-import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint} from './floor-node-regions.js?v=way-to-node-20261219';
+import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint} from './floor-node-regions.js?v=way-node-center-20261219';
 import {snapFloorPoint} from './floor-edge-snap.js?v=outline-first-20261219';
 // Shared floor plan editor; session-local geometry only.
 export function mountFloorEditor(root,{outline,sample,levels:floorLevels,onExit=()=>{},onTab=()=>{},initialThree=false,embedded=false,sheetMode=false,buildTenantLayout=null,onDraftChange=()=>{}}){
