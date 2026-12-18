@@ -89,7 +89,7 @@ for(const l of ['ALL',...new Set(floorLevels.filter(l=>l!=='ALL').sort((a,b)=>Nu
  const pencil=document.createElement('span');pencil.className='level-pencil';pencil.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a2.82 2.82 0 0 0-3.986-3.987L4 16l-1 5 5-1Z"/><path d="m15 5 4 4"/></svg>';pencil.hidden=true;b.replaceChildren(pencil,document.createTextNode(l));
  if(l!=='ALL')$('.level-scroll').append(b);levelButtons.set(l,{b,pencil});
 }
-function render(){syncDraftFrame();if(embedded||sheetMode){$('.field').hidden=three;$('.levels').hidden=three;$('[data-back]').hidden=three||edit===null;}for(const [l,{b,pencil}] of levelButtons){const dirty=history.dirty(l,data);b.className=(view===l?'selected ':'')+(dirty?'editing':'');pencil.hidden=!dirty;b.setAttribute('aria-pressed',String(view===l));}
+function render(){syncDraftFrame();if(embedded||sheetMode){$('.field').hidden=three;$('.levels').hidden=three;if(!sheetMode)$('[data-back]').hidden=three||edit===null;}for(const [l,{b,pencil}] of levelButtons){const dirty=history.dirty(l,data);b.className=(view===l?'selected ':'')+(dirty?'editing':'');pencil.hidden=!dirty;b.setAttribute('aria-pressed',String(view===l));}
 $('.map-controls').hidden=three;$('.map-compass').hidden=three;let allowed=!three&&view!=='ALL',d=current();$('[data-undo]').disabled=!allowed||!history.canUndo(view,data);$('[data-redo]').disabled=!allowed||!history.canRedo(view,data);
 
 $('[data-hint]').textContent=three?'':view==='ALL'?'全level表示':allowed&&d?.t==='Way'&&!d.closed?'タップで頂点追加':'';
@@ -187,6 +187,7 @@ if(sheetMode){
  root.style.cssText='position:relative;width:100%;padding:0;display:flex;flex:1 1 0;min-height:0;align-items:stretch;justify-content:stretch;background:transparent';
  const sheet=$('.sheet');sheet.style.cssText='width:100%;min-height:0;max-height:none;display:flex;flex-direction:column;overflow:hidden;padding:6px;border-radius:8px';
  const rows=sheet.querySelectorAll('.row');
+ $('[data-back]').remove();
  rows[0].querySelector('strong').textContent='平面図編集';
  rows[1].hidden=true;
  rows[0].style.flexShrink='0';

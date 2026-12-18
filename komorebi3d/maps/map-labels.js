@@ -1,4 +1,4 @@
-import {mountFloorEditor} from './floor-editor.js?v=floor-osm-labels-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=floor-header-clean-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
