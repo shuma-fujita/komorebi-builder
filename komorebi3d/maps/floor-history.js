@@ -47,6 +47,7 @@ export function createFloorHistory(initial){
    for(const v of stacks.values())for(const key of ['undo','redo'])v[key]=v[key].map(p=>p.filter(x=>!ids.has(x.id))).filter(p=>p.length);
    return apply(data,reset,'old');
   },
+  hasChanges(data){return diff(base,data).length>0},
   dirty(l,data){return l!=='ALL'&&diff(base,data).some(p=>levels(p.old).includes(l)||levels(p.next).includes(l))},
   canUndo(l,data){const p=state(l).undo.at(-1);return l!=='ALL'&&!!p&&matches(data,p,'next')},
   canRedo(l,data){const p=state(l).redo.at(-1);return l!=='ALL'&&!!p&&matches(data,p,'old')},

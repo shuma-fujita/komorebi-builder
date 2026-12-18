@@ -16,3 +16,5 @@ console.log('Independent floor history PASS');
 let d=[a,b],m=createFloorHistory(d);d=[{...a,p:[[8,8]]},b];m.record('3',d);d=[d[0],{...b,p:[[9,9]]}];m.record('4',d);d=m.discard('3',d);assert.deepEqual(d,[a,{...b,p:[[9,9]]}]);assert.ok(!m.canUndo('3',d));assert.ok(!m.canRedo('3',d));assert.ok(!m.dirty('3',d));assert.ok(m.canUndo('4',d));
 let q=[shared],n=createFloorHistory(q);q=[{...shared,p:[[1,1]]}];n.record('3',q);q=[{...shared,p:[[2,2]]}];n.record('4',q);assert.equal(n.discard('3',q),null);assert.equal(n.discard('4',q),null);
 console.log('Floor discard isolation PASS');
+
+let frame=[a,b],frameHistory=createFloorHistory(frame);assert.equal(frameHistory.hasChanges(frame),false);frame=[{...a,p:[[6,6]]},b];frameHistory.record('3',frame);assert.equal(frameHistory.hasChanges(frame),true);frame=[frame[0],{...b,p:[[7,7]]}];frameHistory.record('4',frame);frame=frameHistory.undo('3',frame);assert.equal(frameHistory.hasChanges(frame),true);frame=frameHistory.discard('4',frame);assert.equal(frameHistory.hasChanges(frame),false);frame=frameHistory.redo('3',frame);assert.equal(frameHistory.hasChanges(frame),true);console.log('Building draft frame PASS');
