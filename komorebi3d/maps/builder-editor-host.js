@@ -5,7 +5,7 @@ import {mountBuilderEditor} from './builder-editor-connection.js?v=diagnostic-v1
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getFloorTenants,getDebugAnchors=null}){
+ getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getFloorTenants,buildTenantLayout,getDebugAnchors=null}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
  let editing=null,hidden=false,disposed=false;
@@ -38,6 +38,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,
     pickBuilding:(...args)=>pickBuilding(side,...args),allowEditing,
     getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
+    buildTenantLayout,
     onEditorStateChange(open,details){
      if(open){editing={side,details};connection.clearTap();connection.preview.open(details);}
      else if(editing?.side===side){editing=null;connection.preview.close();}

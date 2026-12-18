@@ -1,4 +1,4 @@
-import {mountFloorEditor} from './floor-editor.js?v=floor-outline-first-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=floor-node-regions-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=ground-back-v2';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -27,7 +27,7 @@ const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,allowEditing=()=>true}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,allowEditing=()=>true}={}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
@@ -888,7 +888,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     const toggle=document.createElement('button');toggle.type='button';toggle.textContent='平面図編集';
     toggle.style.cssText='display:block;flex:0 0 auto;align-self:flex-end;height:auto;min-height:0;max-height:none;margin:6px 0 10px auto;padding:6px 12px;border:1px solid #9db7a9;border-radius:7px;background:#edf4ee;color:#18352f;font:inherit;';
     toggle.setAttribute('aria-expanded','false');
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout});
     const tagChildren=[...form.children].filter(child=>child!==handle&&child!==header);
     form.append(toggle,tagContent,floorRoot);
     tagContent.append(...tagChildren);

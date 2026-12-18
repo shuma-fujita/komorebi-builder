@@ -28,6 +28,7 @@ jobs:
       - run: node scripts/test-viewport-wiring.mjs
       - run: node scripts/test-tap-logo-wiring.mjs
       - run: node scripts/test-floor-edge-snap.mjs
+      - run: node scripts/test-floor-node-regions.mjs
       - name: Prepare public artifact
         env:
           OSM_TEST_CLIENT_ID: ${{ secrets.OSM_TEST_CLIENT_ID }}

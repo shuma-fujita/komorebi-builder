@@ -1,3 +1,4 @@
+import {buildTenantLayout} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/objects/buildings/tenant-layout.js';
 import {collectBuildingTenants} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/objects/buildings/store-matching.js?v=dual-tag-store-levels-20261206';
 import {beginPerformanceFrame,markPerformance,renderMeasured,finishPerformanceFrame} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/performance-diagnostics.js';
 import {createFrameRateMeter} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/FrameRateMeter.js';
@@ -13,7 +14,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=floor-outline-first-20261219';
+import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=floor-node-regions-20261219';
 import {worldPreview} from './maps/standalone-world-preview.js?v=ground-back-v1';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/logo-work-queue.js';
@@ -70,6 +71,7 @@ const editorConnection=mountEditor({
  getViewport:side=>screens[side]?.getViewport(),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
  getFloorTenants:(side,feature)=>screens[side]?.getFloorTenants(feature),
+ buildTenantLayout,
  getElementState:(side,type,id)=>screens[side]?.getElementState(type,id),
  applyElementChange,
  captureGameState:side=>screens[side]?.captureGameState(),
