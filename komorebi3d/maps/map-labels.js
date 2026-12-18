@@ -871,9 +871,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    selectedFeature?shopsForFocus(selectedKey):[];
   onEditorStateChange?.(true,{building:selectedFeature,shops:selectedShops,screen});
   if(selectedFeature)editorPreviewGestures?.startAutoRotate();
-  if(item.kind==='building'&&selectedFeature?.points?.length>=3){
+  if(item.kind==='building'&&selectedFeature?.points?.length>=3&&getFloorTenants){
    try{
-    const tenants=getFloorTenants?.(selectedFeature)||[];
+    const tenants=getFloorTenants(selectedFeature);if(!Array.isArray(tenants))throw Error('平面図データ未準備');
     const sample=tenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon))).map(t=>{
      const levels=String(t.level??'').split(';').map(v=>v.trim()).filter(Boolean);
      return {id:t.key,l:levels.join(';'),levels,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};

@@ -1,3 +1,4 @@
+import {collectBuildingTenants} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/objects/buildings/store-matching.js?v=dual-tag-store-levels-20261206';
 import {beginPerformanceFrame,markPerformance,renderMeasured,finishPerformanceFrame} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/performance-diagnostics.js';
 import {createFrameRateMeter} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/FrameRateMeter.js';
 import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/frame-rate-indicator.js';
@@ -12,7 +13,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=tenant-modes-live-20261217';
+import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=floor-host-20261219';
 import {worldPreview} from './maps/standalone-world-preview.js?v=ground-back-v1';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/maps/logo-work-queue.js';
@@ -68,6 +69,7 @@ const editorConnection=mountEditor({
  surface:host,view,createMeshGeometry,worldPreview,isVisible,getCameraPointerCount:()=>adapter.cameraPointers.size,
  getViewport:side=>screens[side]?.getViewport(),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
+ getFloorTenants:(side,feature)=>screens[side]?.getFloorTenants(feature),
  getElementState:(side,type,id)=>screens[side]?.getElementState(type,id),
  applyElementChange,
  captureGameState:side=>screens[side]?.captureGameState(),
@@ -229,7 +231,7 @@ function render(now){
  }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}finally{finishPerformanceFrame(renderer,sample,completed);}
 }
 
-return {load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+return {getFloorTenants(feature){if(!world?.sourceMap?.elements||!world.coordinates?.xy)throw Error('地図データ未準備');return collectBuildingTenants(world.sourceMap.elements,world.coordinates.xy,Math.max(1000,...feature.bounds.map(Math.abs))+30).get(feature.osmId)||[];},load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
 function applyElementChange(request){

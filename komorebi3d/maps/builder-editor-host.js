@@ -1,4 +1,3 @@
-import {collectBuildingTenants} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3b5220b6384f9f4b4b34fcf1a5b67b27fec76487/komorebi3d/objects/buildings/store-matching.js?v=dual-tag-store-levels-20261206';
 // Host-neutral integration of the existing Builder editor. No game boot or map loading.
 import {mountBuilderEditor} from './builder-editor-connection.js?v=diagnostic-v1';
 
@@ -6,7 +5,7 @@ import {mountBuilderEditor} from './builder-editor-connection.js?v=diagnostic-v1
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getDebugAnchors=null}){
+ getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getFloorTenants,getDebugAnchors=null}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
  let editing=null,hidden=false,disposed=false;
@@ -38,7 +37,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,
     pickBuilding:(...args)=>pickBuilding(side,...args),allowEditing,
-    getFloorTenants:feature=>{const world=getViewport(side)?.identity;const map=world?.sourceMap;const xy=world?.coordinates?.xy;if(!map?.elements||!xy)return [];return collectBuildingTenants(map.elements,xy,Math.max(1000,...feature.bounds.map(Math.abs))+30).get(feature.osmId)||[];},
+    getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
     onEditorStateChange(open,details){
      if(open){editing={side,details};connection.clearTap();connection.preview.open(details);}
      else if(editing?.side===side){editing=null;connection.preview.close();}
