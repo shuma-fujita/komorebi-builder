@@ -2,26 +2,23 @@ import {mountFloorEditor} from './floor-editor.js?v=floor-header-clean-20261219'
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
-import {OSM_TEST_ORIGIN,hasOsmTestToken,forgetOsmTestToken,consumeOsmTestAuthError,startOsmTestLogin,finishOsmTestLogin,getOsmTestElement,sendOsmTestTags,loadOsmCopySource,createOsmTestCopy} from './osm-test-api.js?v=environment-identity-v3';
-import {getOsmTestLink,saveOsmTestLink} from './osm-test-links.js?v=osm-test-links-20261120';
-import {osmElementPageUrl} from './osm-element-page-url.js?v=element-link-20261122';
+import {osmElementPageUrl} from './osm-element-page-url.js?v=osm-production-only-20261219';
 import {attachSheetMotion} from './sheet-motion.js?v=tag-focus-scroll-only-20261121';
 import {attachEditorKeyboardLayout,attachNewTagKeyNext} from './editor-keyboard-layout.js?v=tag-key-next-20261122';
 import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-layout.js?v=ratio-centered-20261121';
 import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-20261219';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
-import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=copy-auth-error-under-action-20261121';
+import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
 import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@cf925736e1cd52363b09aef308ecf462730e9bcd/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=oauth-preview-20261206';
+import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=osm-production-only-20261219';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=ground-back-v2';
-import {hasOsmProductionToken,forgetOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=dual-callback-v1';
-import {sendOsmProductionTags} from './osm-production-write.js?v=environment-identity-v3';
-const osmTestOAuthReturn=finishOsmTestLogin();
+import {hasOsmProductionToken,forgetOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-production-only-20261219';
+import {sendOsmProductionTags} from './osm-production-write.js?v=osm-production-only-20261219';
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@cf925736e1cd52363b09aef308ecf462730e9bcd/komorebi3d/maps/object-placement.js';
@@ -118,7 +115,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   debugSvg.appendChild(text);
  }
 
- // JSON edit/confirm, with strictly isolated OSM development-server level test.
+ // JSON edit/confirm, for production OSM.
  let floorEditor=null;
  let editor=null,editorMotion=null,editorScrollGuard=null,editorPreviewGestures=null,editorKeyboardLayout=null,logoMappingEditor=null,previewActive=false;
  let refreshEditorPending=null,canCloseEditor=()=>true;
@@ -194,139 +191,21 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   titleWrap.append(title,subtitle);
   const header=document.createElement('div');
   header.className='komo-editor-header';
-  const copyButton=document.createElement('button');
-  copyButton.type='button';copyButton.textContent='テスト環境へコピー';
-  copyButton.className='komo-editor-copy';
   const closeIcon=document.createElement('button');
   closeIcon.type='button';closeIcon.className='komo-editor-close';
   closeIcon.textContent='×';closeIcon.setAttribute('aria-label','編集画面を閉じる');
   closeIcon.addEventListener('click',closeEditor);
-  header.append(titleWrap,copyButton,closeIcon);
-  const copyPane=document.createElement('section');
-  copyPane.hidden=true;
-  copyPane.className='komo-copy-pane';
-  copyPane.style.cssText='padding:10px;margin:8px 0;background:#edf4ee;border:1px solid #9db7a9;border-radius:9px;';
-  const copyInfo=document.createElement('p');
-  copyInfo.style.cssText='font-size:12px;margin:2px 0 9px;';
-  copyInfo.textContent='本番OSMから読み取り、元のタグと位置をテストサーバーへ新規コピーします。本番のデータは変更しません。コピー済みの場合は同じテストIDを再利用します。';
-  const copyPreview=document.createElement('pre');
-  copyPreview.hidden=true;
-  copyPreview.style.cssText='max-height:22vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;border-radius:6px;background:#fff;color:#173d2e;font:12px/1.5 ui-monospace,monospace;';
-  const copyStatus=document.createElement('p');
-  copyStatus.style.cssText='font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:#345849;';
+  header.append(titleWrap,closeIcon);
   const decorateStatus=(el)=>{
    el.classList.add('komo-osm-feedback');
    const update=()=>{
     const message=el.textContent.trim();
-    const isError=/^(?:読み込み失敗|テスト送信失敗|本番送信失敗|本番登録後の保存エラー|コピー作成エラー|コピー準備エラー|認証開始エラー|認証失敗|テストAPI HTTP)/.test(message);
+    const isError=/^(?:読み込み失敗|本番送信失敗|本番登録後の保存エラー|認証開始エラー|認証失敗)/.test(message);
     el.dataset.statusKind=isError?'error':'normal';
    };
    new MutationObserver(update).observe(el,{childList:true,characterData:true,subtree:true});
    update();
   };
-  decorateStatus(copyStatus);
-  const copyAuth=document.createElement('button');copyAuth.type='button';copyAuth.textContent='テスト環境へログイン';
-  const copyConsentLabel=document.createElement('label');
-  copyConsentLabel.style.cssText='display:block;margin:9px 0;font-size:12px;';
-  const copyConsent=document.createElement('input');copyConsent.type='checkbox';
-  copyConsentLabel.append(copyConsent,document.createTextNode(' この実在データをテスト環境へ複製することを確認した'));
-  const copyExecute=document.createElement('button');copyExecute.type='button';copyExecute.textContent='確認してコピーを作成';
-  const copyBtnStyle='padding:9px 10px;margin:4px 4px 4px 0;border-radius:7px;border:1px solid #91aca0;background:#fff;color:#163c30;font:700 12px system-ui;';
-  copyAuth.style.cssText=copyBtnStyle;
-  copyExecute.style.cssText=copyBtnStyle+'background:#236c56;color:white;';
-  copyExecute.disabled=false;
-  // Show actionable OAuth failures directly below the copy action, using
-  // the same red feedback treatment as a failed test-OSM submission.
-  const copyActionError=document.createElement('p');
-  copyActionError.className='komo-osm-feedback';
-  copyActionError.dataset.statusKind='error';
-  copyActionError.hidden=true;
-  copyActionError.setAttribute('role','alert');
-  const clearCopyActionError=()=>{copyActionError.hidden=true;copyActionError.textContent='';};
-  const copySuccess=document.createElement('div');
-  copySuccess.hidden=true;
-  // Same green palette as the selected Matsudo world button.
-  copySuccess.style.cssText='box-sizing:border-box;width:100%;margin:9px 0 0;padding:12px;border:1px solid #64956c;border-radius:9px;background:#d9ebd5;color:#31563b;font:13px/1.6 system-ui;overflow-wrap:anywhere;';
-  const copySuccessText=document.createElement('div');
-  copySuccessText.style.cssText='font-weight:700;white-space:pre-wrap;';
-  const copyResult=document.createElement('div');
-  copyResult.style.cssText='margin-top:7px;font-size:12px;';
-  copySuccess.append(copySuccessText,copyResult);
-  copyPane.append(copyInfo,copyPreview,copyStatus,copyAuth,copyConsentLabel,copyExecute,copyActionError,copySuccess);
-  const savedTestLink=getOsmTestLink(item.osmType,String(item.osmId));
-  let linkedTestTarget=savedTestLink;
-  let copySource=null,copyBusy=false,copyCreated=Boolean(savedTestLink);
-  if(savedTestLink){
-   copyButton.textContent='コピー済み';
-   copyStatus.textContent='テスト環境にコピー済みです。テストID '+savedTestLink.type+'/'+savedTestLink.id+' を再利用できます。';
-  }
-  const refreshCopyButtons=()=>{
-   copyButton.disabled=copyBusy;
-   copyAuth.textContent=hasOsmTestToken()?'テスト環境へ再ログイン':'テスト環境へログイン';
-   copyExecute.disabled=copyBusy||copyCreated;
-   copyExecute.style.opacity=copyExecute.disabled?'0.55':'1';
-  };
-  copyButton.addEventListener('click',async()=>{
-   if(copyBusy)return;
-   copyPane.hidden=!copyPane.hidden;
-   if(copyPane.hidden||copySource||copyCreated)return;
-   copyBusy=true;copyStatus.textContent='コピー元を本番OSMから読み取り中…';refreshCopyButtons();
-   try{
-    await osmTestOAuthReturn;
-    const source=await loadOsmCopySource(item.osmType,item.osmId);
-    copySource=source;
-    copyPreview.hidden=false;
-    copyPreview.textContent=JSON.stringify({
-     source:'本番OpenStreetMap（読み取り専用）',
-     type:source.type,id:source.id,name:source.tags.name||source.tags['name:ja']||item.name,
-     nodes:source.nodes,geometry:source.type==='way'?'輪郭ノードもコピー':'店舗ノード',
-     tags:source.tags
-    },null,2);
-    copyStatus.textContent='コピー元を確認してください。コピー先はテスト環境です。新しいIDが発行されます。';
-   }catch(e){copyStatus.textContent='コピー準備エラー: '+e.message;}
-   finally{copyBusy=false;refreshCopyButtons();if(copySource&&!copyCreated&&!hasOsmTestToken())copyStatus.textContent+='\n※ テストサイトにログイン済みでも、KomorebiからのOAuth認証は別途必要です。';}
-  });
-  copyAuth.addEventListener('click',async()=>{
-   clearCopyActionError();
-   if(loginBusy)return;loginBusy=true;
-   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){copyStatus.textContent='認証開始エラー: '+e.message;}finally{loginBusy=false;}
-  });
-  copyConsent.addEventListener('change',refreshCopyButtons);
-  copyExecute.addEventListener('click',async()=>{
-   if(copyBusy||copyCreated)return;
-   clearCopyActionError();
-   if(!copySource){copyStatus.textContent='まだコピー元を取得できていません。上の「テスト環境へコピー」を開き直して、コピー元データが表示されるか確認してください。';return;}
-   if(!hasOsmTestToken()){
-    copyActionError.textContent='Komorebi側のOAuth認証が未完了です。「テスト環境へログイン」を押して認証してください。';
-    copyActionError.hidden=false;
-    return;
-   }
-   if(!copyConsent.checked){copyStatus.textContent='コピー元の内容を確認して、実際にテスト環境へ複製するチェックを入れてください。';return;}
-   copyBusy=true;copyStatus.textContent='テストサーバーへコピー作成中…';refreshCopyButtons();
-   try{
-    const result=await createOsmTestCopy(copySource);
-    copyCreated=true;
-    const saved=saveOsmTestLink(item.osmType,String(item.osmId),result.type,result.id);
-    linkedTestTarget={type:result.type,id:String(result.id)};
-    testPrefetchPromise=null;testPrefetchResult=null;
-    copyButton.textContent='コピー済み';
-    copyStatus.textContent=saved?'':'※ IDの端末保存に失敗しました。今回のIDを控えてください。';
-    copySuccessText.textContent='✅ コピー完了！\nテスト用 '+result.type+'/'+result.id+'\nchangeset '+result.changesetId;
-    copySuccess.hidden=false;
-    const anchor=document.createElement('a');anchor.href=result.url;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.textContent='テスト環境でコピーを見る';
-    copyResult.appendChild(anchor);
-    // The existing level edit panel can use this new ID immediately.
-    targetType.value=result.type;targetId.value=result.id;
-    loaded=null;testDetails.hidden=true;syncTestControls();
-    testTags=null;testDraft=null;
-    preloadTestOsm();
-    await setSource('test');
-   }catch(e){copySuccess.hidden=true;copyStatus.textContent='コピー作成エラー: '+e.message;}
-   finally{copyBusy=false;refreshCopyButtons();}
-  });
-  const note=document.createElement('p');
-  note.className='komo-status';
-  note.textContent='本番OSM・テストOSMのタグを追加・変更できます。送信先を確認してください。';
   const metadata=document.createElement('p');
   metadata.textContent='OSM '+item.osmType+'/'+item.osmId+' ／ version: '+(item.osmVersion??'未取得');
   metadata.style.cssText='font-size:11px;color:#587166;margin:4px 0;';
@@ -397,7 +276,6 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    productionSend.textContent=productionBusy?'送信中…':productionSent?'送信済み':'本番OSMへ送信';
    productionSend.style.opacity=productionSend.disabled?'.5':'1';
    back.disabled=productionBusy;
-   copyButton.disabled=productionBusy;
    for(const button of reviewStorageCheck.section.querySelectorAll('button'))button.disabled=productionBusy;
   };
   productionLogin.addEventListener('click',async()=>{
@@ -439,176 +317,15 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   });
   productionAuthPane.append(productionLogin,productionLogout,productionAuthStatus,productionSend,productionStatus);
   review.appendChild(productionAuthPane);
-  // Only the linked TEST element can be sent, regardless of its tags or kind.
-  const testPane=document.createElement('div');
-  testPane.hidden=true;
-  testPane.style.cssText='margin-top:12px;border-top:1px solid #b4c9bb;padding-top:12px;';
-  const testHeading=document.createElement('strong');testHeading.textContent='OSMテストサーバーへ送信（本番には送信しません）';
-  const testHelp=document.createElement('p');
-  testHelp.textContent='編集中のテストOSM要素に、確認したタグ変更を送信します。本番OSMには送信しません。';
-  testHelp.style.cssText='font-size:12px;color:#4e655b;';
-  const testField=(captionText,placeholder,value='')=>{
-   const wrap=document.createElement('label');wrap.style.cssText='display:block;font-size:12px;font-weight:700;margin:8px 0;';
-   const label=document.createElement('span');label.textContent=captionText;label.style.display='block';
-   const input=document.createElement('input');input.value=value;input.placeholder=placeholder;input.style.cssText=inputStyle;
-   wrap.append(label,input);testPane.appendChild(wrap);return input;
-  };
-  const oauth=makeButton('テスト環境にログイン');
-  const logout=makeButton('認証を解除');
-  const targetType=document.createElement('select');targetType.style.cssText=inputStyle;
-  for(const type of ['node','way','relation']){const option=document.createElement('option');option.value=type;option.textContent=type;targetType.appendChild(option);}
-  const typeLabel=document.createElement('label');typeLabel.style.cssText='display:block;font-size:12px;font-weight:700;margin:8px 0;';typeLabel.textContent='テスト対象の要素種別';
-  typeLabel.appendChild(targetType);
-  const targetId=testField('テストサーバーの要素ID','4365808698 または node/4365808698',savedTestLink?.id||'');
-  if(savedTestLink)targetType.value=savedTestLink.type;
-  targetType.disabled=true;targetId.readOnly=true;
-  const loadTarget=makeButton('テスト対象を読み込む');
-  const testDetails=document.createElement('pre');
-  testDetails.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace;background:#e8f0eb;border-radius:7px;padding:8px;';
-  testDetails.hidden=true;
-  // Optional changeset source; never add it to OSM building/shop element tags.
-  const changesetSourceLabel=document.createElement('label');
-  changesetSourceLabel.style.cssText='display:block;margin:10px 0;font-size:12px;font-weight:700;';
-  changesetSourceLabel.textContent='変更セットのsource（任意）';
-  const changesetSourceSelect=document.createElement('select');
-  changesetSourceSelect.style.cssText=inputStyle;
-  for(const [value,label] of [
-   ['','指定しない'],
-   ['survey','現地調査（survey）'],
-   ['local knowledge','現地知識（local knowledge）'],
-   ['other','その他（自由入力）']
-  ]){
-   const option=document.createElement('option');option.value=value;option.textContent=label;
-   changesetSourceSelect.appendChild(option);
-  }
-  changesetSourceLabel.appendChild(changesetSourceSelect);
-  const changesetSourceOtherLabel=document.createElement('label');
-  changesetSourceOtherLabel.style.cssText='display:block;margin:8px 0;font-size:12px;font-weight:700;';
-  changesetSourceOtherLabel.textContent='sourceの値';
-  const changesetSourceOther=document.createElement('input');
-  changesetSourceOther.type='text';changesetSourceOther.placeholder='sourceを自由入力';
-  changesetSourceOther.style.cssText=inputStyle;
-  changesetSourceOtherLabel.appendChild(changesetSourceOther);
-  changesetSourceOtherLabel.hidden=true;
-  changesetSourceSelect.addEventListener('change',()=>{
-   changesetSourceOtherLabel.hidden=changesetSourceSelect.value!=='other';
-  });
-  const selectedChangesetSource=()=>changesetSourceSelect.value==='other'
-   ?changesetSourceOther.value.trim():changesetSourceSelect.value;
-  const consentLabel=document.createElement('label');consentLabel.style.cssText='display:block;margin-top:10px;font-size:12px;';
-  const consent=document.createElement('input');consent.type='checkbox';
-  consentLabel.append(consent,document.createTextNode(' テストサーバーの対象要素を実際に更新することを確認した'));
-  const send=makeButton('テストサーバーへ送信',true);
-  send.disabled=true;
-  send.className='komo-action';
-  const sendHint=document.createElement('p');
-  sendHint.className='komo-status';
-  sendHint.setAttribute('role','status');
-  sendHint.textContent='送信条件を確認してください。';
-  const testStatus=document.createElement('p');
-  testStatus.setAttribute('role','status');
-  testStatus.setAttribute('aria-live','polite');
-  decorateStatus(testStatus);
-  let loaded=null,busy=false,sending=false,sent=false,loginBusy=false;
-  canCloseEditor=()=>!copyBusy&&!productionBusy&&!busy&&!loginBusy;
-  const getSendBlockers=()=>{
-   const reasons=[];
-   if(busy)reasons.push(sending?'送信中です。':'テスト対象の読み込み中です。');
-   if(!hasOsmTestToken())reasons.push('テスト環境にログインしてください。');
-   if(!pending||!Object.keys(pending.changes).length)reasons.push('変更されたタグがありません。');
-   if(!loaded)reasons.push('「テスト対象を読み込む」を押してください。');
-   if(!consent.checked)reasons.push('送信前の確認にチェックしてください。');
-   return reasons;
-  };
-  const syncTestControls=()=>{
-   oauth.textContent=hasOsmTestToken()?'再認証する':'テスト環境にログイン';
-   const reasons=getSendBlockers();
-   send.disabled=sent||reasons.length>0;
-   send.style.opacity=send.disabled?'.5':'1';
-   send.style.filter=send.disabled?'grayscale(1)':'';
-   send.textContent=sending?'送信中…':sent?'送信済み':'テストサーバーへ送信';
-   sendHint.textContent=sending?'テストサーバーへ送信中です。再度押さないでください。':sent?'送信完了。結果を下に表示しています。':reasons.length?'送信できない理由：\n'+reasons.join('\n'):'送信できます。対象と変更内容を確認してください。';
-   sendHint.style.whiteSpace='pre-wrap';
-   loadTarget.disabled=busy||sent;
-   targetType.disabled=true;
-   targetId.readOnly=true;
-   consent.disabled=busy||sent;
-   oauth.disabled=busy;
-   logout.disabled=busy;
-  };
-  oauth.addEventListener('click',async()=>{
-   if(loginBusy)return;loginBusy=true;
-   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){testStatus.textContent='認証開始エラー: '+e.message;}finally{loginBusy=false;}
-  });
-  logout.addEventListener('click',()=>{forgetOsmTestToken();testStatus.textContent='テスト用認証を解除しました。';syncTestControls();});
-  async function loadTest(){
-   if(busy||sent)return;
-   busy=true;loaded=null;consent.checked=false;testDetails.hidden=true;syncTestControls();
-   testStatus.textContent='テスト対象を読み込み中…';
-   try{
-    await osmTestOAuthReturn;
-    if(!pending||!linkedTestTarget)throw Error('先にテストOSMの編集内容を確認してください。');
-    const data=await getOsmTestElement(linkedTestTarget.type,linkedTestTarget.id);
-    if(data.type!==pending.osm.type||data.id!==pending.osm.id||String(data.version)!==String(pending.osm.version)){
-     testPrefetchPromise=null;testPrefetchResult=null;testDraft=null;testReady=false;
-     throw Error('テストOSMのversionが変更されました。編集に戻って最新タグを確認してください。');
-    }
-    targetType.value=data.type;targetId.value=data.id;
-    loaded=data;
-    testDetails.hidden=false;
-    testDetails.textContent=JSON.stringify({server:OSM_TEST_ORIGIN,type:data.type,id:data.id,version:data.version,name:data.tags.name||data.tags['name:ja']||'名称なし',changes:pending.changes,tags:pending.tags},null,2);
-    testStatus.textContent='テスト対象を確認してください。名前が想定と異なる場合は送信しないでください。';
-   }catch(e){testStatus.textContent='読み込み失敗: '+e.message;}
-   finally{busy=false;syncTestControls();}
-  }
-  loadTarget.addEventListener('click',loadTest);
-  targetType.addEventListener('change',()=>{loaded=null;testDetails.hidden=true;syncTestControls();});
-  targetId.addEventListener('input',()=>{loaded=null;testDetails.hidden=true;syncTestControls();});
-  consent.addEventListener('change',syncTestControls);
-  send.addEventListener('click',async()=>{
-   const reasons=getSendBlockers();
-   if(sent||reasons.length){syncTestControls();return;}
-   busy=true;sending=true;syncTestControls();testStatus.textContent='テストサーバーへ送信中…';
-   try{
-    const result=await sendOsmTestTags(loaded,pending,selectedChangesetSource());
-    sent=true;loaded=null;consent.checked=false;
-    // After an actual test write, discard the old snapshot and refresh silently.
-    testPrefetchPromise=null;testPrefetchResult=null;
-    testTags=null;testDraft=null;testReady=false;
-    preloadTestOsm();
-    testStatus.textContent='テスト送信成功！ changeset: '+result.changesetId+' / 新version: '+result.newVersion;
-    const resultLink=document.createElement('a');resultLink.href=result.elementUrl;resultLink.target='_blank';resultLink.rel='noopener noreferrer';resultLink.textContent='テスト環境で更新された要素を見る';
-    testStatus.append(document.createTextNode('\n'),resultLink);
-    loaded=null;consent.checked=false;
-   }catch(e){
-    if(sent)testStatus.textContent='テスト送信成功後の画面更新エラー: '+e.message+'。再送信せずテストOSMで確認してください。';
-    else{loaded=null;consent.checked=false;testDetails.hidden=true;testStatus.textContent='テスト送信失敗: '+e.message+'。本番OSMへの送信は行っていません。再送信前にテスト対象を読み直してください。';}
-   }
-   finally{busy=false;sending=false;syncTestControls();}
-  });
-  testPane.append(testHeading,testHelp,oauth,logout,typeLabel,targetId.parentElement,loadTarget,testDetails,changesetSourceLabel,changesetSourceOtherLabel,consentLabel,send,sendHint,testStatus);
-  review.appendChild(testPane);
 
   const confirm=makeButton('変更内容を確認',true),back=makeButton('編集に戻る');
   confirm.className='komo-action';back.className='komo-action komo-action-secondary';
   confirm.hidden=true;
-  let activeSource='production',testTags=null,testVersion=null,testDraft=restore?.testDraft??null,
-   productionDraft=restore?.productionDraft??initial,testReady=false,sourceRequest=0;
-  // Only an in-memory cache scoped to this editor. Fetched tags never enter localStorage.
-  let testPrefetchPromise=null,testPrefetchResult=null;
-  function preloadTestOsm(){
-   if(!linkedTestTarget)return null;
-   if(!testPrefetchPromise){
-    const target={...linkedTestTarget};
-    const task=osmTestOAuthReturn.then(()=>getOsmTestElement(target.type,target.id))
-     .then(data=>({data}),error=>({error}));
-    testPrefetchPromise=task;
-    task.then(result=>{if(testPrefetchPromise===task)testPrefetchResult=result;});
-   }
-   return testPrefetchPromise;
-  }
+  const activeSource='production';
+  let productionDraft=restore?.productionDraft??initial,loginBusy=false;
+  canCloseEditor=()=>!productionBusy&&!loginBusy;
   // Only production OSM tags from the NEW Geofabrik map can be pending.
-  // A test OSM copy or an unsaved draft must never acquire this warning.
+  // An unsaved draft must never acquire this warning.
   function refreshPendingTags(){
    let entry=null;
    if(mapSource==='new'&&activeSource==='production'){
@@ -618,20 +335,6 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    syncPendingTagRows(rows,{entry,mapSource,dataSource:activeSource});
   }
   refreshEditorPending=refreshPendingTags;
-  const sourceRow=document.createElement('div');
-  sourceRow.style.cssText='display:flex;align-items:center;gap:10px;margin:13px 0;';
-  const sourceHeading=document.createElement('strong');sourceHeading.textContent='表示データ';
-  sourceHeading.style.cssText='flex:none;font:700 13px system-ui;';
-  const sourceSwitch=document.createElement('div');sourceSwitch.className='komo-source-switch';
-  sourceSwitch.setAttribute('role','group');sourceSwitch.setAttribute('aria-label','表示するOSMデータ');
-  const sourceButtons={};
-  for(const [id,label] of [['production','本番OSM'],['test','テストOSM']]){
-   const button=document.createElement('button');button.type='button';
-   button.textContent=label;button.setAttribute('aria-pressed','false');
-   button.addEventListener('click',()=>setSource(id));
-   sourceButtons[id]=button;sourceSwitch.appendChild(button);
-  }
-  sourceRow.append(sourceHeading,sourceSwitch);
   const sourceStatus=document.createElement('p');sourceStatus.className='komo-status';
   sourceStatus.setAttribute('role','status');
   const osmPageLink=document.createElement('a');
@@ -640,13 +343,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   osmPageLink.style.cssText='display:inline-flex;align-items:center;min-height:36px;margin:0 0 6px;padding:5px 9px;border:1px solid #76988a;border-radius:8px;color:#a6efff;font:700 13px system-ui;text-decoration:underline;';
   osmPageLink.hidden=true;
   const refreshOsmPageLink=()=>{
-   const href=osmElementPageUrl(activeSource,
-    {type:item.osmType,id:item.osmId},linkedTestTarget);
+   const href=osmElementPageUrl(activeSource,{type:item.osmType,id:item.osmId});
    osmPageLink.hidden=!href;
    if(href)osmPageLink.href=href;
    else osmPageLink.removeAttribute('href');
-   osmPageLink.textContent=activeSource==='test'
-    ?'テストOSMのページを見る ↗':'本番OSMのページを見る ↗';
+   osmPageLink.textContent='本番OSMのページを見る ↗';
   };
   const captureRows=()=>[...rows.children]
    .filter(row=>row.classList.contains('komo-tag-row')).map(row=>({
@@ -665,9 +366,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      originalTags:{...baseTags}},
     ownerKey:originalOwnerKey??displayedSelection().key,
     screen,mapSource,activeSource,view:review.hidden?'edit':'review',
-    rows:captureRows(),productionDraft:activeSource==='production'?captureDraft():productionDraft,
-    testDraft:activeSource==='test'&&testReady?captureDraft():testDraft,
-    scrollTop:form.scrollTop,copyPaneOpen:!copyPane.hidden
+    rows:captureRows(),productionDraft:captureDraft(),
+    scrollTop:form.scrollTop
    }});
   }
   const captureDraft=()=>{
@@ -680,7 +380,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    return values;
   };
   const isEdited=()=>{
-   const reference=activeSource==='production'?baseTags:(testReady?testTags:null);
+   const reference=baseTags;
    return reference!==null&&hasOsmTagChanges(reference,captureDraft());
   };
   let floorDraft=null;
@@ -689,7 +389,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const tags=captureDraft();
    // An unfinished name/value pair must not be applied to the preview.
    // Preserve any previously existing value until the replacement is complete.
-   const original=activeSource==='test'?(testTags||baseTags):baseTags;
+   const original=baseTags;
    for(const row of rows.children){
     const key=row.children[0]?.value.trim()||'';
     if(!key)continue;
@@ -716,63 +416,15 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    if(editable)emitPreviewDraft();
   };
   async function setSource(source){
-   if(source!=='production'&&source!=='test')return;
-   if(busy||productionBusy)return;
-   if(!review.hidden)back.click();
-   if(activeSource==='test'&&testReady)testDraft=captureDraft();
-   if(activeSource==='production'&&rows.children.length)productionDraft=captureDraft();
-   activeSource=source;
+   if(source!=='production'||productionBusy)return;
    refreshOsmPageLink();
-   // Pending highlights must belong to the chosen source, not the previous one.
-   syncPendingTagRows(rows,{pending:null,mapSource,dataSource:activeSource});
-   const request=++sourceRequest;
-   for(const [name,button] of Object.entries(sourceButtons))
-    button.setAttribute('aria-pressed',String(name===source));
-   if(source==='production'){
-    // Use the already loaded game-map tags; do not clear or fetch them.
-    tagOrderRules=cachedTagOrderRules;
-    testReady=false;
-    renderTags(productionDraft??baseTags,true);
-    sourceStatus.textContent='地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
-    return;
-   }
-   sourceStatus.textContent='タグ表示順を読み込み中…';
-   tagOrderRules=await tagOrderPromise;
-   if(request!==sourceRequest||editor!==mask)return;
-   if(!linkedTestTarget){
-    testReady=false;renderTags({},false);
-    sourceStatus.textContent='テストOSMにコピーがまだありません。右上の「テスト環境へコピー」で複製してください。';
-    return;
-   }
-   // An earlier transient prefetch failure must not block a fresh user retry.
-   if(testPrefetchResult?.error){testPrefetchPromise=null;testPrefetchResult=null;}
-   // Switch to a prefetched test copy without flashing an empty tag list.
-   const ready=testPrefetchResult?.data?testPrefetchResult:null;
-   if(!ready){
-    testReady=false;renderTags({},false);
-    sourceStatus.textContent='テストOSMから実際のタグを読み込み中…';
-   }
-   const result=ready??await preloadTestOsm();
-   if(request!==sourceRequest||editor!==mask)return;
-   if(result?.error){
-    testReady=false;renderTags({},false);
-    sourceStatus.textContent='テストOSMの読み込み失敗：'+String(result.error.message||result.error)+'。本番OSMのタグは代わりに表示しません。';
-    return;
-   }
-   const data=result.data;
-   testTags={...data.tags};testVersion=data.version;
-   testReady=true;
-   renderTags(testDraft??testTags,true);
-   sourceStatus.textContent='テストOSM '+data.type+'/'+data.id+' を表示中。タグの追加・変更を送信できます。';
+   tagOrderRules=cachedTagOrderRules;
+   renderTags(productionDraft??baseTags,true);
+   sourceStatus.textContent='地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
   }
   function collect(){
-   if(activeSource==='test'&&(!testReady||!testTags||!linkedTestTarget))
-    throw Error('テストOSMのタグを読み込んでから編集してください。');
-   const isProduction=activeSource==='production';
-   const osm=isProduction?
-    {type:item.osmType,id:item.osmId,version:productionVersion}:
-    {type:linkedTestTarget.type,id:linkedTestTarget.id,version:testVersion};
-   const originalTags={...(isProduction?baseTags:testTags)};
+   const osm={type:item.osmType,id:item.osmId,version:productionVersion};
+   const originalTags={...baseTags};
    return {...buildOsmTagReview({
     osm,originalTags,
     rows:[...rows.children].map(row=>({key:row.children[0].value,value:row.children[1].value}))
@@ -802,49 +454,38 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     pending=collect();error.textContent='';
     json.textContent=JSON.stringify({osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
     rows.hidden=true;add.hidden=true;tagsHeader.hidden=true;review.hidden=false;
-    sourceRow.hidden=true;sourceStatus.hidden=true;osmPageLink.hidden=true;note.hidden=true;
-    // The production-side review cannot display test-server sending controls.
-    const isTestReview=activeSource==='test';
-    productionReviewNotice.hidden=isTestReview;
-    productionAuthPane.hidden=isTestReview;
-    if(!isTestReview){
+    sourceStatus.hidden=true;osmPageLink.hidden=true;
+    productionReviewNotice.hidden=false;
+    productionAuthPane.hidden=false;
+    {
      productionSent=false;
      productionReviewNotice.textContent='確認した変更内容を本番OSMに送信できます。まだ送信していません。';
      productionStatus.textContent=!Object.keys(pending.changes).length?'変更されたタグがありません。':!(/^[1-9]\d*$/.test(String(pending.osm.version??'')))?'OSM versionが取得できていません。':'';
      syncProductionAuth();
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
-    reviewStorageCheck.section.hidden=isTestReview;
+    reviewStorageCheck.section.hidden=false;
     reviewStorageCheck.clearStatus();
-    testPane.hidden=!isTestReview;
-    if(isTestReview){
-     if(!busy){sent=false;loaded=null;consent.checked=false;testDetails.hidden=true;}
-     targetType.value=linkedTestTarget.type;targetId.value=linkedTestTarget.id;
-     testStatus.textContent=Object.keys(pending.changes).length?'準備OK：'+Object.keys(pending.changes).length+'件のタグ変更。認証後、テスト対象を読み込んでください。':'変更されたタグがありません。';
-     osmTestOAuthReturn.then(()=>{const authError=consumeOsmTestAuthError();if(authError)testStatus.textContent='認証失敗: '+authError;syncTestControls();});
-     syncTestControls();
-    }
+    
     controls.replaceChildren(back);
    }catch(e){error.textContent=e.message;}
   });
   back.addEventListener('click',()=>{
-   if(busy||productionBusy)return;
+   if(productionBusy)return;
    const refreshProduction=activeSource==='production'&&productionSent;
    pending=null;rows.hidden=false;tagsHeader.hidden=false;review.hidden=true;
-   sourceRow.hidden=false;sourceStatus.hidden=false;refreshOsmPageLink();note.hidden=false;
+   sourceStatus.hidden=false;refreshOsmPageLink();
    productionReviewNotice.hidden=true;
    productionAuthPane.hidden=true;
    reviewStorageCheck.section.hidden=true;
    reviewStorageCheck.clearStatus();
    controls.replaceChildren(confirm);
-   add.hidden=activeSource==='test'&&!testReady;
+   add.hidden=false;
    updateConfirm();
    if(refreshProduction){
     productionSent=false;metadata.textContent='OSM '+item.osmType+'/'+item.osmId+' ／ version: '+productionVersion;
     renderTags(baseTags,true);
    }
-   // After sending to test OSM, reload its fresh tags when review is dismissed.
-   if(activeSource==='test'&&!testReady&&linkedTestTarget)void setSource('test');
   });
   form.addEventListener('submit',event=>event.preventDefault());
   mask.addEventListener('pointerdown',event=>event.stopPropagation());
@@ -852,13 +493,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   controls.append(confirm);
   metadata.style.color='#9bb5a8';
   metadata.style.margin='5px 0 10px';
-  form.append(header,copyPane,sourceRow,osmPageLink,sourceStatus,metadata,tagsHeader,rows,add,review,error,controls);
+  form.append(header,osmPageLink,sourceStatus,metadata,tagsHeader,rows,add,review,error,controls);
   // Independent of OSM draft, review and production submission.
   logoMappingEditor=attachLogoMappingEditor(form,item);
   applyBuildingTagEditorTheme(form);
   applyPendingTagVisualStyle(form); // Same approved yellow design as the mock.
-  // Use actual test data when an element has already been copied; never
-  // mislabel local production tags as test data.
   form.style.zIndex='2';
   mask.append(previewTouch,form);host.appendChild(mask);editor=mask;
   editorKeyboardLayout=attachEditorKeyboardLayout({host,mask,sheet:form});
@@ -902,7 +541,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     const fixed=[handle,header,toggle].map(el=>[el,el.style.flexShrink]);
     toggle.onclick=()=>{
      const show=floorRoot.hidden;
-     if(show&&(busy||productionBusy||copyBusy||loginBusy))return;
+     if(show&&(productionBusy||loginBusy))return;
      tagContent.hidden=show;
      form.style.display=show?'flex':originalDisplay;
      form.style.flexDirection=show?'column':originalDirection;
@@ -919,10 +558,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    // Apply the original row list as-is, including incomplete new tag names
    // and empty values. Never auto-confirm or send the restored draft.
    void (async()=>{
-    const source=restore.activeSource==='test'?'test':'production';
+    const source='production';
     await setSource(source);
     if(editor!==mask)return;
-    const canEdit=source==='production'||testReady;
+    const canEdit=true;
     if(Array.isArray(restore.rows)&&restore.rows.length<=200){
      rows.replaceChildren();
      for(const row of restore.rows){
@@ -932,14 +571,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      updateConfirm();
      if(canEdit)emitPreviewDraft();
     }
-    if(!canEdit)error.textContent='テストOSMの読み込みに失敗しました。入力済みタグは読み取り専用で表示しています。送信せず、読み込みを確認してください。';
-    if(restore.copyPaneOpen&&copyPane.hidden)copyButton.click();
     if(restore.view==='review'&&canEdit)confirm.click();
     if(Number.isFinite(restore.scrollTop))form.scrollTop=restore.scrollTop;
    })().catch(error=>console.warn('OAuth編集画面復元失敗',error));
   }else setSource('production');
-  // Prepare the test view in the background; do not change the visible source.
-  if(linkedTestTarget)preloadTestOsm();
  }
  // Add only newly completed feature labels; preserve the existing HTML
  // cards and their OSM editing callbacks between progressive display batches.

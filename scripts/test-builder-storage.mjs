@@ -25,7 +25,7 @@ console.log('Builder settings and OSM storage PASS');
 
 const envSource=readFileSync('komorebi3d/maps/osm-environments.js','utf8');
 const oauthSource=readFileSync('komorebi3d/maps/osm-oauth.js','utf8');
-const {OSM_TEST,OSM_PRODUCTION,OSM_CALLBACK_URLS}=await import('data:text/javascript;base64,'+Buffer.from(envSource).toString('base64'));
+const {OSM_PRODUCTION,OSM_CALLBACK_URLS}=await import('data:text/javascript;base64,'+Buffer.from(envSource).toString('base64'));
 const {createOsmOAuth}=await import('data:text/javascript;base64,'+Buffer.from(oauthSource).toString('base64'));
 const authStore=new Map();globalThis.sessionStorage={getItem:k=>authStore.get(k)??null,setItem:(k,v)=>authStore.set(k,v),removeItem:k=>authStore.delete(k)};
 let assigned='',tokenRequests=0;
@@ -33,7 +33,7 @@ const page=(href)=>{globalThis.location={href,search:new URL(href).search,origin
 globalThis.history={replaceState(){}};
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async(url,options)=>{tokenRequests++;assert.equal(options.body.get('redirect_uri'),location.href.split('?')[0]);return {ok:true,json:async()=>({access_token:'mock-token',scope:'write_api'})};};
-for(const env of [OSM_TEST,OSM_PRODUCTION]){
+for(const env of [OSM_PRODUCTION]){
  const auth=createOsmOAuth(env,{loadClientId:async()=> 'mock-client',configError:'config',loginRequiredError:'login'});
  for(const uri of OSM_CALLBACK_URLS){
   page(uri+'?debug=1#view');assigned='';
@@ -56,13 +56,11 @@ globalThis.fetch=oldFetch;
 console.log('Builder and Play OAuth callback allowlist / PKCE / state isolation PASS');
 
 // Real ESM imports, preserving query-string identities, not independent source mocks.
-const apiModule=await import('../komorebi3d/maps/osm-api.js?v=environment-identity-v3');
-const envModule=await import('../komorebi3d/maps/osm-environments.js?v=dual-callback-v1');
-assert.doesNotThrow(()=>apiModule.createOsmApi(envModule.OSM_TEST));
+const apiModule=await import('../komorebi3d/maps/osm-api.js?v=osm-production-only-20261219');
+const envModule=await import('../komorebi3d/maps/osm-environments.js?v=osm-production-only-20261219');
 assert.doesNotThrow(()=>apiModule.createOsmApi(envModule.OSM_PRODUCTION));
 assert.throws(()=>apiModule.createOsmApi({...envModule.OSM_PRODUCTION}),/環境設定/);
-await import('../komorebi3d/maps/osm-test-api.js?v=environment-identity-v3');
-await import('../komorebi3d/maps/osm-production-write.js?v=environment-identity-v3');
+await import('../komorebi3d/maps/osm-production-write.js?v=osm-production-only-20261219');
 console.log('Actual OSM transport/auth module identity PASS');
 
 for(const tenantFacades of ['off','logo','all']){assert(saveBuilderSettings({...defaults,tenantFacades}));assert.equal(restoreBuilderSettings(defaults).tenantFacades,'off');assert(!Object.hasOwn(JSON.parse(localStorage.getItem('komorebi-builder-test-settings-v1')),'tenantFacades'));}

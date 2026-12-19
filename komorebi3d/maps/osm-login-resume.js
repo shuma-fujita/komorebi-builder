@@ -6,7 +6,7 @@ const getStore=()=>{try{return sessionStorage;}catch(_){return null;}};
 
 export function saveOsmLoginResume({environment,state,game,editor},now=Date.now()){
  const storage=getStore();
- if(!storage||!['test','production'].includes(environment)||
+ if(!storage||environment!=='production'||
   typeof state!=='string'||!/^[a-zA-Z0-9_-]{16,}$/.test(state)||
   !game||!editor)return false;
  try{
@@ -28,7 +28,7 @@ export function consumeOsmLoginResume(search,now=Date.now()){
  try{saved=JSON.parse(storage.getItem(KEY)||'null');}
  catch(_){saved=null;}
  try{storage.removeItem(KEY);}catch(_){}
- if(!saved||saved.version!==1||!['test','production'].includes(saved.environment)||
+ if(!saved||saved.version!==1||saved.environment!=='production'||
   typeof saved.state!=='string'||params.get('state')!==saved.state||
   !Number.isFinite(saved.createdAt)||now<saved.createdAt||now-saved.createdAt>TTL_MS||
   !saved.game||!saved.editor)return null;

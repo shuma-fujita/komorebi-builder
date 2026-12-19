@@ -24,29 +24,9 @@ export function applyBuildingTagEditorTheme(form){
  .komo-tags-sheet .komo-editor-heading{flex:1;min-width:0;}
  .komo-tags-sheet .komo-editor-heading h3{font-size:20px;line-height:1.3;margin:0;font-weight:800;overflow-wrap:anywhere;}
  .komo-tags-sheet .komo-editor-subtitle{font-size:12px;color:#a7c9ba;margin:3px 0 0;}
- .komo-tags-sheet .komo-editor-copy{
-  flex:none;max-width:43%;min-height:40px;border-radius:12px;
-  background:rgba(240,91,197,.11)!important;color:#ffb8e6!important;
-  border:1.5px solid #f590db!important;
-  box-shadow:inset 0 0 12px #f590db24,0 0 9px #f590db55;
-  font:700 11px/1.35 system-ui!important;padding:7px 8px!important;
- }
  .komo-tags-sheet .komo-editor-close{
   flex:none;width:35px;height:35px;border:0;border-radius:50%;
   background:#ffffff18;color:#e4f1e9;font:300 23px/1 system-ui;
- }
- .komo-tags-sheet .komo-source-switch{
-  display:grid;grid-template-columns:1fr 1fr;gap:3px;
-  background:#11241e;border:1px solid #76988a;border-radius:12px;padding:3px;
-  flex:1;min-width:0;
- }
- .komo-tags-sheet .komo-source-switch button{
-  border:0;border-radius:9px;background:transparent;color:#c2d4cd;
-  min-height:38px;font:700 13px system-ui;white-space:nowrap;
- }
- .komo-tags-sheet .komo-source-switch button[aria-pressed="true"]{
-  background:linear-gradient(120deg,#a8ee7f,#c1ff9b);color:#092312;
-  box-shadow:0 0 12px #a8ee7f66;
  }
  .komo-tags-sheet .komo-tag-row{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)!important;
@@ -85,14 +65,7 @@ export function applyBuildingTagEditorTheme(form){
   font:800 14px system-ui!important;}
  .komo-tags-sheet .komo-action:disabled{opacity:.5;}
  .komo-tags-sheet .komo-action-secondary{background:transparent!important;color:#c5ead6!important;border:1px solid #668978!important;}
- .komo-tags-sheet .komo-copy-pane{
-  background:#15332a!important;border:1px solid #5a9c78!important;color:#e2faec!important;
- }
- .komo-tags-sheet .komo-copy-pane input{color:#133323;}
- .komo-tags-sheet .komo-copy-pane p,.komo-tags-sheet .komo-copy-pane label{color:#e2faec!important;}
- .komo-tags-sheet .komo-copy-pane pre{color:#143323!important;}
- .komo-tags-sheet .komo-copy-pane a{color:#a6efff!important;}
- /* Error feedback must win over the light-text !important rules in copy/review panels. */
+ /* Error feedback must win over the light-text !important rules in review panels. */
  .komo-tags-sheet .komo-osm-feedback{
   box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;
   font:13px/1.6 system-ui!important;

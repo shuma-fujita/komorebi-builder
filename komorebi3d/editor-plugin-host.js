@@ -1,9 +1,9 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=floor-live-preview-20261219';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=floor-header-clean-20261219';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=osm-production-only-20261219';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=node-to-way-20261219';
 export {oauthLoginResume};
-import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=oauth-preview-20261206';
+import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=osm-production-only-20261219';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
 import {recordConfirmedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@cf925736e1cd52363b09aef308ecf462730e9bcd/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=saved-overlay-v1';

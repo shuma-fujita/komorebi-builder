@@ -33,14 +33,11 @@ jobs:
       - run: node scripts/test-floor-scroll-guard.mjs
       - name: Prepare public artifact
         env:
-          OSM_TEST_CLIENT_ID: ${{ secrets.OSM_TEST_CLIENT_ID }}
           OSM_PRODUCTION_CLIENT_ID: ${{ secrets.OSM_PRODUCTION_CLIENT_ID }}
         run: |
           mkdir -p _site
           cp -a komorebi3d index.html .nojekyll _site/
-          node scripts/write-osm-test-oauth-config.mjs _site/komorebi3d/maps/osm-test-client-config.js
           node scripts/write-osm-production-oauth-config.mjs _site/komorebi3d/maps/osm-production-client-config.js
-          node --input-type=module --check < _site/komorebi3d/maps/osm-test-client-config.js
           node --input-type=module --check < _site/komorebi3d/maps/osm-production-client-config.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

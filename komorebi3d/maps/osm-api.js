@@ -1,11 +1,11 @@
 // Shared transport and changeset lifecycle. PROD writes require explicit internal opt-in.
-import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=dual-callback-v1';
+import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-20261219';
 import {makeChangesetXml} from './osm-xml.js?v=step1e-20261126';
 export function createOsmApi(environment,{enableProductionWrites=false}={}){
- if(environment!==OSM_TEST&&environment!==OSM_PRODUCTION)throw Error('OSM API環境設定が不正です。');
+ if(environment!==OSM_PRODUCTION)throw Error('OSM API環境設定が不正です。');
  const api=environment.apiOrigin+'/api/0.6';
  function url(path){
-  if(!/^\/(?:node|way|relation)\/[1-9]\d*(?:\/full)?$|^\/changeset\/(?:create|[1-9]\d*\/(?:close|upload))$/.test(path))throw Error('OSM APIパスが不正です。');
+  if(!/^\/(?:node|way|relation)\/[1-9]\d*(?:\/full)?$|^\/changeset\/(?:create|[1-9]\d*\/close)$/.test(path))throw Error('OSM APIパスが不正です。');
   return api+path;
  }
  async function read(path,errorMessage){
@@ -13,8 +13,8 @@ export function createOsmApi(environment,{enableProductionWrites=false}={}){
   if(!response.ok){const error=Error(errorMessage(response.status));error.status=response.status;throw error;}
   return response.text();
  }
- async function write(path,body,token,{method='PUT',errorPrefix=environment===OSM_TEST?'テストAPI HTTP ':'本番API HTTP '}={}){
-  if(environment!==OSM_TEST&&!enableProductionWrites)throw Error('本番OSMへの書き込みは無効です。');
+ async function write(path,body,token,{method='PUT',errorPrefix='本番API HTTP '}={}){
+  if(!enableProductionWrites)throw Error('本番OSMへの書き込みは無効です。');
   if(environment===OSM_PRODUCTION&&(method!=='PUT'||!/^\/(?:node|way|relation)\/[1-9]\d*$|^\/changeset\/(?:create|[1-9]\d*\/close)$/.test(path)))throw Error('本番OSMの許可対象外の操作です。');
   if(!token)throw Error('OAuthトークンがありません。');
   if(method!=='PUT'&&method!=='POST')throw Error('OSM APIメソッドが不正です。');

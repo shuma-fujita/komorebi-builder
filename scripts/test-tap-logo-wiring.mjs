@@ -103,7 +103,7 @@ console.log('Builder shared map update and World module identity PASS');
 
 const labelCode=read('maps/map-labels.js');
 assert(labelCode.includes('if(!canCloseEditor())return false;'));
-assert(labelCode.includes('canCloseEditor=()=>!copyBusy&&!productionBusy&&!busy&&!loginBusy;'));
+assert(labelCode.includes('canCloseEditor=()=>!productionBusy&&!loginBusy;'));
 assert(labelCode.includes('dispose(){if(!closeEditor())return false;'));
 const layerCode=read('maps/builder-editor-layer.js');
 assert(layerCode.includes('if(current.dispose()===false)return false;'));
