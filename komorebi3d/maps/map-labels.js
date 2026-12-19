@@ -1,3 +1,4 @@
+import {mountEditorTabs} from './editor-tabs.js?v=editor-tabs-20261219';
 import {mountFloorEditor} from './floor-editor.js?v=floor-header-clean-20261219';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
@@ -489,9 +490,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   controls.append(confirm);
   metadata.style.color='#9bb5a8';
   metadata.style.margin='5px 0 10px';
-  form.append(header,osmPageLink,sourceStatus,metadata,tagsHeader,rows,add,review,error,controls);
+  const tagContent=document.createElement('div');
+  tagContent.append(osmPageLink,sourceStatus,metadata,tagsHeader,rows,add,review,error,controls);
+  form.append(header,tagContent);
   // Independent of OSM draft, review and production submission.
-  logoMappingEditor=attachLogoMappingEditor(form,item);
+  const logoContent=document.createElement('div');logoContent.hidden=true;form.append(logoContent);
+  logoMappingEditor=attachLogoMappingEditor(logoContent,item);
+  let floorRoot=null;
   applyBuildingTagEditorTheme(form);
   applyPendingTagVisualStyle(form); // Same approved yellow design as the mock.
   form.style.zIndex='2';
@@ -522,34 +527,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     const levels=new Set(sample.flatMap(t=>t.levels));
     for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
     for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
-    // Keep the existing preview and sheet grip untouched. Switch only the sheet contents.
-    const tagContent=document.createElement('div');
-    const floorRoot=document.createElement('div');floorRoot.hidden=true;
-    const toggle=document.createElement('button');toggle.type='button';toggle.textContent='平面図編集';
-    toggle.style.cssText='display:block;flex:0 0 auto;align-self:flex-end;height:auto;min-height:0;max-height:none;margin:6px 0 10px auto;padding:6px 12px;border:1px solid #9db7a9;border-radius:7px;background:#edf4ee;color:#18352f;font:inherit;';
-    toggle.setAttribute('aria-expanded','false');
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,onDraftChange:value=>{floorDraft=value;emitPreviewDraft();}});
-    const tagChildren=[...form.children].filter(child=>child!==handle&&child!==header);
-    form.append(toggle,tagContent,floorRoot);
-    tagContent.append(...tagChildren);
-    // Only plan mode uses flex layout; normal tag scrolling stays unchanged.
-    const originalDisplay=form.style.display,originalDirection=form.style.flexDirection;
-    const fixed=[handle,header,toggle].map(el=>[el,el.style.flexShrink]);
-    toggle.onclick=()=>{
-     const show=floorRoot.hidden;
-     if(show&&(productionBusy||loginBusy))return;
-     tagContent.hidden=show;
-     form.style.display=show?'flex':originalDisplay;
-     form.style.flexDirection=show?'column':originalDirection;
-     form.style.touchAction=show?'auto':'pan-y';
-     for(const [el,shrink] of fixed)el.style.flexShrink=show?'0':shrink;
-     floorEditor.setVisible(show);
-     toggle.textContent=show?'OSMタグ編集':'平面図編集';
-     toggle.setAttribute('aria-expanded',String(show));
-     form.scrollTop=0;
-    };
-   }catch(error){console.warn('Floor editor unavailable',error);}
+    floorRoot=document.createElement('div');floorRoot.hidden=true;form.append(floorRoot);
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,onDraftChange:value=>{floorDraft=value;emitPreviewDraft({allowReview:true});}});
+   }catch(error){floorRoot?.remove();floorRoot=null;console.warn('Floor editor unavailable',error);}
   }
+  mountEditorTabs({form,handle,header,panels:{tags:tagContent,floor:floorRoot,logo:logoContent},canSwitch:()=>!productionBusy&&!loginBusy,onSwitch:key=>{floorEditor?.setVisible(key==='floor');if(key==='tags'&&!review.hidden)syncProductionAuth();}});
   if(restore){
    // Apply the original row list as-is, including incomplete new tag names
    // and empty values. Never auto-confirm or send the restored draft.
