@@ -11,6 +11,7 @@ export function mountEditorTabs({form,handle,header,panels,canSwitch=()=>true,on
  form.prepend(style);
  const buttons=new Map();let active='tags';const offsets=new Map();
  for(const [key,label] of [['tags','OSMタグ編集'],['floor','平面図編集'],['logo','ロゴ設定']]){
+  if(!panels[key])continue;
   const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('role','tab');button.disabled=!panels[key];buttons.set(key,button);bar.append(button);
   if(panels[key]){panels[key].classList.add('komo-editor-tab-panel');panels[key].setAttribute('role','tabpanel');panels[key].setAttribute('aria-label',label);}
   button.onclick=()=>select(key);
