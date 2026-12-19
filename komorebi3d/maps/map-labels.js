@@ -17,8 +17,8 @@ import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} f
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=persistent-storage-only-20261219';
-import {hasOsmProductionToken,forgetOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-production-only-20261219';
-import {sendOsmProductionTags} from './osm-production-write.js?v=osm-production-only-20261219';
+import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
+import {sendOsmProductionTags} from './osm-production-write.js?v=osm-persistent-login-20261219';
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c796ca28daa491577efff1bb935be160c209c2a5/komorebi3d/maps/object-placement.js';
@@ -256,8 +256,6 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   productionAuthPane.hidden=true;
   const productionLogin=makeButton('本番OSMにログイン');
   productionLogin.className='komo-action';
-  const productionLogout=makeButton('本番認証を解除');
-  productionLogout.className='komo-action komo-action-secondary';
   const productionAuthStatus=document.createElement('p');
   productionAuthStatus.setAttribute('role','status');decorateStatus(productionAuthStatus);
   let productionBusy=false,productionSent=false;
@@ -268,7 +266,6 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const syncProductionAuth=()=>{
    productionLogin.textContent=hasOsmProductionToken()?'本番OSMに再ログイン':'本番OSMにログイン';
    productionLogin.disabled=productionBusy;
-   productionLogout.disabled=productionBusy||!hasOsmProductionToken();
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
    const hasChanges=Boolean(pending&&Object.keys(pending.changes).length);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
@@ -284,7 +281,6 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    try{await startOsmProductionLogin(redirectSnapshot('production'));}
    catch(e){productionAuthStatus.textContent='認証開始エラー: '+e.message;productionLogin.disabled=false;}finally{loginBusy=false;}
   });
-  productionLogout.addEventListener('click',()=>{forgetOsmProductionToken();syncProductionAuth();});
   productionSend.addEventListener('click',async()=>{
    if(productionSend.disabled||activeSource!=='production'||!pending)return;
    const submitted=pending;
@@ -315,7 +311,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     }
    }finally{productionBusy=false;syncProductionAuth();}
   });
-  productionAuthPane.append(productionLogin,productionLogout,productionAuthStatus,productionSend,productionStatus);
+  productionAuthPane.append(productionLogin,productionAuthStatus,productionSend,productionStatus);
   review.appendChild(productionAuthPane);
 
   const confirm=makeButton('変更内容を確認',true),back=makeButton('編集に戻る');

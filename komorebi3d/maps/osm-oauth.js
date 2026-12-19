@@ -19,12 +19,14 @@ export function createOsmOAuth(environment,{loadClientId,configError,loginRequir
   return allowedRedirects.includes(page.href)?page.href:null;
  };
  if(!environment.origin||!environment.redirectUri||!TOKEN_KEY||!AUTH_KEY||!ERROR_KEY||new Set([TOKEN_KEY,AUTH_KEY,ERROR_KEY]).size!==3)throw Error('OSM OAuth環境設定が不正です。');
- function hasToken(){return !!scopedStorageGet(TOKEN_KEY);}
- function forgetToken(){scopedStorageRemove(TOKEN_KEY);}
+ function storedToken(){try{return localStorage.getItem(TOKEN_KEY);}catch(_){return null;}}
+ function hasToken(){return !!storedToken();}
+ function forgetToken(expectedToken){try{if(expectedToken===undefined||storedToken()===expectedToken)localStorage.removeItem(TOKEN_KEY);}catch(_){}}
+ // Existing session-only tokens are not migrated; a new login establishes persistence.
  function consumeAuthError(){
   const msg=scopedStorageGet(ERROR_KEY)||'';scopedStorageRemove(ERROR_KEY);return msg;
  }
- function readToken(){const token=scopedStorageGet(TOKEN_KEY);if(!token)throw Error(loginRequiredError);return token;}
+ function readToken(){const token=storedToken();if(!token)throw Error(loginRequiredError);return token;}
  async function startLogin(onRedirect=null){
   // OAuth configuration is deliberately loaded only when login is requested.
   // A missing/stale configuration must never prevent the 3D game from booting.
@@ -73,7 +75,8 @@ export function createOsmOAuth(environment,{loadClientId,configError,loginRequir
    if(!response.ok)throw Error('トークン取得失敗 HTTP '+response.status+': '+(await response.text()).slice(0,180));
    const data=await response.json();
    if(!data.access_token||(data.scope&&!String(data.scope).split(' ').includes('write_api')))throw Error('write_api 権限のトークンが取得できませんでした。');
-   scopedStorageSet(TOKEN_KEY,data.access_token);
+   localStorage.setItem(TOKEN_KEY,data.access_token);
+   if(storedToken()!==data.access_token)throw Error('OSM認証情報を端末に保存できませんでした。');
   }catch(error){scopedStorageSet(ERROR_KEY,String(error.message||error));}
   finally{scopedStorageRemove(AUTH_KEY);clean();}
  }

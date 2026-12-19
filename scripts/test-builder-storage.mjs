@@ -59,8 +59,12 @@ for(const env of [OSM_PRODUCTION]){
   page(wrong+'?code=mock&state='+state);await auth.finishLogin();assert.equal(tokenRequests,before);assert(authStore.has(env.authKey));
   page(uri+'?code=mock&state=wrong');await auth.finishLogin();assert.equal(tokenRequests,before);assert(authStore.has(env.authKey));
   page(uri+'?code=mock&state='+state);await auth.finishLogin();assert.equal(tokenRequests,before+1);assert(auth.hasToken());assert(!authStore.has(env.authKey));
+  assert.equal(localStorage.getItem(env.tokenKey),'mock-token');assert(!authStore.has(env.tokenKey));
+  const reopened=createOsmOAuth(env,{loadClientId:async()=> 'mock-client',configError:'config',loginRequiredError:'login'});
+  authStore.clear();assert.equal(reopened.readToken(),'mock-token');
   await auth.finishLogin();assert.equal(tokenRequests,before+1);
-  auth.forgetToken();
+  localStorage.removeItem(env.tokenKey);assert(!reopened.hasToken());assert.throws(()=>reopened.readToken(),/login/);
+  localStorage.setItem(env.tokenKey,'new-token');auth.forgetToken('old-token');assert.equal(auth.readToken(),'new-token');auth.forgetToken('new-token');assert(!auth.hasToken());
  }
  page('https://shuma-fujita.github.io/unregistered/dev.html');assigned='';await assert.rejects(()=>auth.startLogin(),/登録済み/);assert.equal(assigned,'');
  page(OSM_CALLBACK_URLS[1]);await assert.rejects(()=>auth.startLogin(()=>false),/編集内容/);assert(!authStore.has(env.authKey));assert.equal(assigned,'');
@@ -73,7 +77,7 @@ const apiModule=await import('../komorebi3d/maps/osm-api.js?v=osm-production-onl
 const envModule=await import('../komorebi3d/maps/osm-environments.js?v=osm-production-only-20261219');
 assert.doesNotThrow(()=>apiModule.createOsmApi(envModule.OSM_PRODUCTION));
 assert.throws(()=>apiModule.createOsmApi({...envModule.OSM_PRODUCTION}),/環境設定/);
-await import('../komorebi3d/maps/osm-production-write.js?v=osm-production-only-20261219');
+await import('../komorebi3d/maps/osm-production-write.js?v=osm-persistent-login-20261219');
 console.log('Actual OSM transport/auth module identity PASS');
 
 for(const tenantFacades of ['off','logo','all']){assert(saveBuilderSettings({...defaults,tenantFacades}));assert.equal(restoreBuilderSettings(defaults).tenantFacades,'off');assert(!Object.hasOwn(JSON.parse(localStorage.getItem('komorebi-builder-test-settings-v1')),'tenantFacades'));}

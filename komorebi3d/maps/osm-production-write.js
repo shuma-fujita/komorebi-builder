@@ -1,7 +1,7 @@
 // Production writer. Only the confirmed tag changes are applied to the OSM element.
 import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-20261219';
 import {createOsmApi} from './osm-api.js?v=osm-production-only-20261219';
-import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=osm-production-only-20261219';
+import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=osm-persistent-login-20261219';
 import {parseOsmElement} from './osm-xml.js?v=server-conflict-20261126';
 import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=server-result-20261126';
 const api=createOsmApi(OSM_PRODUCTION,{enableProductionWrites:true});
@@ -55,7 +55,7 @@ export async function sendOsmProductionTags(review,source=''){
   baseTags:copyTags(current.tags),tags:submittedTags,closeWarning};
  }catch(error){
   const status=error.status;
-  if(status===401){forgetOsmProductionToken();throw failure('auth_required','本番OSMの認証が切れました。再認証してください。',{status});}
+  if(status===401){forgetOsmProductionToken(token);throw failure('auth_required','本番OSMの認証が切れました。再認証してください。',{status});}
   if(status===409||status===412||status===404||status===410)throw failure('conflict','本番OSMの対象またはversionが変更されました。最新データを確認してください。',{status});
   if(updateChangeset&&(!status||status>=500)){
    const details={changesetId:updateChangeset,elementUrl:OSM_PRODUCTION.origin+'/'+key,changesetUrl:OSM_PRODUCTION.origin+'/changeset/'+updateChangeset,closeWarning};
