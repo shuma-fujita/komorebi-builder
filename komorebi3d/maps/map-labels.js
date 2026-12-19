@@ -9,19 +9,19 @@ import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-lay
 import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-20261219';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
-import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@da95effb9ef655e65e81fe50d657ab9731b6164b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c796ca28daa491577efff1bb935be160c209c2a5/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=osm-production-only-20261219';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=builder-storage-20261219';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=persistent-storage-only-20261219';
 import {hasOsmProductionToken,forgetOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-production-only-20261219';
 import {sendOsmProductionTags} from './osm-production-write.js?v=osm-production-only-20261219';
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
-import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@da95effb9ef655e65e81fe50d657ab9731b6164b/komorebi3d/maps/object-placement.js';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c796ca28daa491577efff1bb935be160c209c2a5/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
 export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,allowEditing=()=>true}={}){
@@ -302,10 +302,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     if(result.closeWarning)productionStatus.append(document.createTextNode('\n変更セット終了時の警告: '+result.closeWarning));
     try{
      const saved=await onConfirmedOsmTagSave(result);
-     if(!saved?.persisted)productionStatus.append(document.createTextNode('\n端末保存に失敗しました。メモリに一時保持しています。'));
+     if(!saved?.persisted)throw Error('端末保存に失敗しました。');
      else productionStatus.append(document.createTextNode('\nGeofabrik反映待ちデータを保存しました。'));
     }catch(error){
-     productionStatus.append(document.createTextNode('\n本番登録後の保存エラー: '+String(error.message||error)+'。OSMへの登録自体は成功しています。'));
+     productionStatus.append(document.createTextNode('\n本番登録後の保存エラー: '+String(error.message||error)+'。OSMへの登録自体は成功しています。地図にはGeofabrik更新まで反映されない場合があります。'));
     }
    }catch(error){
     productionStatus.textContent='本番送信失敗: '+String(error.message||error);

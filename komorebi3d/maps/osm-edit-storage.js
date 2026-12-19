@@ -1,5 +1,5 @@
 // Builder owns the editor's persistent writes and manual release.
-import {normalizeOsmTagChangeRecord,osmTagChangeStorageKey,getSavedOsmTagChange,acceptPersistedOsmTagChange,retainUnpersistedOsmTagChange,acceptReleasedOsmTagChange} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@da95effb9ef655e65e81fe50d657ab9731b6164b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {normalizeOsmTagChangeRecord,osmTagChangeStorageKey,getSavedOsmTagChange} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c796ca28daa491577efff1bb935be160c209c2a5/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 export function saveStoredOsmTagChange(value,{onWarning}={}){
  const incoming=normalizeOsmTagChangeRecord(value);
  const key=osmTagChangeStorageKey(incoming.type,incoming.id);
@@ -16,21 +16,15 @@ export function saveStoredOsmTagChange(value,{onWarning}={}){
   baseTags:previousConfirmed&&previous.baseTags!==null?previous.baseTags:incoming.baseTags
  }:incoming);
  const payload=JSON.stringify(record);
- try{
-  localStorage.setItem(key,payload);
-  if(localStorage.getItem(key)!==payload)throw Error('保存内容の確認に失敗しました。');
-  acceptPersistedOsmTagChange(record.type,record.id);
-  return {entry:record,key,persisted:true};
- }catch(error){
-  if(record.osmVersion===null)throw error; // A local smoke check must verify persistent storage.
-  return retainUnpersistedOsmTagChange(record,{onWarning});
- }
+ localStorage.setItem(key,payload);
+ if(localStorage.getItem(key)!==payload)throw Error('保存内容の確認に失敗しました。');
+ return {entry:record,key,persisted:true};
 }
 export function releaseStoredOsmTagChange(type,id){
  const key=osmTagChangeStorageKey(type,id);
  localStorage.removeItem(key);
  if(localStorage.getItem(key)!==null)throw Error('保存データを開放できません: '+key);
- return acceptReleasedOsmTagChange(type,id);
+ return {key,removedKeys:[key]};
 }
 export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  const version=Number(value?.version);

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {restoreBuilderSettings,saveBuilderSettings} from '../komorebi3d/builder-settings.js?v=unified-test-settings-20261210';
-import {getSavedOsmTagChange,applySavedOsmTagChangesToMap,reconcilePendingOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@da95effb9ef655e65e81fe50d657ab9731b6164b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {recordConfirmedOsmTagChanges,saveStoredOsmTagChange,releaseStoredOsmTagChange} from '../komorebi3d/maps/osm-edit-storage.js?v=builder-storage-20261219';
+import {getSavedOsmTagChange,applySavedOsmTagChangesToMap,reconcilePendingOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c796ca28daa491577efff1bb935be160c209c2a5/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {recordConfirmedOsmTagChanges,saveStoredOsmTagChange,releaseStoredOsmTagChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};
@@ -26,6 +26,12 @@ assert.equal(getSavedOsmTagChange('way','123').changes.name,'draft');
 releaseStoredOsmTagChange('way','123');assert.equal(getSavedOsmTagChange('way','123'),null);
 saveStoredOsmTagChange({type:'way',id:'123',osmVersion:null,changes:{name:'again'},baseTags:{name:'new'}});
 assert.equal(getSavedOsmTagChange('way','123').changes.name,'again');
+// A failed confirmed write must not create an in-memory overlay.
+const setItem=localStorage.setItem;
+localStorage.setItem=()=>{throw Error('quota');};
+assert.throws(()=>recordConfirmedOsmTagChanges({type:'node',id:'456',version:2,changes:{name:'new'},baseTags:{name:'old'}}),/quota/);
+assert.equal(getSavedOsmTagChange('node','456'),null);
+localStorage.setItem=setItem;
 const b=readFileSync('komorebi3d/builder.js','utf8');
 assert(b.includes('const editorConnection=mountEditor({'));const plugin=readFileSync('komorebi3d/editor-plugin-host.js','utf8');assert(plugin.includes('onConfirmedOsmTagSave:value=>'));assert(plugin.includes('onReviewStorageChange:change=>'));assert(b.includes('komorebi:local-storage-deleted'));assert(b.includes('saveBuilderSettings(state)'));
 console.log('Builder settings and OSM storage PASS');
