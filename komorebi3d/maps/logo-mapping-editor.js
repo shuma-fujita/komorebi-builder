@@ -1,4 +1,4 @@
-import {logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d4cfeb12fa524ca17d3789666a4eb52de0afbba8/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {logoMappingKey,getLogoMapping,getLogoMappingDisplay,isLogoHidden,loadPublicLogoMappings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d4cfeb12fa524ca17d3789666a4eb52de0afbba8/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
 import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,saveLogoMapping} from './logo-mapping-writer.js?v=tag-logo-v3-catalog';
 
 // Optional editor panel; neither the game loop nor OSM tag updates wait for it.
@@ -34,9 +34,11 @@ export function attachLogoMappingEditor(form,item){
  const status=document.createElement('p');status.style.cssText='font-size:12px;color:#c6e9da;white-space:pre-wrap;overflow-wrap:anywhere';
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const pick=document.createElement('button');
- pick.type='button';pick.textContent='Devkitからロゴを選ぶ';
+ pick.type='button';pick.textContent='Devkitからロゴを選択';
  const clear=document.createElement('button');
  clear.type='button';clear.textContent='選択を解除';
+ const hide=document.createElement('button');
+ hide.type='button';hide.textContent='ロゴを表示しない';hide.title='店舗・建物個別設定のみ';
  const save=document.createElement('button');
  save.type='button';save.textContent='GitHubに紐付けを保存';
  const token=document.createElement('input');
@@ -51,8 +53,8 @@ export function attachLogoMappingEditor(form,item){
  iframe.style.cssText='display:block;width:100%;height:540px;margin-top:8px;border:1px solid #658f7c;border-radius:8px;background:#fff';
  frameWrap.append(dismiss,iframe);
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap;margin:8px 0';
- actions.append(pick,clear);
- for(const button of [pick,clear,save,dismiss]){
+ actions.append(pick,clear,hide);
+ for(const button of [pick,clear,hide,save,dismiss]){
   button.style.cssText='border:1px solid #85bda0;border-radius:8px;background:#244a3c;color:#fff;padding:9px 10px;font:700 13px system-ui;min-height:39px';
  }
  save.style.background='#a8ef88';save.style.color='#16321c';
@@ -60,16 +62,21 @@ export function attachLogoMappingEditor(form,item){
  section.append(title,description,scopeRow,current,selected,actions,frameWrap,token,save,status);
  form.appendChild(section);
  let mapping=null,draft='',draftDisplay=null,busy=false,disposed=false;
+ const saved=()=>scope.value==='store'&&isLogoHidden(mapping,item)?false:getLogoMapping(mapping,item,scope.value);
+ const resetDraft=()=>{draft=saved();draftDisplay=draft?getLogoMappingDisplay(mapping,item,scope.value):null;};
  const show=()=>{
-  const existing=mapping?getLogoMapping(mapping,item,scope.value):'';
-  current.textContent='現在のGitHub設定：'+(existing||'未設定');
+  const existing=saved();
+  current.textContent='現在のGitHub設定：'+(existing===false?'非表示':existing||'未設定');
   const settings=draftDisplay?['horizontal','symbol'].map(type=>{
    const value=draftDisplay[type]||{};
    return type+': Reverse '+(value.reversed===true?'ON':'OFF')+' / 背景 '+(value.background||'auto');
   }).join('　'):'';
-  selected.textContent='選択中：'+(draft||'なし')+(settings?'\n'+settings:'');
+  selected.textContent='選択中：'+(draft===false?'非表示':draft||'なし（自動判定）')+(settings?'\n'+settings:'');
   selected.style.whiteSpace='pre-wrap';
-  clear.disabled=busy;save.disabled=busy;pick.disabled=busy;scope.disabled=busy;
+  const valid=Boolean(logoMappingKey(item,scope.value));
+  clear.disabled=busy||!valid||draft==='';hide.disabled=busy||!valid||scope.value!=='store'||draft===false;
+  save.disabled=busy||!valid||!mapping||(draft===existing&&(!draft||JSON.stringify(draftDisplay)===JSON.stringify(getLogoMappingDisplay(mapping,item,scope.value))));
+  pick.disabled=busy||!valid;scope.disabled=busy;
  };
  const displayError=err=>String(err?.message||err).slice(0,240);
  const read=async()=>{
@@ -77,8 +84,7 @@ export function attachLogoMappingEditor(form,item){
   try{
    const result=await loadPublicLogoMappings();
    if(disposed)return;
-   mapping=result;draft=getLogoMapping(result,item,scope.value);
-   draftDisplay=getLogoMappingDisplay(result,item,scope.value);
+   mapping=result;resetDraft();
    status.textContent='公開済み設定を読み込みました。';
   }catch(e){
    if(disposed)return;
@@ -86,8 +92,7 @@ export function attachLogoMappingEditor(form,item){
   }
   show();
  };
- scope.onchange=()=>{draft=mapping?getLogoMapping(mapping,item,scope.value):'';
-  draftDisplay=mapping?getLogoMappingDisplay(mapping,item,scope.value):null;show()};
+ scope.onchange=()=>{dismiss.onclick();resetDraft();show()};
  pick.onclick=()=>{
   const url=new URL(LOGO_PICKER_URL);
   url.searchParams.set('view','picker');
@@ -106,7 +111,8 @@ export function attachLogoMappingEditor(form,item){
   status.textContent='ロゴのReverse・背景色を調整し、画像をタップすると設定ごと選択されます。';
  };
  dismiss.onclick=()=>{frameWrap.hidden=true;iframe.removeAttribute('src')};
- clear.onclick=()=>{draft='';draftDisplay=null;status.textContent='選択を解除しました。GitHubへ反映するには保存してください。';show()};
+ hide.onclick=()=>{if(hide.disabled)return;dismiss.onclick();draft=false;draftDisplay=null;status.textContent='非表示を選択しました。GitHubへ反映するには保存してください。';show()};
+ clear.onclick=()=>{dismiss.onclick();draft='';draftDisplay=null;status.textContent='選択を解除しました。GitHubへ反映するには保存してください。';show()};
  const onMessage=event=>{
   if(disposed||frameWrap.hidden||event.source!==iframe.contentWindow||event.origin!=='null' )return;
   if(event.data?.type!=='logo-selected')return;
@@ -121,16 +127,15 @@ export function attachLogoMappingEditor(form,item){
  };
  window.addEventListener('message',onMessage);
  save.onclick=async()=>{
-  const value=draft||null;
-  if(busy)return;
+  const value=draft===false?false:draft||null;
+  if(save.disabled)return;
   if(value&&(!draftDisplay||!['horizontal','symbol'].every(type=>typeof draftDisplay[type]?.reversed==='boolean'&&typeof draftDisplay[type]?.background==='string'))){status.textContent='ロゴを選び直してReverse・背景色設定を取得してください。';return;}
-  if(!confirm('Komorebi World GitHub mainの「'+scope.options[scope.selectedIndex].textContent+'」を'+(value?'「'+value+'」に設定':'解除')+'しますか？'))return;
+  if(!confirm('Komorebi World GitHub mainの「'+scope.options[scope.selectedIndex].textContent+'」を'+(value===false?'非表示に設定':value?'「'+value+'」に設定':'解除')+'しますか？'))return;
   busy=true;show();status.textContent='GitHubへ保存しています…';
   try{
    const updated=await saveLogoMapping(token.value,item,scope.value,value,draftDisplay);
    if(disposed)return;
-   mapping=updated;draft=value||'';
-   draftDisplay=getLogoMappingDisplay(updated,item,scope.value);
+   mapping=updated;resetDraft();
    status.textContent='GitHub設定確認完了（変更がある場合のみコミット）。保存済み設定：'+JSON.stringify(draftDisplay);
   }catch(e){if(!disposed)status.textContent='保存失敗：'+displayError(e)}
   finally{token.value='';busy=false;if(!disposed)show()}

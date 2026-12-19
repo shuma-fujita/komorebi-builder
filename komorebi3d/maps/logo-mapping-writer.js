@@ -28,7 +28,7 @@ export function setLogoMapping(data,item,scope,domain,display=null){
  if(!['brand','name','store'].includes(scope))throw Error('設定範囲が不正です');
  const key=logoMappingKey(item,scope);
  if(!key)throw Error('この店舗には設定できる識別情報がありません');
- if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');
+ if(domain!==null&&!(scope==='store'&&domain===false)&&!validLogoDomain(domain))throw Error('ドメインが不正です');
  const next=parseLogoMappings(data);
  let config=null;
  if(display!==null){
@@ -42,9 +42,10 @@ export function setLogoMapping(data,item,scope,domain,display=null){
  }
  if(scope==='store'){
   if(domain===null)delete next.stores[key];
+  else if(domain===false)put(next.stores,key,{hidden:true});
   else{
    const existing=Object.hasOwn(next.stores,key)?next.stores[key]:null;
-   put(next.stores,key,{...(existing||{}),domain,...(config??{})});
+   put(next.stores,key,{...(existing?.hidden?{}:existing||{}),domain,...(config??{})});
   }
   return next;
  }
@@ -69,7 +70,7 @@ function encodeBase64Unicode(str){
  return btoa(binary);
 }
 export function saveLogoMapping(token,item,scope,domain,display=null){
- if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');
+ if(domain!==null&&!(scope==='store'&&domain===false)&&!validLogoDomain(domain))throw Error('ドメインが不正です');
  return updateLogoFile(token,item,scope,data=>setLogoMapping(data,item,scope,domain,display),'Update logo mapping');
 }
 async function updateLogoFile(token,item,scope,mutate,message){

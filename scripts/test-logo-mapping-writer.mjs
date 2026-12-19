@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {loadPublicLogoMappings,resolveLogoMapping} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d4cfeb12fa524ca17d3789666a4eb52de0afbba8/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
-import {saveLogoMapping,validLogoSelection} from '../komorebi3d/maps/logo-mapping-writer.js';
+import {saveLogoMapping,validLogoSelection,setLogoMapping} from '../komorebi3d/maps/logo-mapping-writer.js';
 
 const file='komorebi3d/maps/logo-mappings.json';
 const publicUrl='https://raw.githubusercontent.com/shuma-fujita/komorebi-world/main/'+file;
@@ -46,5 +46,14 @@ try{
  const prior=calls.length;
  await saveLogoMapping('test-token',item,'brand','new.example',display);
  assert.deepEqual(calls.slice(prior).map(c=>c.method),['GET']);
+ const hidden=await saveLogoMapping('test-token',item,'store',false);
+ assert.deepEqual(hidden.stores['node/123'],{hidden:true});
+ assert.equal(resolveLogoMapping(hidden,item),'');
+ assert.throws(()=>setLogoMapping(hidden,item,'brand',false));
+ const restored=await saveLogoMapping('test-token',item,'store',null);
+ assert.equal(resolveLogoMapping(restored,item),'new.example');
+ const custom=setLogoMapping(hidden,item,'store','custom.example',display);
+ assert.equal(custom.stores['node/123'].hidden,undefined);
+ assert.equal(resolveLogoMapping(custom,item),'custom.example');
  console.log('World main logo mapping read, write, manual emission and unrelated mapping preservation PASS');
 }finally{globalThis.fetch=originalFetch;}
