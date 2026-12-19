@@ -1,7 +1,7 @@
 import {registerHooks} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-const prefix='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@32d79a501243a4acddc965d6d8166d47e6308565/';
+const prefix='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ae5d2de490ee01caccdf1ac7c6d88283d968c62b/';
 registerHooks({resolve(specifier,context,next){
  if(specifier.startsWith(prefix)){
   const [path,query]=specifier.slice(prefix.length).split('?');
