@@ -1,5 +1,5 @@
 // Builder owns the editor's persistent writes and manual release.
-import {normalizeOsmTagChangeRecord,osmTagChangeStorageKey,getSavedOsmTagChange} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d23265315e822e2eb04a689d59e457213d272580/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {normalizeOsmTagChangeRecord,osmTagChangeStorageKey,getSavedOsmTagChange} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d4cfeb12fa524ca17d3789666a4eb52de0afbba8/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 export function saveStoredOsmTagChange(value,{onWarning}={}){
  const incoming=normalizeOsmTagChangeRecord(value);
  const key=osmTagChangeStorageKey(incoming.type,incoming.id);
