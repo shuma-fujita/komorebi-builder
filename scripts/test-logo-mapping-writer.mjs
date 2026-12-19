@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {loadPublicLogoMappings,resolveLogoMapping} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2afb45351fd543be03e9940d38bb53f1664c3455/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {loadPublicLogoMappings,resolveLogoMapping} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@b20126d6465a458d069d720010b807713fd14cb0/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
 import {saveLogoMapping,validLogoSelection} from '../komorebi3d/maps/logo-mapping-writer.js';
 
 const file='komorebi3d/maps/logo-mappings.json';
