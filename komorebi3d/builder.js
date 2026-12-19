@@ -99,7 +99,7 @@ const frameRate=createFrameRateMeter(createFrameRateIndicator(panel).setFps);
 let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,frame=0,ready=false,busy=false;
 let activeSource=null,activeTile=null,activeBackend=null,activeTenantFacades=null,previewInitializing=null;
 let loadFailed=false,loadController=null;
-function desiredConfig(){return {map:state.worldId==='free'?'old':state.screens[screen].map,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID,tenantFacades:state.tenantFacades};}
+function desiredConfig(){return {map:state.screens[screen].map,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID,tenantFacades:state.tenantFacades};}
 function isCurrentMap(){const c=desiredConfig();return activeSource===c.map&&activeTile===c.tile&&activeTenantFacades===c.tenantFacades;}
 function cancelStaleLoad(){if(!isCurrentMap()){loadController?.abort();canvas.style.visibility='hidden';}}
 
@@ -233,7 +233,7 @@ function render(now){
  }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}finally{finishPerformanceFrame(renderer,sample,completed);}
 }
 
-return {getFloorTenants(feature){if(!world?.sourceMap?.elements||!world.coordinates?.xy)throw Error('地図データ未準備');return collectBuildingTenants(world.sourceMap.elements,world.coordinates.xy,Math.max(1000,...feature.bounds.map(Math.abs))+30).get(feature.osmId)||[];},load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.worldId==='free'?'old':state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+return {getFloorTenants(feature){if(!world?.sourceMap?.elements||!world.coordinates?.xy)throw Error('地図データ未準備');return collectBuildingTenants(world.sourceMap.elements,world.coordinates.xy,Math.max(1000,...feature.bounds.map(Math.abs))+30).get(feature.osmId)||[];},load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
 function applyElementChange(request){
@@ -258,7 +258,6 @@ function sync(){
  for(const screen of ['A','B']){
   if(!isVisible(screen))continue;
   const config={...state.screens[screen],tenantFacades:state.tenantFacades,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};
-  if(state.worldId==='free')config.map='old';
   const target=screens[screen];
   if(!target.busy&&!target.matches(config))void target.load(config);
  }
