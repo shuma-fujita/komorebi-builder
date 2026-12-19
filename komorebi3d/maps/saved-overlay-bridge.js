@@ -11,6 +11,6 @@ export function createSavedOverlayBridge(host){
  return {notify(osm){
   if(typeof host.applyElementChange!=='function')return {applied:false,reason:'地図更新未接続'};
   const type=osm.type,id=String(osm.id);
-  return host.applyElementChange({type,id,resolve:state=>resolveSavedOverlay(state,getSavedOsmTagChange(type,id))});
+  return host.applyElementChange({source:'new',type,id,resolve:state=>resolveSavedOverlay(state,getSavedOsmTagChange(type,id))});
  }};
 }
