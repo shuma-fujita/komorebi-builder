@@ -1,4 +1,4 @@
-import {hasTrailingLevelSeparator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@cf7eac54489480d70f2b7a63e6eac33a79fbd8e9/komorebi3d/maps/osm-level-format.js?v=level-format-v1-20261124';
+import {hasTrailingLevelSeparator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2afb45351fd543be03e9940d38bb53f1664c3455/komorebi3d/maps/osm-level-format.js?v=level-format-v1-20261124';
 export function levelFormatWarning(raw){
  return hasTrailingLevelSeparator(raw)?'⚠ levelの書式が正しくありません。\n末尾の「;」は不要です。':null;
 }

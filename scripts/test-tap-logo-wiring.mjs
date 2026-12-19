@@ -98,7 +98,7 @@ assert(live.includes('updateMapElement(world,'));
 const shared=readFileSync('.world-ci/komorebi3d/maps/map-building-update.js','utf8');
 assert(shared.includes('export function updateMapElement('));
 const pins=[...new Set([b,live,read('maps/building-editor-preview-host.js'),read('maps/map-labels.js'),read('maps/logo-mapping-editor.js'),read('maps/osm-review-storage-check.js')].flatMap(code=>[...code.matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])))];
-assert.deepEqual(pins,['cf7eac54489480d70f2b7a63e6eac33a79fbd8e9']);
+assert.deepEqual(pins,['2afb45351fd543be03e9940d38bb53f1664c3455']);
 console.log('Builder shared map update and World module identity PASS');
 
 const labelCode=read('maps/map-labels.js');
