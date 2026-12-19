@@ -6,5 +6,5 @@ assert.deepEqual(resolveSavedOverlay({...state,tags:{name:'新'}},null),{tags:ba
 assert.deepEqual(resolveSavedOverlay(state,null),{applied:true,noop:true});
 assert.equal(resolveSavedOverlay(state,{osmVersion:2,changes:{name:'古'}}).applied,false);
 let request;const bridge=createSavedOverlayBridge({applyElementChange:r=>{request=r;return {applied:true};}});
-assert.deepEqual(bridge.notify({type:'node',id:123}),{applied:true});assert.equal(request.source,'new');assert.equal(request.tileId,'0_0');assert.equal(request.id,'123');assert.equal(typeof request.resolve,'function');
+assert.deepEqual(bridge.notify({type:'node',id:123}),{applied:true});assert.equal(request.source,'new');assert.equal(Object.hasOwn(request,'tileId'),false);assert.equal(request.id,'123');assert.equal(typeof request.resolve,'function');
 console.log('Saved overlay bridge checks PASS');
