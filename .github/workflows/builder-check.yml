@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: shuma-fujita/komorebi-world
-          ref: 7e8b78fbb4a5fc0cb839321a1956f138a7fc02ae
+          ref: 72d206c32e104db5fd27fd43abffa866bd5ad665
           path: .world-ci
           persist-credentials: false
       - name: Check JavaScript syntax and local imports
