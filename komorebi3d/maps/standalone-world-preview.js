@@ -1,8 +1,8 @@
-import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@72d206c32e104db5fd27fd43abffa866bd5ad665/komorebi3d/maps/object-placement.js';
-import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@72d206c32e104db5fd27fd43abffa866bd5ad665/komorebi3d/maps/building-height.js?v=storey-height-20261206';
-import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@72d206c32e104db5fd27fd43abffa866bd5ad665/komorebi3d/maps/map-builder.js?v=production-share-3';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@72d206c32e104db5fd27fd43abffa866bd5ad665/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
-import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@72d206c32e104db5fd27fd43abffa866bd5ad665/komorebi3d/maps/remote-logo-geometry.js';
-import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@72d206c32e104db5fd27fd43abffa866bd5ad665/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@32d79a501243a4acddc965d6d8166d47e6308565/komorebi3d/maps/object-placement.js';
+import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@32d79a501243a4acddc965d6d8166d47e6308565/komorebi3d/maps/building-height.js?v=storey-height-20261206';
+import {buildMap} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@32d79a501243a4acddc965d6d8166d47e6308565/komorebi3d/maps/map-builder.js?v=production-share-3';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@32d79a501243a4acddc965d6d8166d47e6308565/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {refreshRemoteLogoBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@32d79a501243a4acddc965d6d8166d47e6308565/komorebi3d/maps/remote-logo-geometry.js';
+import {subscribeLogoRegistryEntries} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@32d79a501243a4acddc965d6d8166d47e6308565/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 // Reuse the exact modules already used by the host map and logo controller.
 export const worldPreview=Object.freeze({placeObjectPoint,DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight,buildMap,refreshRemoteLogoBuilding,createMapCoordinates,subscribeLogoRegistryEntries});
