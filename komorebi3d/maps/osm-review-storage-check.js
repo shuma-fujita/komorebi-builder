@@ -3,7 +3,7 @@
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmTagChangeStorageKey,getSavedOsmTagChange,getAllSavedOsmTagChanges,
  applySavedOsmTagChangesToMap}
- from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9d2c9673b1673f549c6cb0a5242d9792a4e6fd61/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+ from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@cf7eac54489480d70f2b7a63e6eac33a79fbd8e9/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {saveStoredOsmTagChange,releaseStoredOsmTagChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 const reviewKey=review=>osmTagChangeStorageKey(review?.osm?.type,review?.osm?.id);
