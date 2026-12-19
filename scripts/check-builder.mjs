@@ -27,7 +27,7 @@ function trace(file){
  }
 }
 trace('komorebi3d/builder.js');trace('komorebi3d/editor-plugin-host.js');
-const expected='b20126d6465a458d069d720010b807713fd14cb0';
+const expected='d507be1d6b737b1413b1a16d24980872089cef18';
 for(const file of live)for(const m of readFileSync(file,'utf8').matchAll(/komorebi-world@([a-f0-9]{40})/g)){
  if(m[1]!==expected)throw new Error('Mixed World reference: '+file+' '+m[1]);
 }
