@@ -585,7 +585,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
       card.appendChild(note);
      }
     }
-    if(item.kind==='poi'&&item.tags?.level!==undefined){
+    if(['poi','tenant-way'].includes(item.kind)&&item.tags?.level!==undefined){
      const floor=document.createElement('span');floor.textContent=' / level='+item.tags.level;floor.style.cssText='font-size:10px;color:#7bead8';title.appendChild(floor);
     }
     if(item.shopList){
@@ -913,10 +913,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const feature=buildings.find(b=>b.osmType===snapshot.osmType&&String(b.osmId)===id);
    if(feature)item={kind:'building',osmType:feature.osmType,osmId:feature.osmId,
     osmVersion:feature.osmVersion,tags:feature.tags||{},name:'建物（'+id+'）'};
-  }else if(snapshot.kind==='poi'){
+  }else if(['poi','tenant-way'].includes(snapshot.kind)){
    const owned=typeof snapshot.ownerKey==='string'?shopsForFocus(snapshot.ownerKey):[];
    item=owned.find(p=>p.osmType===snapshot.osmType&&String(p.osmId)===id)||
-    entries.find(p=>p.kind==='poi'&&p.osmType===snapshot.osmType&&String(p.osmId)===id);
+    entries.find(p=>['poi','tenant-way'].includes(p.kind)&&p.osmType===snapshot.osmType&&String(p.osmId)===id);
   }
   if(!item&&isOsmEditorPreviewSource(snapshot.preview,snapshot.ownerKey)){
    const cached=snapshot.item;
