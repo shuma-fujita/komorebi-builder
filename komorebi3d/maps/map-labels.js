@@ -1,5 +1,5 @@
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=floor-header-clean-20261219';
+import {mountFloorEditor} from './floor-editor.js?v=product-draft-node-20261220';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -65,8 +65,12 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  refreshPendingTenants();
  const tenantIsPending=item=>mapSource==='new'&&
   pendingTenantKeys.has(item.osmType+'/'+item.osmId);
- function shopsForFocus(key){return tappedBuilding?.key===key?(selectedShops||[]):[];}
+ function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]),...draftShops(key)]:[];}
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
+ const draftBuildings=new Map();
+ function draftState(key){let state=draftBuildings.get(key);if(!state){state={names:new Map(),next:0,items:[],floor:null};draftBuildings.set(key,state);}return state;}
+ function draftName(state,id){if(!state.names.has(id)){let i=state.next++,name='';do{name=String.fromCharCode(65+i%26)+name;i=Math.floor(i/26)-1;}while(i>=0);state.names.set(id,'node '+name);}return state.names.get(id);}
+ function draftShops(key){return draftBuildings.get(key)?.items||[];}
  // Blank space or a second tap clears the selected building and its tenants.
  let tagHidden=false;
  function displayedSelection(){
@@ -131,8 +135,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    debugSvg.replaceChildren();
   }
  }
+ let saveDraftEditor=null;
  function closeEditor(){
   if(!canCloseEditor())return false;
+  saveDraftEditor?.();saveDraftEditor=null;
   refreshEditorPending=null;
   if(!editor)return true;
   floorEditor?.destroy();floorEditor=null;
@@ -149,7 +155,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function openEditor(item,restore=null){
   if(!allowEditing()||!item.osmType||!item.osmId)return;
   if(!closeEditor())return;
-  let baseTags={...(getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
+  const newNode=item.draftNode===true;
+  let baseTags=newNode?{}:{...(getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
   let productionVersion=item.osmVersion??null;
   const initial={...(item.tags??baseTags)};
   const editTarget={osmType:item.osmType,osmId:item.osmId};
@@ -208,7 +215,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    update();
   };
   const metadata=document.createElement('p');
-  metadata.textContent='OSM '+item.osmType+'/'+item.osmId+' ／ version: '+(item.osmVersion??'未取得');
+  metadata.textContent=newNode?'新規node（OSM未登録）':'OSM '+item.osmType+'/'+item.osmId+' ／ version: '+(item.osmVersion??'未取得');
   metadata.style.cssText='font-size:11px;color:#587166;margin:4px 0;';
   const rows=document.createElement('div');
   rows.setAttribute('aria-label','OSMタグ一覧');
@@ -266,11 +273,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   productionStatus.setAttribute('role','status');productionStatus.setAttribute('aria-live','polite');decorateStatus(productionStatus);
   const syncProductionAuth=()=>{
    productionLogin.textContent=hasOsmProductionToken()?'本番OSMに再ログイン':'本番OSMにログイン';
-   productionLogin.disabled=productionBusy;
+   productionLogin.disabled=productionBusy||newNode;
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
    const hasChanges=Boolean(pending&&Object.keys(pending.changes).length);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
-   productionSend.disabled=productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||!validVersion||typeof onConfirmedOsmTagSave!=='function';
+   productionSend.disabled=newNode||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||!validVersion||typeof onConfirmedOsmTagSave!=='function';
    productionSend.textContent=productionBusy?'送信中…':productionSent?'送信済み':'本番OSMへ送信';
    productionSend.style.opacity=productionSend.disabled?'.5':'1';
    back.disabled=productionBusy;
@@ -325,7 +332,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   // An unsaved draft must never acquire this warning.
   function refreshPendingTags(){
    let entry=null;
-   if(mapSource==='new'&&activeSource==='production'){
+   if(!newNode&&mapSource==='new'&&activeSource==='production'){
     try{entry=getSavedOsmTagChange(item.osmType,String(item.osmId));}
     catch(error){console.warn('OSMタグ変更の読み取り失敗',error);}
    }
@@ -340,7 +347,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   osmPageLink.style.cssText='display:inline-flex;align-items:center;min-height:36px;margin:0 0 6px;padding:5px 9px;border:1px solid #76988a;border-radius:8px;color:#a6efff;font:700 13px system-ui;text-decoration:underline;';
   osmPageLink.hidden=true;
   const refreshOsmPageLink=()=>{
-   const href=osmElementPageUrl(activeSource,{type:item.osmType,id:item.osmId});
+   const href=newNode?null:osmElementPageUrl(activeSource,{type:item.osmType,id:item.osmId});
    osmPageLink.hidden=!href;
    if(href)osmPageLink.href=href;
    else osmPageLink.removeAttribute('href');
@@ -376,6 +383,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    }
    return values;
   };
+  if(newNode)saveDraftEditor=()=>{item.tags=captureDraft();};
   const isEdited=()=>{
    const reference=baseTags;
    return reference!==null&&hasOsmTagChanges(reference,captureDraft());
@@ -417,9 +425,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    refreshOsmPageLink();
    tagOrderRules=cachedTagOrderRules;
    renderTags(productionDraft??baseTags,true);
-   sourceStatus.textContent='地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
+   sourceStatus.textContent=newNode?'新規nodeのタグを編集できます。本番登録処理は未接続です。':'地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
   }
   function collect(){
+   if(newNode){const tags=captureDraft();return {osm:{type:'node',operation:'create',point:item.draftPoint},changes:{...tags},tags,originalTags:{}};}
    const osm={type:item.osmType,id:item.osmId,version:productionVersion};
    const originalTags={...baseTags};
    return {...buildOsmTagReview({
@@ -461,7 +470,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      syncProductionAuth();
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
-    reviewStorageCheck.section.hidden=false;
+    reviewStorageCheck.section.hidden=newNode;
+    if(newNode)productionStatus.textContent='新規登録の送信処理は未接続です。';
     reviewStorageCheck.clearStatus();
     
     controls.replaceChildren(back);
@@ -495,7 +505,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   form.append(header,tagContent);
   // Independent of OSM draft, review and production submission.
   const logoContent=document.createElement('div');logoContent.hidden=true;form.append(logoContent);
-  logoMappingEditor=attachLogoMappingEditor(logoContent,item);
+  if(!newNode)logoMappingEditor=attachLogoMappingEditor(logoContent,item);
   let floorRoot=null;
   applyBuildingTagEditorTheme(form);
   applyPendingTagVisualStyle(form); // Same approved yellow design as the mock.
@@ -564,16 +574,18 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     operation='getBuildingOccupants';
     const tenants=floorTenants??readFloorTenants();
     operation='mountFloorEditor';
-    const sample=tenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon))).map(t=>{
+    const state=draftState(selectedKey);
+    const originalSample=tenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon))).map(t=>{
      const levels=String(t.level??'').split(';').map(v=>v.trim()).filter(Boolean);
      return {id:t.key,l:levels.join(';'),levels,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};
     });
+    const sample=state.floor??originalSample;
     const tags=selectedFeature.tags||{},count=Number(tags['building:levels']),below=Number(tags['building:levels:underground']);
     const levels=new Set(sample.flatMap(t=>t.levels));
     for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
     for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
     floorRoot.replaceChildren();
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,onDraftChange:value=>{floorDraft=value;emitPreviewDraft({allowReview:true});}});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?draftName(state,d.id):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],name:draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
     if(!floorTenants){floorTenants=tenants;details.floorTenants=tenants;onFloorTenants?.(tenants);}
    }catch(error){floorEditor?.destroy();floorEditor=null;floorStatus('平面図編集を開始できません：'+reportFloor(error,'initialize'),true,error?.floorDiagnostic??{operation,cause:String(error?.message||error),checks:{}});}
   }
@@ -636,7 +648,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     }
     if(item.shopList){
      const count=document.createElement('div');count.style.cssText='font-size:11px;color:#a3f0df;margin:5px 0 4px';
-     count.textContent='入居施設 '+item.shopList.length+'件（OSM登録分）';
+     count.textContent='入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（OSM登録分）'+(item.shopList.some(s=>s.draftNode)?' ＋仮node '+item.shopList.filter(s=>s.draftNode).length+'件':'');
      card.appendChild(count);
      const pane=document.createElement('div');
      pane.style.cssText='flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;pointer-events:none';
@@ -649,6 +661,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
       const prefix=shop.tags?.level!==undefined?'[level='+shop.tags.level+'] ':'';
       row.textContent=prefix+shop.name;
       const pending=tenantIsPending(shop);
+      if(shop.draftNode)row.style.color='#ffbd62';
       const formatWarning=levelFormatWarning(shop.tags?.level);
       const brandQidWarning=familyMartBrandQidWarning(shop.tags);
       if(shop.outsideFootprint||pending||formatWarning||brandQidWarning){
