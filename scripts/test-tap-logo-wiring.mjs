@@ -6,9 +6,15 @@ for(const [path,pattern] of [
  ['builder.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
  ['objects/buildings/brand-facade.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
  ['objects/buildings/logos/osm-adapter.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
- ['maps/standalone-world-preview.js',/logo-registry-source\.js\?v=emission-settings-20261208/],
+ ['builder.js',/maps\/editor-world-access\.js/],
  ['builder.js',/map-logo-controller\.js/]
 ])assert.match(read(path),pattern,path);
+// The shared access bundle must use the same Registry module instance as the running map.
+const access=readFileSync('.world-ci/komorebi3d/maps/editor-world-access.js','utf8');
+const controller=readFileSync('.world-ci/komorebi3d/maps/map-logo-controller.js','utf8');
+const registrySpecifier=source=>source.match(/from ['"]([^'"]*logo-registry-source\.js[^'"]*)['"]/)?.[1];
+assert.ok(registrySpecifier(access));
+assert.equal(registrySpecifier(access),registrySpecifier(controller),'shared Registry module identity');
 const tap=read('maps/builder-tap.js');
 assert(b.includes('const editorConnection=mountEditor({'));
 assert(tap.includes('setBuildingTagHidden(true)'));
