@@ -1,6 +1,6 @@
 // Same-origin localStorage inventory for the fifth Komorebi panel.
 // No migration, bulk deletion, OSM API calls, or silent key removal.
-import {releaseStoredOsmTagChange} from './maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {releaseStoredOsmTagChange} from './maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const DRAFT_PREFIX='komorebi:floor-node-drafts:v1:';
 const PREFIX='komorebi3d:osm-tag-changes:v2:';
 const RE_SHARED=/^(node|way|relation)\/([1-9]\d*)$/;
