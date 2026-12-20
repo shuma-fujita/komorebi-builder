@@ -17,7 +17,7 @@ export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=persistent-storage-only-20261219';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
 import {sendOsmProductionTags} from './osm-production-write.js?v=osm-persistent-login-20261219';
 // Matching state makes each callback belong to exactly one environment.
@@ -68,9 +68,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]),...draftShops(key)]:[];}
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  const draftBuildings=new Map();
- function draftState(key){let state=draftBuildings.get(key);if(!state){state={names:new Map(),next:0,items:[],floor:null,nextId:1};draftBuildings.set(key,state);}return state;}
+ const draftStorageKey=key=>'komorebi:floor-node-drafts:v1:'+mapSource+':'+key;
+ function readDrafts(key){try{const records=JSON.parse(localStorage.getItem(draftStorageKey(key))||'[]');return Array.isArray(records)?records.filter(d=>d?.draftNode===true&&/^draft\/\d+$/.test(d.osmId)&&Array.isArray(d.draftPoint)&&d.draftPoint.length===2&&d.draftPoint.every(Number.isFinite)&&typeof d.name==='string'&&d.tags&&typeof d.tags==='object'):[];}catch(error){console.warn('仮node保存読み込み失敗',error);return [];}}
+ function writeDrafts(key,records){const storageKey=draftStorageKey(key);if(records.length){const payload=JSON.stringify(records);localStorage.setItem(storageKey,payload);if(localStorage.getItem(storageKey)!==payload)throw Error('保存確認に失敗しました');}else{localStorage.removeItem(storageKey);if(localStorage.getItem(storageKey)!==null)throw Error('削除確認に失敗しました');}}
+ function floorRecord(d){return {id:d.osmId,l:String(d.tags.level??''),t:'Node',p:[d.draftPoint],closed:false,n:'',color:'#5398df'};}
+ function draftState(key){let state=draftBuildings.get(key);if(!state){const items=readDrafts(key);const names=new Map(items.map(d=>[d.osmId,d.name]));const next=Math.max(0,...items.map(d=>[...d.name.replace(/^node /,'')].reduce((n,c)=>n*26+Math.max(0,c.charCodeAt(0)-64),0)));state={names,next,items,floor:items.map(floorRecord),nextId:Math.max(0,...items.map(d=>Number(d.osmId.split('/')[1])))+1};draftBuildings.set(key,state);}return state;}
  function draftName(state,id){if(!state.names.has(id)){let i=state.next++,name='';do{name=String.fromCharCode(65+i%26)+name;i=Math.floor(i/26)-1;}while(i>=0);state.names.set(id,'node '+name);}return state.names.get(id);}
- function draftShops(key){return draftBuildings.get(key)?.items||[];}
+ function draftShops(key){return key?draftState(key).items:[];}
  // Blank space or a second tap clears the selected building and its tenants.
  let tagHidden=false;
  function displayedSelection(){
@@ -439,7 +443,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   let pending=null;
   // Both save sources now use one per-element storage key.
   // A local review writes osmVersion=null, never a confirmed OSM version.
-  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,onChange:change=>{
+  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,...(newNode?{draftNode:true,saveReview:value=>{const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');const record={...item,tags:{...value.tags}};writeDrafts(key,[...readDrafts(key).filter(d=>d.osmId!==item.osmId),record]);item.tags=record.tags;const state=draftState(key);state.floor=(state.floor||[]).map(d=>d.id===item.osmId?floorRecord(record):d);},releaseReview:()=>{const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');writeDrafts(key,readDrafts(key).filter(d=>d.osmId!==item.osmId));const state=draftState(key);state.items=state.items.filter(d=>d.osmId!==item.osmId);state.floor=(state.floor||[]).filter(d=>d.id!==item.osmId);saveDraftEditor=null;closeEditor();}}:{}),onChange:change=>{
+   if(newNode)return;
    // Both successful local storage actions use the same draft renderer.
    // Keep the opening comparison (A) and the camera gesture unchanged.
    if(activeSource==='production'){
@@ -470,7 +475,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      syncProductionAuth();
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
-    reviewStorageCheck.section.hidden=newNode;
+    reviewStorageCheck.section.hidden=false;
     if(newNode)productionStatus.textContent='新規登録の送信処理は未接続です。';
     reviewStorageCheck.clearStatus();
     
