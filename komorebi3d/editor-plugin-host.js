@@ -1,6 +1,6 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
-import {mountEditorHost} from './maps/builder-editor-host.js?v=floor-live-preview-20261219';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=available-tabs-20261219';
+import {mountEditorHost} from './maps/builder-editor-host.js?v=lazy-floor-20261220';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=lazy-floor-20261220';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=node-to-way-20261219';
 export {oauthLoginResume};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=osm-production-only-20261219';

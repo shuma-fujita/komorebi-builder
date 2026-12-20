@@ -1,5 +1,5 @@
 // Host-neutral integration of the existing Builder editor. No game boot or map loading.
-import {mountBuilderEditor} from './builder-editor-connection.js?v=floor-live-preview-20261219';
+import {mountBuilderEditor} from './builder-editor-connection.js?v=lazy-floor-20261220';
 
 // Inject the actual label factory and preview implementation at the public entry.
 // The host provides viewport snapshots and rendering, never OSM editor internals.
@@ -38,7 +38,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,
     pickBuilding:(...args)=>pickBuilding(side,...args),allowEditing,
     getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
-    buildTenantLayout,
+    buildTenantLayout,onDiagnostic:report,onFloorTenants:tenants=>connection.preview.setFloorTenants(tenants),
     onEditorStateChange(open,details){
      if(open){editing={side,details};connection.clearTap();connection.preview.open(details);}
      else if(editing?.side===side){editing=null;connection.preview.close();}

@@ -25,7 +25,7 @@ const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0048de9115b24c0aaa6070f024661f2a5067362/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,allowEditing=()=>true}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,allowEditing=()=>true}={}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
@@ -510,15 +510,40 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    (useCached?cachedPreview.building:null);
   const selectedShops=useCached?cachedPreview.shops:
    selectedFeature?shopsForFocus(selectedKey):[];
+  const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
   let floorTenants=null;
-  if(item.kind==='building'&&selectedFeature?.points?.length>=3&&getFloorTenants){
-   try{const value=getFloorTenants(selectedFeature);if(Array.isArray(value))floorTenants=value;}catch(error){console.warn('Floor data unavailable',error);}
+  const details={building:selectedFeature,shops:selectedShops,screen,floorTenants:null};
+  function reportFloor(error,stage){
+   const message=String(error?.message||error);
+   console.warn('Floor editor '+stage,message);
+   onDiagnostic?.({event:'floor-editor-error',side:screen,stage,message});
+   return message;
   }
-  onEditorStateChange?.(true,{building:selectedFeature,shops:selectedShops,screen,floorTenants});
+  // Preserve authoritative tenant geometry for the initial 3D comparison.
+  function readFloorTenants(){
+   if(typeof getFloorTenants!=='function')throw Error('店舗情報の接続がありません');
+   const value=getFloorTenants(selectedFeature);
+   if(!Array.isArray(value))throw Error('平面図データ未準備');
+   return value;
+  }
+  if(floorEligible){
+   try{floorTenants=readFloorTenants();details.floorTenants=floorTenants;}catch(error){reportFloor(error,'data');}
+  }
+  onEditorStateChange?.(true,details);
   if(selectedFeature)editorPreviewGestures?.startAutoRotate();
-  if(item.kind==='building'&&selectedFeature?.points?.length>=3&&getFloorTenants){
+  floorRoot=document.createElement('div');floorRoot.hidden=true;form.append(floorRoot);
+  function floorStatus(message,retry=false){
+   floorRoot.replaceChildren();
+   const status=document.createElement('p');status.setAttribute('role','status');status.textContent=message;floorRoot.append(status);
+   if(retry){const button=document.createElement('button');button.type='button';button.textContent='再試行';button.onclick=initFloor;floorRoot.append(button);}
+  }
+  function initFloor(){
+   if(floorEditor||editor!==mask)return;
+   if(!floorEligible){floorStatus('建物を選択すると平面図編集を利用できます。');return;}
+   floorStatus('平面図を読み込み中…');
    try{
-    const tenants=floorTenants;if(!Array.isArray(tenants))throw Error('平面図データ未準備');
+    if(typeof buildTenantLayout!=='function')throw Error('区画計算の接続がありません');
+    const tenants=floorTenants??readFloorTenants();
     const sample=tenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon))).map(t=>{
      const levels=String(t.level??'').split(';').map(v=>v.trim()).filter(Boolean);
      return {id:t.key,l:levels.join(';'),levels,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};
@@ -527,11 +552,12 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     const levels=new Set(sample.flatMap(t=>t.levels));
     for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
     for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
-    floorRoot=document.createElement('div');floorRoot.hidden=true;form.append(floorRoot);
+    floorRoot.replaceChildren();
     floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,onDraftChange:value=>{floorDraft=value;emitPreviewDraft({allowReview:true});}});
-   }catch(error){floorRoot?.remove();floorRoot=null;console.warn('Floor editor unavailable',error);}
+    if(!floorTenants){floorTenants=tenants;details.floorTenants=tenants;onFloorTenants?.(tenants);}
+   }catch(error){floorEditor?.destroy();floorEditor=null;floorStatus('平面図編集を開始できません：'+reportFloor(error,'initialize'),true);}
   }
-  mountEditorTabs({form,handle,header,panels:{tags:tagContent,floor:floorRoot,logo:logoContent},canSwitch:()=>!productionBusy&&!loginBusy,onSwitch:key=>{floorEditor?.setVisible(key==='floor');if(key==='tags'&&!review.hidden)syncProductionAuth();}});
+  mountEditorTabs({form,handle,header,panels:{tags:tagContent,floor:floorRoot,logo:logoContent},canSwitch:()=>!productionBusy&&!loginBusy,onSwitch:key=>{if(key==='floor')initFloor();floorEditor?.setVisible(key==='floor');if(key==='tags'&&!review.hidden)syncProductionAuth();}});
   if(restore){
    // Apply the original row list as-is, including incomplete new tag names
    // and empty values. Never auto-confirm or send the restored draft.

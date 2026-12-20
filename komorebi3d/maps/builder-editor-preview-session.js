@@ -24,6 +24,12 @@ export function createBuilderEditorPreview({createPreview,applyLogos,preloadLogo
    try{const before=build();comparison=before?{before,after:before}:null;}catch(error){console.warn('Editor preview failed',error);}
   },
   close,
+  setFloorTenants(tenants){
+   if(disposed||!details||!Array.isArray(tenants))return;
+   details.floorTenants=tenants;
+   registryDirty=true;
+   if(!comparison){try{const before=build(),after=draft?build(draft):before;if(before&&after)comparison={before,after};}catch(error){console.warn('Editor floor preview failed',error);}}
+  },
   changeDraft(value){
    if(disposed||!details||!comparison)return;
    pending=value;if(draftFrame!==null)return;
