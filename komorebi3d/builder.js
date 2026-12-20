@@ -132,19 +132,19 @@ function applyChange(request){
 }
 // Saved draft nodes enter the same World building rebuild path as existing tag edits.
 function syncSavedDrafts(){
- if(!world?.ready)return;
+ if(!world?.sourceMap)return;
  const prefix='komorebi:floor-node-drafts:v1:'+activeSource+':';
  const wanted=new Map();
  for(let i=0;i<localStorage.length;i++){
   const key=localStorage.key(i);if(!key?.startsWith(prefix))continue;
-  const owner=key.slice(prefix.length),feature=world.mapFeatures.find(f=>f.type==='building'&&f.osmType+':'+f.osmId===owner);
+  const owner=key.slice(prefix.length),feature=world.sourceMap.elements.find(e=>e.tags?.building&&e.type+':'+e.id===owner);
   if(!feature)continue;
   let records;try{records=JSON.parse(localStorage.getItem(key));}catch{continue;}
   if(!Array.isArray(records))continue;
   for(const d of records){
    if(!d?.draftNode||d.createAttempt?.officialId||!Array.isArray(d.draftPoint)||d.draftPoint.length!==2||!d.draftPoint.every(Number.isFinite)||!d.tags)continue;
    if(d.tileId!=null&&String(d.tileId)!==String(world.sourceMap.tile?.id))continue;
-   const geo=d.geo??world.coordinates.osmAt(...d.draftPoint);
+   const geo=Number.isFinite(d.geo?.lat)&&Number.isFinite(d.geo?.lon)?d.geo:world.coordinates.osmAt(...d.draftPoint);
    if(!Number.isFinite(geo.lat)||!Number.isFinite(geo.lon))continue;
    const identity=owner+'/'+d.osmId;
    let hash=0;for(const c of identity)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
@@ -153,6 +153,7 @@ function syncSavedDrafts(){
   }
  }
  const previous=world.sourceMap.elements.filter(e=>e.komorebiDraft);
+ if(!world.ready){world.sourceMap.elements=world.sourceMap.elements.filter(e=>!e.komorebiDraft).concat([...wanted.values()]);return;}
  const affected=new Set([...previous,...wanted.values()].map(e=>e.komorebiOwner));
  for(const owner of affected){
   const old=previous.filter(e=>e.komorebiOwner===owner),next=[...wanted.values()].filter(e=>e.komorebiOwner===owner);
@@ -166,7 +167,7 @@ function syncSavedDrafts(){
   world.sourceMap=staged;
   try{
    const result=updateMapElement(world,{type,id,tags:building.tags,version:building.version},createMeshGeometry);
-   if(!result.applied){world.sourceMap=original;continue;}
+   if(!result.applied){world.sourceMap=original;console.warn('Saved draft building update skipped',owner,result.reason);continue;}
    logos.invalidate();logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]});
   }catch(error){world.sourceMap=original;console.warn('Saved draft update failed',error);}
  }
@@ -230,6 +231,7 @@ async function load(config){
   canvas.style.visibility='';
   filenameIndicator.setFilename(map.tileFilename);
   world={tenantFacades:config.tenantFacades,sourceMap:map,coordinates:createMapCoordinates(map.tile),ready:false,meshes:[],texturedFaces:[],buildingSlices:new Map(),liveMeshes:new Map(),genericReady:new Map(),genericPending:new Map(),genericFallbacks:new Map(),genericLogoPriority:{centers:new Map()},mapFeatures:[],labels:[]};
+  syncSavedDrafts();
   const steps=createMapBuildSteps(map,{tenantFacades:config.tenantFacades,halfSize:1000,timeBatched:true,splitPreparation:true});
   let control,started=performance.now(),index=0;
   for(;;){
