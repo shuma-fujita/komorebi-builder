@@ -261,7 +261,24 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   productionReviewNotice.className='komo-status';
   productionReviewNotice.textContent='確認用の下書きです。本番OSMには送信・保存していません。';
   productionReviewNotice.hidden=true;
-  review.append(previewTitle,json,productionReviewNotice);
+  const jsonHeader=document.createElement('div');
+  jsonHeader.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+  const copyJson=document.createElement('button');copyJson.type='button';copyJson.textContent='JSONをコピー';
+  copyJson.style.cssText='padding:8px 12px;border:1px solid #76988a;border-radius:8px;color:#a6efff;background:#263c33;font:700 12px system-ui;cursor:pointer';
+  const copyStatus=document.createElement('p');copyStatus.setAttribute('role','status');copyStatus.style.cssText='margin:4px 0;font-size:12px;color:#b8cabe';
+  copyJson.addEventListener('click',async()=>{
+   const value=json.textContent;
+   try{
+    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);
+    else{
+     const field=document.createElement('textarea');field.value=value;field.readOnly=true;field.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.append(field);
+     try{field.select();field.setSelectionRange(0,value.length);if(!document.execCommand('copy'))throw Error('コピーできません');}finally{field.remove();}
+    }
+    copyStatus.textContent='JSONをコピーしました。';
+   }catch(error){copyStatus.textContent='コピーできませんでした。JSONを手動で選択してください。';}
+  });
+  jsonHeader.append(previewTitle,copyJson);
+  review.append(jsonHeader,json,copyStatus,productionReviewNotice);
 
   const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;margin-top:12px;';
   const makeButton=(label,primary=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='flex:1;padding:11px 5px;border:1px solid #91aca0;border-radius:8px;background:'+(primary?'#236c56':'#fff')+';color:'+(primary?'white':'#163c30')+';font:700 14px system-ui;';return b;};
@@ -464,7 +481,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   reviewStorageCheck.section.hidden=true;
   confirm.addEventListener('click',()=>{
    try{
-    pending=collect();error.textContent='';
+    pending=collect();error.textContent='';copyStatus.textContent='';
     json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
     rows.hidden=true;add.hidden=true;tagsHeader.hidden=true;review.hidden=false;
     sourceStatus.hidden=true;osmPageLink.hidden=true;
