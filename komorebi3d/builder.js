@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
-import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=draft-names-20261220';
+import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=draft-warning-20261220';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/maps/logo-work-queue.js';
@@ -23,7 +23,7 @@ import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js?v=g
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/controller/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=tenant-modes-mock-20261217';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
-import {mountLocalStorageManager} from './local-storage-panel.js?v=draft-names-20261220';
+import {mountLocalStorageManager} from './local-storage-panel.js?v=draft-warning-20261220';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};
