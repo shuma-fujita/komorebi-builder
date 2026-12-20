@@ -10,7 +10,7 @@ import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-lay
 import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-20261219';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
-import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9c1088b6126f5f2ab88c6d19eb674c4498867c63/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@527cd48c8816697312f7d85a968c4f6a218481ea/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=osm-production-only-20261219';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
@@ -22,7 +22,7 @@ import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLo
 import {sendOsmProductionTags} from './osm-production-write.js?v=osm-persistent-login-20261219';
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
-import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9c1088b6126f5f2ab88c6d19eb674c4498867c63/komorebi3d/maps/object-placement.js';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@527cd48c8816697312f7d85a968c4f6a218481ea/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
 export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true}={}){
@@ -542,7 +542,12 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     line('対象',item.osmType+'/'+item.osmId);
     line('環境',[editorContext?.world==='play'?'Play':editorContext?.world==='builder'?'Builder':'不明',screen,mapSource==='new'?'新2km':mapSource==='old'?'旧2km':mapSource].filter(Boolean).join(' / '));
     for(const [key,label] of [['sourceMap','OSM地図データ'],['coordinates','座標変換情報'],['building','建物情報'],['ready','地図生成状態']]){
-     const value=diagnostic.checks?.[key];line(label,value===true?'✓ 正常':value===false?'× 失敗':'— 未確認',value===true?'#91dda7':value===false?'#ee8888':'#a7b9ae');
+     const value=diagnostic.checks?.[key];
+     const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0';
+     const name=document.createElement('span');name.textContent=label;
+     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','19');svg.setAttribute('height','19');svg.setAttribute('fill','none');svg.setAttribute('stroke',value===true?'#24AE70':value===false?'#DC4545':'#a7b9ae');svg.setAttribute('stroke-width','2');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('role','img');svg.setAttribute('aria-label',value===true?'正常':value===false?'失敗':'未確認');svg.style.flexShrink='0';
+     const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','12');circle.setAttribute('cy','12');circle.setAttribute('r','9');svg.append(circle);
+     const mark=document.createElementNS(ns,'path');mark.setAttribute('d',value===true?'m8 12 3 3 5-6':value===false?'m9 9 6 6m0-6-6 6':'M8 12h8');svg.append(mark);row.append(name,svg);box.append(row);
     }
     const cause=document.createElement('div');cause.style.cssText='border-top:1px solid #435c4d;margin-top:6px;padding-top:6px;color:#ee8888;white-space:normal';cause.textContent='原因：'+String(diagnostic.cause||'不明').slice(0,240);box.append(cause);
     line('処理',diagnostic.operation||'不明');floorRoot.append(box);

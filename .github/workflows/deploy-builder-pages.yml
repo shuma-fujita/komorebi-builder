@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: shuma-fujita/komorebi-world
-          ref: 9c1088b6126f5f2ab88c6d19eb674c4498867c63
+          ref: 527cd48c8816697312f7d85a968c4f6a218481ea
           path: .world-ci
           persist-credentials: false
       - run: node scripts/check-builder.mjs
