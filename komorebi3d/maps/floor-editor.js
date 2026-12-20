@@ -9,7 +9,7 @@ root.innerHTML='<style>.komo-floor-editor[hidden]{display:none}.komo-floor-edito
 const $=s=>root.querySelector(s),c=$('canvas'),g=c.getContext('2d'),copy=x=>JSON.parse(JSON.stringify(x));
 let menuLevel=null,levelHold=null,skipClick=null;
 let diagnostic=null,recording=false;
-let data=copy(sample),view='ALL',edit=null,active=null,next=1,anchor=null,vertex=-1,three=initialThree,W=320,H=320,zoom=1,angle=0,pan=[0,0],guides=[];
+let data=copy(sample),view='ALL',edit=null,active=null,next=Math.max(0,...sample.map(d=>/^draft\/(\d+)$/.test(String(d.id))?Number(String(d.id).split('/')[1]):0))+1,anchor=null,vertex=-1,three=initialThree,W=320,H=320,zoom=1,angle=0,pan=[0,0],guides=[];
 const history=createFloorHistory(sample),selections=new Map();
 const nodeRegions=createNodeRegionDisplay(buildTenantLayout);
 const current=()=>data.find(d=>d.id===active),visible=()=>data.filter(d=>view==='ALL'||(d.levels||[d.l]).includes(view)),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
