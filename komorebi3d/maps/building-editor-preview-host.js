@@ -20,15 +20,16 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  const coordinates=createMapCoordinates(tile);
  // Supply nearby store nodes so the existing facade/tenant matching logic runs.
  let tenantNodes=(shops||[]).filter(s=>s.kind==='poi'&&s.osmType==='node'&&
-  Number.isFinite(s.x)&&Number.isFinite(s.z)).map(s=>({
-   type:'node',id:s.osmId,version:s.osmVersion??null,
-   ...coordinates.osmAt(s.x,s.z),
+  (s.draftNode?Array.isArray(s.draftPoint)&&s.draftPoint.every(Number.isFinite):Number.isFinite(s.x)&&Number.isFinite(s.z))).map(s=>({
+   type:'node',id:s.draftNode?-Number(String(s.osmId).split('/').at(-1)):s.osmId,version:s.osmVersion??null,
+   ...coordinates.osmAt(...(s.draftNode?s.draftPoint:[s.x,s.z])),
    tags:{...(s.tags||{})}
  }));
  // Use authoritative tenant geometry for both sides; overlay session-local floor drafts only on After.
  if(Array.isArray(floorTenants)){
   const original=floorTenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon)));
   const keys=new Set(original.map(t=>t.key));
+  const draftShops=new Map((shops||[]).filter(s=>s.draftNode).map(s=>[s.osmId,s]));
   const byKey=new Map(original.map(t=>[t.key,t]));
   const plan=Array.isArray(draft?.floorDraft)?draft.floorDraft:original.map(t=>({id:t.key,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',l:t.level}));
   const elements=[];
@@ -38,16 +39,17 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
    // Converted Nodes need a distinct temporary Way ID, not an existing Way's OSM ID.
    const id=base&&base.type!==type?-(1000000000000+Number(base.id)):base?.id??-Number(String(entry.id).split('/').at(-1));
    if(!Number.isFinite(Number(id)))continue;
-   const tags=base?{...(draft?.tags&&draft.osmType===base.type&&String(draft.osmId)===String(base.id)?draft.tags:base.tags)}:{shop:'yes',level:String(entry.l??'')};
+   const tags=base?{...(draft?.tags&&draft.osmType===base.type&&String(draft.osmId)===String(base.id)?draft.tags:base.tags)}:{...(draftShops.get(entry.id)?.tags||{}),...(entry.tags||{}),level:String(entry.l??'')};
    const pts=entry.p.map(q=>coordinates.osmAt(...q));
    elements.push(type==='node'?{type,id,tags,...pts[0]}:{type,id,tags,geometry:[...pts,pts[0]]});
   }
-  tenantNodes=[...tenantNodes.filter(n=>!keys.has(n.type+'/'+n.id)),...elements];
+  const replaced=new Set(elements.map(n=>n.type+'/'+n.id));
+  tenantNodes=[...tenantNodes.filter(n=>!keys.has(n.type+'/'+n.id)&&!replaced.has(n.type+'/'+n.id)&&!(Array.isArray(draft?.floorDraft)&&Number(n.id)<0)),...elements];
  }
  // Match by original OSM ID, never by a copied development-server ID.
  let tenantLevelChanged=false;
  if(draft?.tags){
-  const target=tenantNodes.find(n=>draft.osmType==='node'&&String(n.id)===String(draft.osmId));
+  const target=tenantNodes.find(n=>draft.osmType==='node'&&String(n.id)===String(String(draft.osmId).startsWith('draft/')?-Number(String(draft.osmId).split('/').at(-1)):draft.osmId));
   if(target){
    tenantLevelChanged=String(target.tags.level??'')!==String(draft.tags.level??'');
    target.tags={...draft.tags};
