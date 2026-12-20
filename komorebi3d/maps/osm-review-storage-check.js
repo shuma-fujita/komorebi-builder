@@ -47,7 +47,7 @@ export function releaseOsmReviewStorageCheck(review){
 }
 // Insert at the TOP of the confirmation UI. getReview returns only a
 // currently displayed draft, never a production save-success callback.
-export function prependOsmReviewStorageCheck(reviewPanel,{getReview,onChange}={}){
+export function prependOsmReviewStorageCheck(reviewPanel,{getReview,onChange,saveReview=saveOsmReviewStorageCheck,releaseReview=releaseOsmReviewStorageCheck,draftNode=false}={}){
  if(typeof getReview!=='function')throw Error('確認データの取得処理がありません。');
  const section=document.createElement('section');
  section.className='komo-review-storage-check';
@@ -63,13 +63,13 @@ export function prependOsmReviewStorageCheck(reviewPanel,{getReview,onChange}={}
   return button;
  };
  const save=makeButton('ローカルストレージに保存');
- const release=makeButton('ローカルストレージ開放');
+ const release=makeButton(draftNode?'ローカルストレージから削除':'ローカルストレージ開放');
  const status=document.createElement('p');
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  status.style.cssText='min-height:1em;margin:8px 0 0;color:#ffd08a;font:11px/1.5 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere;';
  const help=document.createElement('p');
  help.style.cssText='margin:7px 0 0;color:#b8cabe;font:10px/1.5 system-ui,-apple-system,sans-serif;';
- help.textContent='新2kmの3Dへ一時反映します。保存・開放は動作確認専用で、本番OSMへの送信や正式なGeofabrik反映待ち記録にはなりません。';
+ help.textContent=draftNode?'仮nodeの位置とタグを端末に保存します。削除すると保存済みの仮nodeを取り除きます。本番OSMには送信しません。':'新2kmの3Dへ一時反映します。保存・開放は動作確認専用で、本番OSMへの送信や正式なGeofabrik反映待ち記録にはなりません。';
  const invoke=(action,kind,okText)=>{
   let review;
   try{
@@ -95,8 +95,8 @@ export function prependOsmReviewStorageCheck(reviewPanel,{getReview,onChange}={}
    }
   }
  };
- save.addEventListener('click',()=>invoke(saveOsmReviewStorageCheck,'save','✅ 動作確認用データをlocalStorageへ保存しました。'));
- release.addEventListener('click',()=>invoke(releaseOsmReviewStorageCheck,'release','✅ 動作確認用データをlocalStorageから開放しました。'));
+ save.addEventListener('click',()=>invoke(saveReview,'save','✅ 動作確認用データをlocalStorageへ保存しました。'));
+ release.addEventListener('click',()=>invoke(releaseReview,'release','✅ 動作確認用データをlocalStorageから開放しました。'));
  buttons.append(save,release);
  section.append(heading,buttons,status,help);
  reviewPanel.prepend(section);
