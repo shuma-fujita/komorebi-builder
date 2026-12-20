@@ -21,7 +21,9 @@ import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {sendOsmProductionTags} from './osm-production-write.js?v=osm-persistent-login-20261219';
+import {sendOsmProductionTags,sendOsmProductionNode} from './osm-production-write.js?v=node-create-20261220';
+// Explicit release gate: new node production submission remains disabled.
+const ENABLE_NODE_CREATE_SEND=false;
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/maps/object-placement.js';
@@ -76,7 +78,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function floorRecord(d){return {id:d.osmId,l:String(d.tags.level??''),t:'Node',p:[d.draftPoint],closed:false,n:'',color:'#5398df'};}
  function draftState(key){let state=draftBuildings.get(key);if(!state){const items=readDrafts(key);const names=new Map(items.map(d=>[d.osmId,d.name]));const next=Math.max(0,...items.map(d=>[...d.name.replace(/^node /,'')].reduce((n,c)=>n*26+Math.max(0,c.charCodeAt(0)-64),0)));state={names,next,items,floor:items.map(floorRecord),nextId:Math.max(0,...items.map(d=>Number(d.osmId.split('/')[1])))+1};draftBuildings.set(key,state);}return state;}
  function draftName(state,id){if(!state.names.has(id)){let i=state.next++,name='';do{name=String.fromCharCode(65+i%26)+name;i=Math.floor(i/26)-1;}while(i>=0);state.names.set(id,'node '+name);}return state.names.get(id);}
- function draftShops(key){return key?draftState(key).items:[];}
+ function draftShops(key){if(!key)return [];const state=draftState(key);const existing=new Set((selectedShops||[]).map(s=>String(s.osmId)));return [...state.items.filter(d=>!d.createAttempt?.officialId),...(state.confirmed||[]).filter(d=>!existing.has(String(d.osmId)))];}
  // Blank space or a second tap clears the selected building and its tenants.
  let tagHidden=false;
  function displayedSelection(){
@@ -300,7 +302,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
    const hasChanges=Boolean(pending&&Object.keys(pending.changes).length);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
-   productionSend.disabled=newNode||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||!validVersion||typeof onConfirmedOsmTagSave!=='function';
+   productionSend.disabled=(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&!validVersion)||typeof onConfirmedOsmTagSave!=='function';
    productionSend.textContent=productionBusy?'送信中…':productionSent?'送信済み':'本番OSMへ送信';
    productionSend.style.opacity=productionSend.disabled?'.5':'1';
    back.disabled=productionBusy;
@@ -313,11 +315,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    catch(e){productionAuthStatus.textContent='認証開始エラー: '+e.message;productionLogin.disabled=false;}finally{loginBusy=false;}
   });
   productionSend.addEventListener('click',async()=>{
-   if(productionSend.disabled||activeSource!=='production'||!pending)return;
+   if(productionSend.disabled||activeSource!=='production'||!pending||(newNode&&(!ENABLE_NODE_CREATE_SEND||item.createAttempt)))return;
    const submitted=pending;
    productionBusy=true;productionStatus.textContent='本番OSMへ送信中…';syncProductionAuth();
    try{
-    const result=await sendOsmProductionTags(submitted);
+    const result=newNode?await sendOsmProductionNode(submitted,{onCreateStart:changesetId=>{const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');const records=readDrafts(key);if(records.some(d=>d.osmId===item.osmId&&d.createAttempt))throw Error('登録結果の確認が必要です。');const record={...item,tags:{...submitted.tags},createAttempt:{changesetId}};writeDrafts(key,[...records.filter(d=>d.osmId!==item.osmId),record]);item.createAttempt=record.createAttempt;}}):await sendOsmProductionTags(submitted);
     productionSent=true;
     productionVersion=result.version;
     baseTags={...result.tags};productionDraft={...baseTags};
@@ -328,6 +330,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     productionStatus.append(document.createTextNode('\n'),resultLink);
     if(result.closeWarning)productionStatus.append(document.createTextNode('\n変更セット終了時の警告: '+result.closeWarning));
     try{
+     if(newNode){const key=originalOwnerKey,state=draftState(key);const id=item.osmId;const official={kind:'poi',osmType:'node',osmId:result.id,osmVersion:result.version,name:result.tags.name||result.tags.brand||'名称なし',tags:{...result.tags},x:item.draftPoint[0],z:item.draftPoint[1]};state.confirmed??=[];state.confirmed.push(official);state.items=state.items.filter(d=>d.osmId!==id);state.floor=(state.floor||[]).filter(d=>d.id!==id);saveDraftEditor=null;writeDrafts(key,readDrafts(key).map(d=>d.osmId===id?{...d,createAttempt:{changesetId:result.changesetId,officialId:result.id}}:d));}
      const saved=await onConfirmedOsmTagSave(result);
      if(!saved?.persisted)throw Error('端末保存に失敗しました。');
      else productionStatus.append(document.createTextNode('\nGeofabrik反映待ちデータを保存しました。'));
@@ -406,7 +409,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    }
    return values;
   };
-  if(newNode)saveDraftEditor=()=>{item.tags=captureDraft();};
+  if(newNode)saveDraftEditor=()=>{if(!item.createAttempt)item.tags=captureDraft();};
   const isEdited=()=>{
    const reference=baseTags;
    return reference!==null&&hasOsmTagChanges(reference,captureDraft());
@@ -448,7 +451,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    refreshOsmPageLink();
    tagOrderRules=cachedTagOrderRules;
    renderTags(productionDraft??baseTags,true);
-   sourceStatus.textContent=newNode?'新規nodeのタグを編集できます。本番登録処理は未接続です。':'地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
+   sourceStatus.textContent=newNode?'新規nodeのタグを編集できます。本番送信は無効化されています。':'地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
   }
   function collect(){
    if(newNode){const tags=Object.create(null);for(const {key,value} of captureRows()){const k=key.trim();if(!k&&!value)continue;if(!k||!value.trim()||Object.hasOwn(tags,k))throw Error('タグ名・値の未入力または重複があります。');tags[k]=value;}const owner=buildings.find(b=>b.osmType+':'+b.osmId===originalOwnerKey);if(!owner?.previewTile||!Array.isArray(item.draftPoint)||!item.draftPoint.every(Number.isFinite))throw Error('仮nodeの座標変換情報がありません。');const payload=makeNodeCreatePayload(createMapCoordinates(owner.previewTile).osmAt(...item.draftPoint),tags);return {osm:{type:'node',operation:'create'},payload,changes:{...tags},tags,originalTags:{}};}
@@ -462,7 +465,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   let pending=null;
   // Both save sources now use one per-element storage key.
   // A local review writes osmVersion=null, never a confirmed OSM version.
-  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,...(newNode?{draftNode:true,saveReview:value=>{const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');const record={...item,tags:{...value.tags}};writeDrafts(key,[...readDrafts(key).filter(d=>d.osmId!==item.osmId),record]);item.tags=record.tags;const state=draftState(key);state.floor=(state.floor||[]).map(d=>d.id===item.osmId?floorRecord(record):d);},releaseReview:()=>{const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');writeDrafts(key,readDrafts(key).filter(d=>d.osmId!==item.osmId));const state=draftState(key);state.items=state.items.filter(d=>d.osmId!==item.osmId);state.floor=(state.floor||[]).filter(d=>d.id!==item.osmId);saveDraftEditor=null;closeEditor();}}:{}),onChange:change=>{
+  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,...(newNode?{draftNode:true,saveReview:value=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');const record={...item,tags:{...value.tags}};writeDrafts(key,[...readDrafts(key).filter(d=>d.osmId!==item.osmId),record]);item.tags=record.tags;const state=draftState(key);state.floor=(state.floor||[]).map(d=>d.id===item.osmId?floorRecord(record):d);},releaseReview:()=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');writeDrafts(key,readDrafts(key).filter(d=>d.osmId!==item.osmId));const state=draftState(key);state.items=state.items.filter(d=>d.osmId!==item.osmId);state.floor=(state.floor||[]).filter(d=>d.id!==item.osmId);saveDraftEditor=null;closeEditor();}}:{}),onChange:change=>{
    if(newNode)return;
    // Both successful local storage actions use the same draft renderer.
    // Keep the opening comparison (A) and the camera gesture unchanged.
@@ -495,7 +498,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
     reviewStorageCheck.section.hidden=false;
-    if(newNode){productionStatus.textContent='新規登録の送信処理は未接続です。';productionReviewNotice.textContent='送信用XMLと共通のデータです。changesetは送信時に確定します。';}
+    if(newNode){productionStatus.textContent='新規登録の本番送信は無効化されています。';productionReviewNotice.textContent='送信用XMLと共通のデータです。changesetは送信時に確定します。';}
     reviewStorageCheck.clearStatus();
     
     controls.replaceChildren(back);
