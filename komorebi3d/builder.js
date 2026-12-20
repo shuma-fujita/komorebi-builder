@@ -130,6 +130,47 @@ function applyChange(request){
  }
  return result;
 }
+// Saved draft nodes enter the same World building rebuild path as existing tag edits.
+function syncSavedDrafts(){
+ if(!world?.ready)return;
+ const prefix='komorebi:floor-node-drafts:v1:'+activeSource+':';
+ const wanted=new Map();
+ for(let i=0;i<localStorage.length;i++){
+  const key=localStorage.key(i);if(!key?.startsWith(prefix))continue;
+  const owner=key.slice(prefix.length),feature=world.mapFeatures.find(f=>f.type==='building'&&f.osmType+':'+f.osmId===owner);
+  if(!feature)continue;
+  let records;try{records=JSON.parse(localStorage.getItem(key));}catch{continue;}
+  if(!Array.isArray(records))continue;
+  for(const d of records){
+   if(!d?.draftNode||d.createAttempt?.officialId||!Array.isArray(d.draftPoint)||d.draftPoint.length!==2||!d.draftPoint.every(Number.isFinite)||!d.tags)continue;
+   if(d.tileId!=null&&String(d.tileId)!==String(world.sourceMap.tile?.id))continue;
+   const geo=d.geo??world.coordinates.osmAt(...d.draftPoint);
+   if(!Number.isFinite(geo.lat)||!Number.isFinite(geo.lon))continue;
+   const identity=owner+'/'+d.osmId;
+   let hash=0;for(const c of identity)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
+   let id=-(10000000000+hash);while([...wanted.values()].some(e=>e.id===id))id--;
+   wanted.set(identity,{type:'node',id,lat:geo.lat,lon:geo.lon,tags:{...d.tags},komorebiDraft:identity,komorebiOwner:owner});
+  }
+ }
+ const previous=world.sourceMap.elements.filter(e=>e.komorebiDraft);
+ const affected=new Set([...previous,...wanted.values()].map(e=>e.komorebiOwner));
+ for(const owner of affected){
+  const old=previous.filter(e=>e.komorebiOwner===owner),next=[...wanted.values()].filter(e=>e.komorebiOwner===owner);
+  if(JSON.stringify(old)===JSON.stringify(next))continue;
+  const [type,id]=owner.split(':');
+  const building=world.sourceMap.elements.find(e=>e.type===type&&String(e.id)===id);
+  if(!building)continue;
+  const original=world.sourceMap;
+  const staged=Object.defineProperties({},Object.getOwnPropertyDescriptors(original));
+  staged.elements=original.elements.filter(e=>e.komorebiOwner!==owner).concat(next);
+  world.sourceMap=staged;
+  try{
+   const result=updateMapElement(world,{type,id,tags:building.tags,version:building.version},createMeshGeometry);
+   if(!result.applied){world.sourceMap=original;continue;}
+   logos.invalidate();logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]});
+  }catch(error){world.sourceMap=original;console.warn('Saved draft update failed',error);}
+ }
+}
 function getViewport(){
  if(!ready||!world||!lastMapPose||!isCurrentMap())return null;
  return {identity:world,source:activeSource,tileId:activeTile,ready:true,canvas,camera:lastMapPose,focus:{x:poseState.x,y:poseState.altitude,z:poseState.z}};
@@ -194,7 +235,7 @@ async function load(config){
   for(;;){
    checkCurrent();
    const result=steps.next(control);control=undefined;
-   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;for(const request of deferredReviewKeys.values()){try{applyChange(request);}catch(error){console.warn('Deferred element update failed',error);}}deferredReviewKeys.clear();status('地図生成完了: '+result.value.counts.buildings+' 建物');break;}
+   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;for(const request of deferredReviewKeys.values()){try{applyChange(request);}catch(error){console.warn('Deferred element update failed',error);}}deferredReviewKeys.clear();syncSavedDrafts();status('地図生成完了: '+result.value.counts.buildings+' 建物');break;}
    const step=result.value;
    if(step.type==='batch'){
     const offset=world.meshes.length;
@@ -231,15 +272,17 @@ function render(now){
  }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}finally{finishPerformanceFrame(renderer,sample,completed);}
 }
 
-return {getBuildingOccupants:feature=>getBuildingOccupants(world,feature),getBuildingFacadeDecision:feature=>getBuildingFacadeDecision(world,feature),load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+return {syncSavedDrafts,getBuildingOccupants:feature=>getBuildingOccupants(world,feature).filter(t=>Number(t.id)>=0),getBuildingFacadeDecision:feature=>getBuildingFacadeDecision(world,feature),load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
+window.addEventListener('komorebi:floor-drafts-changed',()=>{for(const screen of Object.values(screens))screen.syncSavedDrafts();});
 function applyElementChange(request){
  let result={applied:false,reason:'新2kmの再読み込み時に反映します'};
  for(const screen of Object.values(screens)){const next=screen.applyChange(request);if(next.applied)result=next;}
  return result;
 }
 window.addEventListener('komorebi:local-storage-deleted',event=>{
+ if(event.detail?.key?.startsWith('komorebi:floor-node-drafts:v1:')){for(const screen of Object.values(screens))screen.syncSavedDrafts();editorConnection.clearSelection();return;}
  const osm=event.detail?.osm;if(!osm)return;
  try{editorConnection.notifySavedChange(osm);editorConnection.clearSelection();}catch(error){publish('status','OSM差分の表示更新失敗: '+error.message);}
 });
