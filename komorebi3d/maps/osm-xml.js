@@ -55,3 +55,27 @@ export function makeElementXmlWithTags(item,changesetId,tags){
  doc.documentElement.appendChild(element);
  return new XMLSerializer().serializeToString(doc);
 }
+
+ // New-node payload is the single source for both JSON review and XML serialization.
+export function makeNodeCreatePayload(coordinates,tags){
+ const {lat,lon}=coordinates||{};
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error('OSM緯度・経度が不正です。');
+ const tag=Object.entries(tags).map(([k,v])=>{
+  if(!k||typeof v!=='string'||/[\u0000-\u001f=]/.test(k)||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/.test(v))throw Error('OSMタグが不正です。');
+  return {k,v};
+ });
+ return {osm:{version:'0.6',generator:'Komorebi',node:{lat:Number(lat.toFixed(7)),lon:Number(lon.toFixed(7)),changeset:null,tag}}};
+}
+export function makeNodeCreateXml(payload,changesetId){
+ if(!/^[1-9]\d*$/.test(String(changesetId)))throw Error('変更セットIDが不正です。');
+ const {osm}=payload;
+ const doc=document.implementation.createDocument(null,'osm',null);
+ doc.documentElement.setAttribute('version',osm.version);
+ doc.documentElement.setAttribute('generator',osm.generator);
+ const node=doc.createElement('node');
+ for(const key of ['lat','lon'])node.setAttribute(key,String(osm.node[key]));
+ node.setAttribute('changeset',String(changesetId));
+ for(const {k,v} of osm.node.tag){const tag=doc.createElement('tag');tag.setAttribute('k',k);tag.setAttribute('v',v);node.appendChild(tag);}
+ doc.documentElement.appendChild(node);
+ return new XMLSerializer().serializeToString(doc);
+}
