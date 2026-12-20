@@ -124,7 +124,7 @@ export function mountLocalStorageManager(doc=document,{readOnly=false}={}){
     meta.appendChild(nameLabel);
    }
    row.appendChild(meta);
-   for(const draft of draftRecords(item)){const line=text('p',draftLabel(draft),'storage-entry-about');const name=text('span',draft.name||'名称なし','storage-entry-name');line.style.cssText='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#ffdf9d';line.appendChild(name);row.appendChild(line);}
+   for(const draft of draftRecords(item)){const line=text('p',draftLabel(draft),'storage-entry-about');const name=text('span',draft.name||'名称なし','storage-entry-name');line.style.cssText='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap';line.appendChild(name);if(!draft.createAttempt?.officialId){line.style.background='rgba(255,176,68,.16)';line.style.borderLeft='3px solid #ffbd62';line.style.padding='7px 6px';const status=text('span','⚠ OSM未送信');status.style.cssText='flex-basis:100%;color:#ffd08a;font:600 10px/1.5 system-ui,-apple-system,sans-serif';line.appendChild(status);}row.appendChild(line);}
    const details=doc.createElement('details');
    const toggle=text('summary','保存内容を確認');
    const pre=text('pre','');
