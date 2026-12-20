@@ -14,6 +14,8 @@ export function mount(host){
  const overlay=createSavedOverlayBridge(host);
  let changed=false;
  const connection=mountEditorHost({...host,
+  getFloorTenants:host.getBuildingOccupants??host.getFloorTenants,
+  buildTenantLayout:host.worldPreview.buildTenantLayout??host.buildTenantLayout,
   onOsmLoginRedirect:(value,editing,gesture)=>{
    const game=host.captureGameState?.(editing?.side);
    if(!game||!editing?.details)return false;
