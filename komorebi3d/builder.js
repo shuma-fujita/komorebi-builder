@@ -1,23 +1,24 @@
-import {beginPerformanceFrame,markPerformance,renderMeasured,finishPerformanceFrame} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/performance-diagnostics.js';
+import {beginPerformanceFrame,markPerformance,renderMeasured,finishPerformanceFrame} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/performance-diagnostics.js';
 import {createFrameRateMeter} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/FrameRateMeter.js';
-import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/frame-rate-indicator.js';
-import {createMapLogoController} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-logo-controller.js';
+import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/frame-rate-indicator.js';
+import {createMapLogoController} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-logo-controller.js';
 import {adaptiveNearPlane} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/AdaptiveNearPlane.js';
 import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/RendererFactory.js';
 import {createMeshGeometry,createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/MeshRenderSnapshot.js';
-import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-loader.js';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
-import {mapCameraRenderPose} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-render-pose.js';
-import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-motion.js';
+import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-loader.js';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
+import {mapCameraRenderPose} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-render-pose.js';
+import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-motion.js';
 import {uenoOpeningPose} from './builder-opening-view.js';
-import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-filename-indicator.js';
-import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
+import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-filename-indicator.js';
+import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
 import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=logo-name-fallback-pinfix-20261220';
-import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/editor-world-access.js';
-import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
-import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/logo-work-queue.js';
-import {selectMapBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-building-selection.js';
-import {updateMapElement} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6b6bc3ae4c45468369a8ab9a295b7f381be8f33c/komorebi3d/maps/map-building-update.js';
+import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/editor-world-access.js';
+import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
+import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/logo-work-queue.js';
+import {selectMapBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-building-selection.js';
+import {syncSavedDrafts as syncWorldDrafts,observeSavedDrafts} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/saved-draft-overlay.js';
+import {updateMapElement} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@69f3aeb4dfa14152236983cfdecbe78075eae674/komorebi3d/maps/map-building-update.js';
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js?v=unified-test-settings-20261210';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js?v=ground-back-v1';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/controller/input/InputManager.js';
@@ -131,47 +132,7 @@ function applyChange(request){
  return result;
 }
 // Saved draft nodes enter the same World building rebuild path as existing tag edits.
-function syncSavedDrafts(){
- if(!world?.sourceMap)return;
- const prefix='komorebi:floor-node-drafts:v1:'+activeSource+':';
- const wanted=new Map();
- for(let i=0;i<localStorage.length;i++){
-  const key=localStorage.key(i);if(!key?.startsWith(prefix))continue;
-  const owner=key.slice(prefix.length),feature=world.sourceMap.elements.find(e=>e.tags?.building&&e.type+':'+e.id===owner);
-  if(!feature)continue;
-  let records;try{records=JSON.parse(localStorage.getItem(key));}catch{continue;}
-  if(!Array.isArray(records))continue;
-  for(const d of records){
-   if(!d?.draftNode||d.createAttempt?.officialId||!Array.isArray(d.draftPoint)||d.draftPoint.length!==2||!d.draftPoint.every(Number.isFinite)||!d.tags)continue;
-   if(d.tileId!=null&&String(d.tileId)!==String(world.sourceMap.tile?.id))continue;
-   const geo=Number.isFinite(d.geo?.lat)&&Number.isFinite(d.geo?.lon)?d.geo:world.coordinates.osmAt(...d.draftPoint);
-   if(!Number.isFinite(geo.lat)||!Number.isFinite(geo.lon))continue;
-   const identity=owner+'/'+d.osmId;
-   let hash=0;for(const c of identity)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
-   let id=-(10000000000+hash);while([...wanted.values()].some(e=>e.id===id))id--;
-   wanted.set(identity,{type:'node',id,lat:geo.lat,lon:geo.lon,tags:{...d.tags},komorebiDraft:identity,komorebiOwner:owner});
-  }
- }
- const previous=world.sourceMap.elements.filter(e=>e.komorebiDraft);
- if(!world.ready){world.sourceMap.elements=world.sourceMap.elements.filter(e=>!e.komorebiDraft).concat([...wanted.values()]);return;}
- const affected=new Set([...previous,...wanted.values()].map(e=>e.komorebiOwner));
- for(const owner of affected){
-  const old=previous.filter(e=>e.komorebiOwner===owner),next=[...wanted.values()].filter(e=>e.komorebiOwner===owner);
-  if(JSON.stringify(old)===JSON.stringify(next))continue;
-  const [type,id]=owner.split(':');
-  const building=world.sourceMap.elements.find(e=>e.type===type&&String(e.id)===id);
-  if(!building)continue;
-  const original=world.sourceMap;
-  const staged=Object.defineProperties({},Object.getOwnPropertyDescriptors(original));
-  staged.elements=original.elements.filter(e=>e.komorebiOwner!==owner).concat(next);
-  world.sourceMap=staged;
-  try{
-   const result=updateMapElement(world,{type,id,tags:building.tags,version:building.version},createMeshGeometry);
-   if(!result.applied){world.sourceMap=original;console.warn('Saved draft building update skipped',owner,result.reason);continue;}
-   logos.invalidate();logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]});
-  }catch(error){world.sourceMap=original;console.warn('Saved draft update failed',error);}
- }
-}
+function syncSavedDrafts(){if(world?.ready)syncWorldDrafts(world,activeSource,createMeshGeometry,logos);}
 function getViewport(){
  if(!ready||!world||!lastMapPose||!isCurrentMap())return null;
  return {identity:world,source:activeSource,tileId:activeTile,ready:true,canvas,camera:lastMapPose,focus:{x:poseState.x,y:poseState.altitude,z:poseState.z}};
@@ -231,7 +192,7 @@ async function load(config){
   canvas.style.visibility='';
   filenameIndicator.setFilename(map.tileFilename);
   world={tenantFacades:config.tenantFacades,sourceMap:map,coordinates:createMapCoordinates(map.tile),ready:false,meshes:[],texturedFaces:[],buildingSlices:new Map(),liveMeshes:new Map(),genericReady:new Map(),genericPending:new Map(),genericFallbacks:new Map(),genericLogoPriority:{centers:new Map()},mapFeatures:[],labels:[]};
-  syncSavedDrafts();
+  syncWorldDrafts(world,source,createMeshGeometry,logos);
   const steps=createMapBuildSteps(map,{tenantFacades:config.tenantFacades,halfSize:1000,timeBatched:true,splitPreparation:true});
   let control,started=performance.now(),index=0;
   for(;;){
@@ -277,7 +238,7 @@ function render(now){
 return {syncSavedDrafts,getBuildingOccupants:feature=>getBuildingOccupants(world,feature).filter(t=>Number(t.id)>=0),getBuildingFacadeDecision:feature=>getBuildingFacadeDecision(world,feature),load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
-window.addEventListener('komorebi:floor-drafts-changed',()=>{for(const screen of Object.values(screens))screen.syncSavedDrafts();});
+observeSavedDrafts(()=>{for(const screen of Object.values(screens))screen.syncSavedDrafts();});
 function applyElementChange(request){
  let result={applied:false,reason:'新2kmの再読み込み時に反映します'};
  for(const screen of Object.values(screens)){const next=screen.applyChange(request);if(next.applied)result=next;}
