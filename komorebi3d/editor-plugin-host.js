@@ -36,7 +36,7 @@ export function mount(host){
   getProductionBaseTags:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.baseTags??null,
   onEditing:(open,details,side)=>{if(!open&&changed){changed=false;connection.clearSelection();}host.onEditing?.(open,details,side);},
   createLabels:createMapLabels,previewOptions:{
-  createPreview:(building,shops,draft,floorTenants)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft,draft?.floorDraft?'all':host.getTenantFacades?.()??'off',floorTenants),
+  createPreview:(building,shops,draft,floorTenants,editorFacadeDecision)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft,draft?.floorDraft?'all':host.getTenantFacades?.()??'off',floorTenants,editorFacadeDecision),
   applyLogos:(preview,ids)=>applyBuildingEditorPreviewLogos(preview,ids,host.createMeshGeometry),
   preloadLogo:host.preloadLogo,subscribeRegistry:listener=>{
    // Read-only connections do not need the editor preview's Registry subscription.

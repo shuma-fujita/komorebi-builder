@@ -3,7 +3,7 @@ export function createBuilderEditorPreview({createPreview,applyLogos,preloadLogo
  let details=null,comparison=null,gesture={},draftFrame=null,draft=null,pending=null,version=0,registryDirty=false,disposed=false;
  const readyLogos=new Set();
  function build(value=null){
-  const p=createPreview(details?.building,details?.shops||[],value,details?.floorTenants??null);
+  const p=createPreview(details?.building,details?.shops||[],value,details?.floorTenants??null,details?.editorFacadeDecision??null);
   if(p)applyLogos(p,[...readyLogos]);
   return p;
  }

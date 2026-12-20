@@ -11,7 +11,7 @@ export function createBuildingEditorPreviewTools(world){
  if(!Number.isFinite(DEFAULT_STOREY_HEIGHT_M)||DEFAULT_STOREY_HEIGHT_M<=0)throw TypeError('Missing host World storey height');
 
 // Optional draft tags affect only this isolated preview, never OSM or the map.
-function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null,tenantFacades='off',floorTenants=null){
+function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null,tenantFacades='off',floorTenants=null,editorFacadeDecision=null){
 
  if(!feature||!feature.previewSource||!Array.isArray(feature.bounds))return null;
  const [minX,maxX,minZ,maxZ]=feature.bounds;
@@ -87,7 +87,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
   }
  }
  const building={...e,tags:buildingTags};
- const map={tile,elements:[building,...tenantNodes]};
+ const map={tile,elements:[building,...tenantNodes],editorFacadeDecision};
  const result=buildMap(map,{tenantFacades,halfSize:Math.max(1000,Math.abs(minX)+30,Math.abs(maxX)+30,Math.abs(minZ)+30,Math.abs(maxZ)+30),
   priorityX:(minX+maxX)/2,priorityZ:(minZ+maxZ)/2});
  // Keep a miniature, independent map world so the regular remote-logo
