@@ -66,13 +66,16 @@ assert(entry.includes('Optional editor Registry subscription unavailable'));
 const callbackStart=l.indexOf('onChange:change=>{',l.indexOf('const reviewStorageCheck=prependOsmReviewStorageCheck'));
 const callbackEnd=l.indexOf('\n  }});',callbackStart);
 assert(callbackStart>=0&&callbackEnd>callbackStart);
-const makeStorageCallback=new Function('activeSource','renderTags','add','collect','json','syncProductionAuth','emitPreviewDraft','onReviewStorageChange','let productionDraft,pending;return '+l.slice(callbackStart+'onChange:'.length,callbackEnd)+'\n}');
+const makeStorageCallback=new Function('newNode','activeSource','renderTags','add','collect','json','syncProductionAuth','emitPreviewDraft','onReviewStorageChange','let productionDraft,pending;return '+l.slice(callbackStart+'onChange:'.length,callbackEnd)+'\n}');
 let rendered=null,emits=0,notifies=0;const addStub={hidden:false},jsonStub={};
-const callback=makeStorageCallback('production',tags=>{rendered=tags;},addStub,()=>({osm:{id:1},changes:{},tags:rendered}),jsonStub,()=>{},opts=>{assert.equal(opts.allowReview,true);emits++;},()=>{notifies++;return {applied:true};});
+const callback=makeStorageCallback(false,'production',tags=>{rendered=tags;},addStub,()=>({osm:{id:1},changes:{},tags:rendered}),jsonStub,()=>{},opts=>{assert.equal(opts.allowReview,true);emits++;},()=>{notifies++;return {applied:true};});
 const reviewStub={originalTags:{level:'0',name:'店'},tags:{level:'10',name:'店'}};
 assert.equal(callback({kind:'save',review:reviewStub}).applied,true);assert.equal(rendered.level,'10');
 assert.equal(callback({kind:'release',review:reviewStub}).applied,true);assert.equal(rendered.level,'0');assert.equal(JSON.parse(jsonStub.textContent).tags.level,'0');assert.equal(addStub.hidden,true);assert.equal(emits,2);assert.equal(notifies,2);
+const draftCallback=makeStorageCallback(true,'production',()=>assert.fail('draft must not enter existing OSM preview storage path'),{},()=>assert.fail('draft must not collect existing OSM review'),{},()=>{},()=>assert.fail('draft must not emit existing OSM preview'),()=>assert.fail('draft must not notify existing OSM storage'));
+for(const kind of ['save','release'])assert.equal(draftCallback({kind,review:reviewStub}),undefined);
 console.log('Shared editor storage save/release preview callback PASS');
+console.log('Draft storage callback isolation PASS');
 
 
 const previewToolsCode=readFileSync('komorebi3d/maps/building-editor-preview-host.js','utf8');
