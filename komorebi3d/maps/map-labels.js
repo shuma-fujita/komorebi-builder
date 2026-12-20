@@ -1,3 +1,5 @@
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/maps/map-coordinates.js';
+import {makeNodeCreatePayload} from './osm-xml.js?v=node-create-review-20261220';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
 import {mountFloorEditor} from './floor-editor.js?v=product-draft-node-20261220';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
@@ -432,7 +434,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    sourceStatus.textContent=newNode?'新規nodeのタグを編集できます。本番登録処理は未接続です。':'地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
   }
   function collect(){
-   if(newNode){const tags=captureDraft();return {osm:{type:'node',operation:'create',point:item.draftPoint},changes:{...tags},tags,originalTags:{}};}
+   if(newNode){const tags=Object.create(null);for(const {key,value} of captureRows()){const k=key.trim();if(!k&&!value)continue;if(!k||!value.trim()||Object.hasOwn(tags,k))throw Error('タグ名・値の未入力または重複があります。');tags[k]=value;}const owner=buildings.find(b=>b.osmType+':'+b.osmId===originalOwnerKey);if(!owner?.previewTile||!Array.isArray(item.draftPoint)||!item.draftPoint.every(Number.isFinite))throw Error('仮nodeの座標変換情報がありません。');const payload=makeNodeCreatePayload(createMapCoordinates(owner.previewTile).osmAt(...item.draftPoint),tags);return {osm:{type:'node',operation:'create'},payload,changes:{...tags},tags,originalTags:{}};}
    const osm={type:item.osmType,id:item.osmId,version:productionVersion};
    const originalTags={...baseTags};
    return {...buildOsmTagReview({
@@ -453,7 +455,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     renderTags(productionDraft,true);
     add.hidden=true; // The review sheet is still open.
     pending=collect();
-    json.textContent=JSON.stringify({osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
+    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
     syncProductionAuth();
     emitPreviewDraft({allowReview:true});
    }
@@ -463,7 +465,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   confirm.addEventListener('click',()=>{
    try{
     pending=collect();error.textContent='';
-    json.textContent=JSON.stringify({osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
+    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
     rows.hidden=true;add.hidden=true;tagsHeader.hidden=true;review.hidden=false;
     sourceStatus.hidden=true;osmPageLink.hidden=true;
     productionReviewNotice.hidden=false;
@@ -476,7 +478,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
     reviewStorageCheck.section.hidden=false;
-    if(newNode)productionStatus.textContent='新規登録の送信処理は未接続です。';
+    if(newNode){productionStatus.textContent='新規登録の送信処理は未接続です。';productionReviewNotice.textContent='送信用XMLと共通のデータです。changesetは送信時に確定します。';}
     reviewStorageCheck.clearStatus();
     
     controls.replaceChildren(back);
