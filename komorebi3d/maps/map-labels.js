@@ -75,8 +75,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  const draftStorageKey=key=>'komorebi:floor-node-drafts:v1:'+mapSource+':'+key;
  function readDrafts(key){try{const records=JSON.parse(localStorage.getItem(draftStorageKey(key))||'[]');return Array.isArray(records)?records.filter(d=>d?.draftNode===true&&/^draft\/\d+$/.test(d.osmId)&&Array.isArray(d.draftPoint)&&d.draftPoint.length===2&&d.draftPoint.every(Number.isFinite)&&typeof d.name==='string'&&d.tags&&typeof d.tags==='object'):[];}catch(error){console.warn('仮node保存読み込み失敗',error);return [];}}
  function writeDrafts(key,records){const storageKey=draftStorageKey(key);if(records.length){const payload=JSON.stringify(records);localStorage.setItem(storageKey,payload);if(localStorage.getItem(storageKey)!==payload)throw Error('保存確認に失敗しました');}else{localStorage.removeItem(storageKey);if(localStorage.getItem(storageKey)!==null)throw Error('削除確認に失敗しました');}}
- function floorRecord(d){return {id:d.osmId,l:String(d.tags.level??''),t:'Node',p:[d.draftPoint],closed:false,n:'',color:'#5398df'};}
- function draftState(key){let state=draftBuildings.get(key);if(!state){const records=readDrafts(key);const items=records.filter(d=>!d.createAttempt?.officialId);const confirmed=records.filter(d=>d.createAttempt?.officialId).map(d=>({kind:'poi',osmType:'node',osmId:d.createAttempt.officialId,osmVersion:1,name:d.tags.name||d.tags.brand||'名称なし',tags:d.tags,x:d.draftPoint[0],z:d.draftPoint[1]}));const names=new Map(items.map(d=>[d.osmId,d.name]));const next=Math.max(0,...items.map(d=>[...d.name.replace(/^node /,'')].reduce((n,c)=>n*26+Math.max(0,c.charCodeAt(0)-64),0)));state={names,next,items,confirmed,floor:items.map(floorRecord),nextId:Math.max(0,...records.map(d=>Number(d.osmId.split('/')[1])))+1};draftBuildings.set(key,state);}return state;}
+ function floorRecord(d){return {id:d.osmId,l:String(d.tags.level??''),t:'Node',p:[d.draftPoint],closed:false,n:d.name,color:'#5398df'};}
+ function draftState(key){let state=draftBuildings.get(key);if(!state){const records=readDrafts(key);const items=records.filter(d=>!d.createAttempt?.officialId);const confirmed=records.filter(d=>d.createAttempt?.officialId).map(d=>({kind:'poi',osmType:'node',osmId:d.createAttempt.officialId,osmVersion:1,name:d.tags.name||d.tags.brand||'名称なし',tags:d.tags,x:d.draftPoint[0],z:d.draftPoint[1]}));const names=new Map(items.map(d=>[d.osmId,d.draftName||d.name]));const next=Math.max(0,...items.map(d=>[...(d.draftName||d.name).replace(/^node /,'')].reduce((n,c)=>n*26+Math.max(0,c.charCodeAt(0)-64),0)));state={names,next,items,confirmed,floor:items.map(floorRecord),nextId:Math.max(0,...records.map(d=>Number(d.osmId.split('/')[1])))+1};draftBuildings.set(key,state);}return state;}
  function draftName(state,id){if(!state.names.has(id)){let i=state.next++,name='';do{name=String.fromCharCode(65+i%26)+name;i=Math.floor(i/26)-1;}while(i>=0);state.names.set(id,'node '+name);}return state.names.get(id);}
  function draftShops(key){if(!key)return [];const state=draftState(key);const existing=new Set((selectedShops||[]).map(s=>String(s.osmId)));return [...state.items.filter(d=>!d.createAttempt?.officialId),...(state.confirmed||[]).filter(d=>!existing.has(String(d.osmId)))];}
  // Blank space or a second tap clears the selected building and its tenants.
@@ -223,7 +223,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    update();
   };
   const metadata=document.createElement('p');
-  metadata.textContent=newNode?'新規node（OSM未登録）':'OSM '+item.osmType+'/'+item.osmId+' ／ version: '+(item.osmVersion??'未取得');
+  metadata.textContent=newNode?'OSM node/'+item.osmId+' ／ 未登録':'OSM '+item.osmType+'/'+item.osmId+' ／ version: '+(item.osmVersion??'未取得');
   metadata.style.cssText='font-size:11px;color:#587166;margin:4px 0;';
   const rows=document.createElement('div');
   rows.setAttribute('aria-label','OSMタグ一覧');
@@ -268,7 +268,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const copyJson=document.createElement('button');copyJson.type='button';copyJson.textContent='JSONをコピー';
   copyJson.style.cssText='padding:8px 12px;border:1px solid #76988a;border-radius:8px;color:#a6efff;background:#263c33;font:700 12px system-ui;cursor:pointer';
   const copyStatus=document.createElement('p');copyStatus.setAttribute('role','status');copyStatus.style.cssText='margin:4px 0;font-size:12px;color:#b8cabe';
+  let copyTimer;
+  const resetCopy=()=>{clearTimeout(copyTimer);copyJson.textContent='JSONをコピー';copyJson.style.background='#263c33';copyJson.style.color='#a6efff';};
   copyJson.addEventListener('click',async()=>{
+   resetCopy();
    const value=json.textContent;
    try{
     if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);
@@ -276,7 +279,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      const field=document.createElement('textarea');field.value=value;field.readOnly=true;field.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.append(field);
      try{field.select();field.setSelectionRange(0,value.length);if(!document.execCommand('copy'))throw Error('コピーできません');}finally{field.remove();}
     }
-    copyStatus.textContent='JSONをコピーしました。';
+    copyStatus.textContent='JSONをコピーしました。';copyJson.textContent='✓ コピー済み';copyJson.style.background='#236c56';copyJson.style.color='#fff';copyTimer=setTimeout(resetCopy,2500);
    }catch(error){copyStatus.textContent='コピーできませんでした。JSONを手動で選択してください。';}
   });
   jsonHeader.append(previewTitle,copyJson);
@@ -465,7 +468,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   let pending=null;
   // Both save sources now use one per-element storage key.
   // A local review writes osmVersion=null, never a confirmed OSM version.
-  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,...(newNode?{draftNode:true,saveReview:value=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');const record={...item,tags:{...value.tags}};writeDrafts(key,[...readDrafts(key).filter(d=>d.osmId!==item.osmId),record]);item.tags=record.tags;const state=draftState(key);state.floor=(state.floor||[]).map(d=>d.id===item.osmId?floorRecord(record):d);},releaseReview:()=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');writeDrafts(key,readDrafts(key).filter(d=>d.osmId!==item.osmId));const state=draftState(key);state.items=state.items.filter(d=>d.osmId!==item.osmId);state.floor=(state.floor||[]).filter(d=>d.id!==item.osmId);saveDraftEditor=null;closeEditor();}}:{}),onChange:change=>{
+  const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,...(newNode?{draftNode:true,saveReview:value=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');const fallback=item.draftName||draftName(draftState(key),item.osmId);const record={...item,draftName:fallback,name:value.tags.name?.trim()||value.tags['name:ja']?.trim()||fallback,tags:{...value.tags}};writeDrafts(key,[...readDrafts(key).filter(d=>d.osmId!==item.osmId),record]);item.tags=record.tags;item.name=record.name;item.draftName=record.draftName;title.textContent=record.name;window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));const state=draftState(key);state.floor=(state.floor||[]).map(d=>d.id===item.osmId?floorRecord(record):d);},releaseReview:()=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');writeDrafts(key,readDrafts(key).filter(d=>d.osmId!==item.osmId));const state=draftState(key);state.items=state.items.filter(d=>d.osmId!==item.osmId);state.floor=(state.floor||[]).filter(d=>d.id!==item.osmId);saveDraftEditor=null;closeEditor();}}:{}),onChange:change=>{
    if(newNode)return;
    // Both successful local storage actions use the same draft renderer.
    // Keep the opening comparison (A) and the camera gesture unchanged.
@@ -484,7 +487,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   reviewStorageCheck.section.hidden=true;
   confirm.addEventListener('click',()=>{
    try{
-    pending=collect();error.textContent='';copyStatus.textContent='';
+    pending=collect();error.textContent='';copyStatus.textContent='';resetCopy();
     json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
     rows.hidden=true;add.hidden=true;tagsHeader.hidden=true;review.hidden=false;
     sourceStatus.hidden=true;osmPageLink.hidden=true;
@@ -612,7 +615,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
     for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
     floorRoot.replaceChildren();
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=> 'draft/'+state.nextId++,draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?draftName(state,d.id):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],name:draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=> 'draft/'+state.nextId++,draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?(state.items.find(x=>x.osmId===d.id)?.name||draftName(state,d.id)):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],draftName:draftName(state,id),name:previous.get(id)?.name||draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
     if(!floorTenants){floorTenants=tenants;details.floorTenants=tenants;onFloorTenants?.(tenants);}
    }catch(error){floorEditor?.destroy();floorEditor=null;floorStatus('平面図編集を開始できません：'+reportFloor(error,'initialize'),true,error?.floorDiagnostic??{operation,cause:String(error?.message||error),checks:{}});}
   }
@@ -688,7 +691,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
       const prefix=shop.tags?.level!==undefined?'[level='+shop.tags.level+'] ':'';
       row.textContent=prefix+shop.name;
       const pending=tenantIsPending(shop);
-      if(shop.draftNode)row.style.color='#ffbd62';
+      if(shop.draftNode){row.style.color='#ffbd62';const status=document.createElement('span');status.textContent=' / OSM未送信';status.style.cssText='font-size:10px;font-weight:700;color:#ffbd62';row.append(status);}
       const formatWarning=levelFormatWarning(shop.tags?.level);
       const brandQidWarning=familyMartBrandQidWarning(shop.tags);
       if(shop.outsideFootprint||pending||formatWarning||brandQidWarning){
