@@ -691,10 +691,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
       const prefix=shop.tags?.level!==undefined?'[level='+shop.tags.level+'] ':'';
       row.textContent=prefix+shop.name;
       const pending=tenantIsPending(shop);
-      if(shop.draftNode){row.style.color='#ffbd62';const status=document.createElement('span');status.textContent=' / OSM未送信';status.style.cssText='font-size:10px;font-weight:700;color:#ffbd62';row.append(status);}
       const formatWarning=levelFormatWarning(shop.tags?.level);
       const brandQidWarning=familyMartBrandQidWarning(shop.tags);
-      if(shop.outsideFootprint||pending||formatWarning||brandQidWarning){
+      if(shop.draftNode||shop.outsideFootprint||pending||formatWarning||brandQidWarning){
        // All warning types share the existing highlighted tenant row.
        row.style.background='rgba(255,176,68,.16)';
        row.style.borderLeft='3px solid #ffbd62';
@@ -706,7 +705,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
         row.appendChild(warning);
        };
        if(shop.outsideFootprint)addWarning('⚠ 建物外（外周1m以内・位置要確認）');
-       if(pending)addWarning(PENDING_GEOFABRIK_LABEL);
+       if(shop.draftNode)addWarning('⚠ OSM未送信');
+       if(pending&&!shop.draftNode)addWarning(PENDING_GEOFABRIK_LABEL);
        if(formatWarning)for(const line of formatWarning.split('\n'))addWarning(line);
        if(brandQidWarning)addWarning('⚠ ブランドQID要確認');
       }
