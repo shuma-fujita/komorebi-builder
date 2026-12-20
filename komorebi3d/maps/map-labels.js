@@ -68,7 +68,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]),...draftShops(key)]:[];}
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  const draftBuildings=new Map();
- function draftState(key){let state=draftBuildings.get(key);if(!state){state={names:new Map(),next:0,items:[],floor:null};draftBuildings.set(key,state);}return state;}
+ function draftState(key){let state=draftBuildings.get(key);if(!state){state={names:new Map(),next:0,items:[],floor:null,nextId:1};draftBuildings.set(key,state);}return state;}
  function draftName(state,id){if(!state.names.has(id)){let i=state.next++,name='';do{name=String.fromCharCode(65+i%26)+name;i=Math.floor(i/26)-1;}while(i>=0);state.names.set(id,'node '+name);}return state.names.get(id);}
  function draftShops(key){return draftBuildings.get(key)?.items||[];}
  // Blank space or a second tap clears the selected building and its tenants.
@@ -579,13 +579,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      const levels=String(t.level??'').split(';').map(v=>v.trim()).filter(Boolean);
      return {id:t.key,l:levels.join(';'),levels,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};
     });
-    const sample=state.floor??originalSample;
+    const sample=[...originalSample,...(state.floor||[]).filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/'))];
     const tags=selectedFeature.tags||{},count=Number(tags['building:levels']),below=Number(tags['building:levels:underground']);
     const levels=new Set(sample.flatMap(t=>t.levels));
     for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
     for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
     floorRoot.replaceChildren();
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?draftName(state,d.id):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],name:draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=> 'draft/'+state.nextId++,draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?draftName(state,d.id):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],name:draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
     if(!floorTenants){floorTenants=tenants;details.floorTenants=tenants;onFloorTenants?.(tenants);}
    }catch(error){floorEditor?.destroy();floorEditor=null;floorStatus('平面図編集を開始できません：'+reportFloor(error,'initialize'),true,error?.floorDiagnostic??{operation,cause:String(error?.message||error),checks:{}});}
   }
