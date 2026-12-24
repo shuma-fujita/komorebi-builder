@@ -501,7 +501,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
     reviewStorageCheck.section.hidden=false;
-    if(newNode){productionStatus.textContent='新規登録の本番送信は無効化されています。';productionReviewNotice.textContent='送信用XMLと共通のデータです。changesetは送信時に確定します。';}
+    if(newNode){productionStatus.textContent='新規登録の本番送信は無効化されています。';productionReviewNotice.textContent='送信内容をJSON形式で表示しています。実際の送信にはXML形式を使用し、changesetは送信時に確定します。';}
     reviewStorageCheck.clearStatus();
     
     controls.replaceChildren(back);
