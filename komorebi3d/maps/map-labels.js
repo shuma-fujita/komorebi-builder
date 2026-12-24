@@ -1,5 +1,5 @@
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@bfbef0c9685c4b4dde389c082f508107a477eeb1/komorebi3d/maps/map-coordinates.js';
-import {makeNodeCreatePayload} from './osm-xml.js?v=node-create-review-20261220';
+import {makeNodeCreatePayload,formatOsmReviewJson} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
 import {mountFloorEditor} from './floor-editor.js?v=product-draft-node-20261220';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
@@ -21,7 +21,7 @@ import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {sendOsmProductionTags,sendOsmProductionNode} from './osm-production-write.js?v=node-create-20261220';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=xml-review-20261225';
 // Explicit release gate: new node production submission remains disabled.
 const ENABLE_NODE_CREATE_SEND=false;
 // Matching state makes each callback belong to exactly one environment.
@@ -271,6 +271,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   let copyTimer;
   const resetCopy=()=>{clearTimeout(copyTimer);copyJson.textContent='JSONをコピー';copyJson.style.background='#263c33';copyJson.style.color='#a6efff';};
   copyJson.addEventListener('click',async()=>{
+   if(copyJson.disabled)return;
    resetCopy();
    const value=json.textContent;
    try{
@@ -305,7 +306,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
    const hasChanges=Boolean(pending&&Object.keys(pending.changes).length);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
-   productionSend.disabled=(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&!validVersion)||typeof onConfirmedOsmTagSave!=='function';
+   productionSend.disabled=(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&(!validVersion||typeof pending?.updatePreviewXml!=='string'))||typeof onConfirmedOsmTagSave!=='function';
    productionSend.textContent=productionBusy?'送信中…':productionSent?'送信済み':'本番OSMへ送信';
    productionSend.style.opacity=productionSend.disabled?'.5':'1';
    back.disabled=productionBusy;
@@ -466,6 +467,28 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    }),originalTags};
   }
   let pending=null;
+  const xmlReviewNotice='送信内容をJSON形式で表示しています。実際の送信にはXML形式を使用し、changesetは送信時に確定します。';
+  async function refreshReviewJson(){
+   const reviewed=pending;
+   if(!reviewed)return;
+   copyJson.disabled=true;json.hidden=true;json.textContent='';copyStatus.textContent='';resetCopy();
+   delete reviewed.updatePreviewXml;
+   productionReviewNotice.textContent=newNode?xmlReviewNotice:'本番OSMから送信内容を取得しています…';
+   syncProductionAuth();
+   try{
+    const preview=newNode?{payload:reviewed.payload}:await readOsmUpdatePreview(reviewed);
+    if(pending!==reviewed||editor!==mask||review.hidden)return;
+    json.textContent=formatOsmReviewJson(preview.payload);
+    if(!newNode)reviewed.updatePreviewXml=preview.xml;
+    json.hidden=false;copyJson.disabled=false;
+    productionReviewNotice.textContent=xmlReviewNotice;
+   }catch(error){
+    if(pending!==reviewed||editor!==mask||review.hidden)return;
+    productionReviewNotice.textContent='送信内容を確認できません。'+String(error.message||error)+' 戻って確認し直してください。';
+   }finally{
+    if(pending===reviewed&&editor===mask&&!review.hidden)syncProductionAuth();
+   }
+  }
   // Both save sources now use one per-element storage key.
   // A local review writes osmVersion=null, never a confirmed OSM version.
   const reviewStorageCheck=prependOsmReviewStorageCheck(review,{getReview:()=>pending,...(newNode?{draftNode:true,saveReview:value=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');const fallback=item.draftName||draftName(draftState(key),item.osmId);const record={...item,draftName:fallback,name:value.tags.name?.trim()||value.tags['name:ja']?.trim()||fallback,tags:{...value.tags},geo: value.payload.osm.node,tileId: buildings.find(b=>b.osmType+':'+b.osmId===key)?.previewTile?.id};writeDrafts(key,[...readDrafts(key).filter(d=>d.osmId!==item.osmId),record]);item.tags=record.tags;item.name=record.name;item.draftName=record.draftName;title.textContent=record.name;window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));const state=draftState(key);state.floor=(state.floor||[]).map(d=>d.id===item.osmId?floorRecord(record):d);window.dispatchEvent(new CustomEvent('komorebi:floor-drafts-changed'));},releaseReview:()=>{if(item.createAttempt)throw Error('登録結果の確認が必要です。');const key=originalOwnerKey;if(!key)throw Error('所属建物がありません');writeDrafts(key,readDrafts(key).filter(d=>d.osmId!==item.osmId));const state=draftState(key);state.items=state.items.filter(d=>d.osmId!==item.osmId);state.floor=(state.floor||[]).filter(d=>d.id!==item.osmId);saveDraftEditor=null;window.dispatchEvent(new CustomEvent('komorebi:floor-drafts-changed'));closeEditor();}}:{}),onChange:change=>{
@@ -478,7 +501,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     renderTags(productionDraft,true);
     add.hidden=true; // The review sheet is still open.
     pending=collect();
-    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},(key,value)=>key==='tag'&&Array.isArray(value)?Object.fromEntries(value.map(({k,v})=>[k,v])):value,2);
+    void refreshReviewJson();
     syncProductionAuth();
     emitPreviewDraft({allowReview:true});
    }
@@ -488,7 +511,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   confirm.addEventListener('click',()=>{
    try{
     pending=collect();error.textContent='';copyStatus.textContent='';resetCopy();
-    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},(key,value)=>key==='tag'&&Array.isArray(value)?Object.fromEntries(value.map(({k,v})=>[k,v])):value,2);
+
     rows.hidden=true;add.hidden=true;tagsHeader.hidden=true;review.hidden=false;
     sourceStatus.hidden=true;osmPageLink.hidden=true;
     productionReviewNotice.hidden=false;
@@ -501,10 +524,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
     reviewStorageCheck.section.hidden=false;
-    if(newNode){productionStatus.textContent='新規登録の本番送信は無効化されています。';productionReviewNotice.textContent='送信内容をJSON形式で表示しています。実際の送信にはXML形式を使用し、changesetは送信時に確定します。';}
+    if(newNode)productionStatus.textContent='新規登録の本番送信は無効化されています。';
     reviewStorageCheck.clearStatus();
-    
     controls.replaceChildren(back);
+    void refreshReviewJson();
    }catch(e){error.textContent=e.message;}
   });
   back.addEventListener('click',()=>{

@@ -36,8 +36,9 @@ export function makeChangesetXml(comment,source=''){
  }
  return new XMLSerializer().serializeToString(doc);
 }
-export function makeElementXmlWithTags(item,changesetId,tags){
+function makeElementDocument(item,changesetId,tags){
  const doc=document.implementation.createDocument(null,'osm',null);doc.documentElement.setAttribute('version','0.6');
+ doc.documentElement.setAttribute('generator',OSM_CHANGESET_CREATED_BY);
  const element=doc.createElement(item.type);
  for(const key of ['id','lat','lon','visible']){
   const value=item.element.getAttribute(key);if(value!=null)element.setAttribute(key,value);
@@ -53,7 +54,38 @@ export function makeElementXmlWithTags(item,changesetId,tags){
   const tag=doc.createElement('tag');tag.setAttribute('k',key);tag.setAttribute('v',String(value));element.appendChild(tag);
  }
  doc.documentElement.appendChild(element);
- return new XMLSerializer().serializeToString(doc);
+ return doc;
+}
+export function makeElementXmlWithTags(item,changesetId,tags){
+ return new XMLSerializer().serializeToString(makeElementDocument(item,changesetId,tags));
+}
+
+// Derive the update review from the same XML builder used by the actual PUT.
+// Only the changeset is unresolved until the user sends.
+export function makeElementUpdatePreview(item,tags){
+ const doc=makeElementDocument(item,'',tags);
+ const root=doc.documentElement,element=root.firstElementChild;
+ const attributes=node=>Object.fromEntries(Array.from(node.attributes,a=>[a.name,a.value]));
+ const data=attributes(element);
+ for(const key of ['lat','lon','version']){
+  if(Object.hasOwn(data,key)&&data[key]!==''&&Number.isFinite(Number(data[key]))&&
+     (key!=='version'||Number.isSafeInteger(Number(data[key]))))data[key]=Number(data[key]);
+ }
+ if(data.visible==='true'||data.visible==='false')data.visible=data.visible==='true';
+ data.changeset=null;
+ for(const type of ['nd','member']){
+  const children=Array.from(element.children).filter(child=>child.tagName===type);
+  if(children.length)data[type]=children.map(attributes);
+ }
+ data.tag=Array.from(element.children).filter(child=>child.tagName==='tag').map(child=>({k:child.getAttribute('k'),v:child.getAttribute('v')}));
+ return {xml:new XMLSerializer().serializeToString(doc),payload:{osm:{...attributes(root),[element.tagName]:data}}};
+}
+
+// Presentation only: OSM tag keys are unique. Keep the transmission data intact.
+export function formatOsmReviewJson(payload){
+ const osm=payload.osm,type=['node','way','relation'].find(key=>Object.hasOwn(osm,key));
+ if(!type||!Array.isArray(osm[type].tag))throw Error('OSM確認データが不正です。');
+ return JSON.stringify({osm:{...osm,[type]:{...osm[type],tag:Object.fromEntries(osm[type].tag.map(({k,v})=>[k,v]))}}},null,2);
 }
 
  // New-node payload is the single source for both JSON review and XML serialization.

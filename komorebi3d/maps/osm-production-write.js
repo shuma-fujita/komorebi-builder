@@ -1,9 +1,9 @@
 // Production writer. Only the confirmed tag changes are applied to the OSM element.
 import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-20261219';
-import {createOsmApi} from './osm-api.js?v=node-create-20261220';
+import {createOsmApi} from './osm-api.js?v=xml-review-20261225';
 import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,parseOsmElement} from './osm-xml.js?v=node-create-review-20261220';
-import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=server-result-20261126';
+import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,parseOsmElement,makeElementUpdatePreview} from './osm-xml.js?v=xml-review-20261225';
+import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=xml-review-20261225';
 const api=createOsmApi(OSM_PRODUCTION,{enableProductionWrites:true});
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const same=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>own(b,k)&&a[k]===b[k]);
@@ -19,34 +19,53 @@ function copyTags(tags){
  }
  return copy;
 }
-// review.originalTags must be the exact snapshot that the user reviewed, not a refreshed baseline.
-export async function sendOsmProductionTags(review,source=''){
+function reviewedUpdateTarget(review){
  const osm={type:review?.osm?.type,id:String(review?.osm?.id??''),version:String(review?.osm?.version??'')};
  if(!['node','way','relation'].includes(osm.type)||!/^[1-9]\d*$/.test(osm.id)||!/^[1-9]\d*$/.test(osm.version))throw failure('review_required','本番OSMの対象・versionを確認し直してください。');
+ return osm;
+}
+function reviewedChanges(review){
+ if(!review.changes||typeof review.changes!=='object'||Array.isArray(review.changes))throw failure('review_required','確認済みの差分がありません。');
+ return Object.assign(Object.create(null),review.changes);
+}
+// Keep server geometry and unedited tags; apply only the reviewed changes.
+// Never silently adopt a newer element version.
+async function readUpdateTarget(osm,changes){
+ const xml=await api.read('/'+osm.type+'/'+osm.id,status=>'本番OSMの取得失敗 HTTP '+status);
+ const current=parseOsmElement(xml,osm.type,osm.id,'本番');
+ if(String(current.version)!==osm.version)throw failure('conflict','本番OSMのversionが変更されました。最新データを確認してください。',{status:409});
+ const submittedTags=Object.assign(Object.create(null),current.tags);
+ for(const [name,value] of Object.entries(changes)){
+  if(value===null)delete submittedTags[name];else submittedTags[name]=value;
+ }
+ return {current,submittedTags:copyTags(submittedTags)};
+}
+// Read-only: no token, changeset, or OSM write is required to review.
+export async function readOsmUpdatePreview(review){
+ const osm=reviewedUpdateTarget(review);
+ const {current,submittedTags}=await readUpdateTarget(osm,reviewedChanges(review));
+ return makeElementUpdatePreview(current,submittedTags);
+}
+// review.originalTags must be the exact snapshot that the user reviewed, not a refreshed baseline.
+export async function sendOsmProductionTags(review,source=''){
+ const osm=reviewedUpdateTarget(review);
  const key=osm.type+'/'+osm.id;
  const originalTags=copyTags(review.originalTags),tags=copyTags(review.tags);
  if(same(originalTags,tags))throw failure('no_changes','変更されたOSMタグがありません。');
- // Use the already confirmed changes without recomputing or comparing them.
- if(!review.changes||typeof review.changes!=='object'||Array.isArray(review.changes))throw failure('review_required','確認済みの差分がありません。');
- const changes=Object.assign(Object.create(null),review.changes);
+ const changes=reviewedChanges(review);
+ if(typeof review.updatePreviewXml!=='string')throw failure('review_required','送信内容を確認し直してください。');
  let token;
  try{token=readOsmProductionToken();}catch(_){throw failure('auth_required','本番OSMでOAuth認証してください。');}
  let updateChangeset=null,closeWarning=null;
  try{
-  const xml=await api.read('/'+key,status=>'本番OSMの取得失敗 HTTP '+status);
-  const current=parseOsmElement(xml,osm.type,osm.id,'本番');
-  // Geometry comes from the fetched element. The version and baseline must
-  // remain those of the reviewed draft; OSM alone decides version conflicts.
+  const {current,submittedTags}=await readUpdateTarget(osm,changes);
   const item={...current,version:osm.version,tags:originalTags};
   const prepared=prepareOsmTagWrite(item,{osm,tags});
-  // OSM PUT replaces the full tag set. Preserve server tags that were not
-  // edited, including tags omitted from the map or local-only overlays.
-  // Never adopt current.version: stale reviews are rejected by OSM.
-  const submittedTags=Object.assign(Object.create(null),current.tags);
-  for(const [name,value] of Object.entries(changes)){
-   if(value===null)delete submittedTags[name];else submittedTags[name]=value;
-  }
-  prepared.tags=copyTags(submittedTags);
+  prepared.tags=submittedTags;
+  // Re-read before opening a changeset. Do not send an unreviewed XML body.
+  // A race after this check is still rejected by OSM's version conflict check.
+  if(makeElementUpdatePreview(item,submittedTags).xml!==review.updatePreviewXml)
+   throw failure('review_required','送信内容が変わりました。戻って確認し直してください。');
   const result=await writeReviewedOsmTags({api,origin:OSM_PRODUCTION.origin,item,prepared,source,token,
    onUpdateStart:id=>{updateChangeset=id;},
    onCloseError:error=>{closeWarning=String(error.message||error);}
