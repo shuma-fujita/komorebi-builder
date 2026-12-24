@@ -478,7 +478,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     renderTags(productionDraft,true);
     add.hidden=true; // The review sheet is still open.
     pending=collect();
-    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
+    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},(key,value)=>key==='tag'&&Array.isArray(value)?Object.fromEntries(value.map(({k,v})=>[k,v])):value,2);
     syncProductionAuth();
     emitPreviewDraft({allowReview:true});
    }
@@ -488,7 +488,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   confirm.addEventListener('click',()=>{
    try{
     pending=collect();error.textContent='';copyStatus.textContent='';resetCopy();
-    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},null,2);
+    json.textContent=JSON.stringify(pending.payload??{osm:pending.osm,changes:pending.changes,tags:pending.tags},(key,value)=>key==='tag'&&Array.isArray(value)?Object.fromEntries(value.map(({k,v})=>[k,v])):value,2);
     rows.hidden=true;add.hidden=true;tagsHeader.hidden=true;review.hidden=false;
     sourceStatus.hidden=true;osmPageLink.hidden=true;
     productionReviewNotice.hidden=false;
