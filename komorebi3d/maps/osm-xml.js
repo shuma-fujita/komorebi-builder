@@ -1,5 +1,5 @@
 // Shared XML and changeset metadata helpers. No network access.
-import {buildOsmChangesetTags} from './osm-changeset-tags.js?v=komorebi-builder-20261122';
+import {buildOsmChangesetTags,OSM_CHANGESET_CREATED_BY} from './osm-changeset-tags.js?v=komorebi-builder-20261122';
 export function parseOsmElement(xml,type,id,label='OSM'){
  const doc=new DOMParser().parseFromString(xml,'application/xml');
  if(doc.querySelector('parsererror'))throw Error('OSMから受信したXMLの解析に失敗しました。');
@@ -64,7 +64,7 @@ export function makeNodeCreatePayload(coordinates,tags){
   if(!k||typeof v!=='string'||/[\u0000-\u001f=]/.test(k)||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/.test(v))throw Error('OSMタグが不正です。');
   return {k,v};
  });
- return {osm:{version:'0.6',generator:'Komorebi',node:{lat:Number(lat.toFixed(7)),lon:Number(lon.toFixed(7)),changeset:null,tag}}};
+ return {osm:{version:'0.6',generator:OSM_CHANGESET_CREATED_BY,node:{lat:Number(lat.toFixed(7)),lon:Number(lon.toFixed(7)),changeset:null,tag}}};
 }
 export function makeNodeCreateXml(payload,changesetId){
  if(!/^[1-9]\d*$/.test(String(changesetId)))throw Error('変更セットIDが不正です。');
