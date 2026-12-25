@@ -21,7 +21,7 @@ import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=xml-review-20261225';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=frozen-review-20261225';
 // Explicit release gate: new node production submission remains disabled.
 const ENABLE_NODE_CREATE_SEND=false;
 // Matching state makes each callback belong to exactly one environment.
@@ -306,7 +306,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
    const hasChanges=Boolean(pending&&Object.keys(pending.changes).length);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
-   productionSend.disabled=(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&(!validVersion||typeof pending?.updatePreviewXml!=='string'))||typeof onConfirmedOsmTagSave!=='function';
+   productionSend.disabled=(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&(!validVersion||!pending?.updateSnapshot))||typeof onConfirmedOsmTagSave!=='function';
    productionSend.textContent=productionBusy?'送信中…':productionSent?'送信済み':'本番OSMへ送信';
    productionSend.style.opacity=productionSend.disabled?'.5':'1';
    back.disabled=productionBusy;
@@ -472,14 +472,14 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const reviewed=pending;
    if(!reviewed)return;
    copyJson.disabled=true;json.hidden=true;json.textContent='';copyStatus.textContent='';resetCopy();
-   delete reviewed.updatePreviewXml;
+   delete reviewed.updateSnapshot;
    productionReviewNotice.textContent=newNode?xmlReviewNotice:'本番OSMから送信内容を取得しています…';
    syncProductionAuth();
    try{
     const preview=newNode?{payload:reviewed.payload}:await readOsmUpdatePreview(reviewed);
     if(pending!==reviewed||editor!==mask||review.hidden)return;
     json.textContent=formatOsmReviewJson(preview.payload);
-    if(!newNode)reviewed.updatePreviewXml=preview.xml;
+    if(!newNode)reviewed.updateSnapshot=preview.prepared;
     json.hidden=false;copyJson.disabled=false;
     productionReviewNotice.textContent=xmlReviewNotice;
    }catch(error){

@@ -3,7 +3,7 @@ import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-202612
 import {createOsmApi} from './osm-api.js?v=xml-review-20261225';
 import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=osm-persistent-login-20261219';
 import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,parseOsmElement,makeElementUpdatePreview} from './osm-xml.js?v=xml-review-20261225';
-import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=xml-review-20261225';
+import {prepareOsmTagWrite} from './osm-tag-writer.js?v=xml-review-20261225';
 const api=createOsmApi(OSM_PRODUCTION,{enableProductionWrites:true});
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const same=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>own(b,k)&&a[k]===b[k]);
@@ -44,7 +44,13 @@ async function readUpdateTarget(osm,changes){
 export async function readOsmUpdatePreview(review){
  const osm=reviewedUpdateTarget(review);
  const {current,submittedTags}=await readUpdateTarget(osm,reviewedChanges(review));
- return makeElementUpdatePreview(current,submittedTags);
+ const preview=makeElementUpdatePreview(current,submittedTags);
+ const prepared=Object.freeze({
+  type:osm.type,id:osm.id,version:osm.version,xml:preview.xml,
+  baseTags:Object.freeze(copyTags(current.tags)),tags:Object.freeze(submittedTags),
+  changes:Object.freeze(reviewedChanges(review))
+ });
+ return {...preview,prepared};
 }
 // review.originalTags must be the exact snapshot that the user reviewed, not a refreshed baseline.
 export async function sendOsmProductionTags(review,source=''){
@@ -53,25 +59,35 @@ export async function sendOsmProductionTags(review,source=''){
  const originalTags=copyTags(review.originalTags),tags=copyTags(review.tags);
  if(same(originalTags,tags))throw failure('no_changes','変更されたOSMタグがありません。');
  const changes=reviewedChanges(review);
- if(typeof review.updatePreviewXml!=='string')throw failure('review_required','送信内容を確認し直してください。');
+ const snapshot=review.updateSnapshot;
+ if(!snapshot||snapshot.type!==osm.type||snapshot.id!==osm.id||snapshot.version!==osm.version||
+    typeof snapshot.xml!=='string'||!snapshot.changes||!same(snapshot.changes,changes))
+  throw failure('review_required','送信内容を確認し直してください。');
+ const baseTags=copyTags(snapshot.baseTags),submittedTags=copyTags(snapshot.tags);
+ const item={...osm,tags:originalTags};
+ const prepared=prepareOsmTagWrite(item,{osm,tags});
+ // Parse only the frozen, reviewed XML. Never fetch or replace its version.
+ const document=new DOMParser().parseFromString(snapshot.xml,'application/xml');
+ const element=document.documentElement?.firstElementChild;
+ if(document.querySelector('parsererror')||document.documentElement?.tagName!=='osm'||
+    element?.tagName!==osm.type||element.getAttribute('id')!==osm.id||
+    element.getAttribute('version')!==osm.version||element.getAttribute('changeset')!=='')
+  throw failure('review_required','確認済みXMLが不正です。');
  let token;
  try{token=readOsmProductionToken();}catch(_){throw failure('auth_required','本番OSMでOAuth認証してください。');}
  let updateChangeset=null,closeWarning=null;
  try{
-  const {current,submittedTags}=await readUpdateTarget(osm,changes);
-  const item={...current,version:osm.version,tags:originalTags};
-  const prepared=prepareOsmTagWrite(item,{osm,tags});
-  prepared.tags=submittedTags;
-  // Re-read before opening a changeset. Do not send an unreviewed XML body.
-  // A race after this check is still rejected by OSM's version conflict check.
-  if(makeElementUpdatePreview(item,submittedTags).xml!==review.updatePreviewXml)
-   throw failure('review_required','送信内容が変わりました。戻って確認し直してください。');
-  const result=await writeReviewedOsmTags({api,origin:OSM_PRODUCTION.origin,item,prepared,source,token,
-   onUpdateStart:id=>{updateChangeset=id;},
+  const result=await api.withChangeset({comment:prepared.comment,source,token,
    onCloseError:error=>{closeWarning=String(error.message||error);}
+  },async changesetId=>{
+   element.setAttribute('changeset',changesetId);
+   const xml=new XMLSerializer().serializeToString(document);
+   updateChangeset=changesetId;
+   const newVersion=await api.write('/'+key,xml,token);
+   return {changesetId,newVersion,elementUrl:OSM_PRODUCTION.origin+'/'+key};
   });
   return {...result,type:osm.type,id:osm.id,version:result.newVersion,changes,
-  baseTags:copyTags(current.tags),tags:submittedTags,closeWarning};
+  baseTags,tags:submittedTags,closeWarning};
  }catch(error){
   const status=error.status;
   if(status===401){forgetOsmProductionToken(token);throw failure('auth_required','本番OSMの認証が切れました。再認証してください。',{status});}
