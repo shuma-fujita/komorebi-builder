@@ -83,7 +83,7 @@ export function isOsmEditorPreviewSource(snapshot,ownerKey){
 // Never persist tokens here and never turn a draft into a production node.
 export function isOsmDraftNodeResumeItem(item){
  return item?.kind==='poi'&&item.osmType==='node'&&item.draftNode===true&&
-  /^draft\/[1-9]\d*$/.test(String(item.osmId??''))&&!item.createAttempt&&
+  /^draft\/[1-9]\d*(?:-[A-Z]+)?$/.test(String(item.osmId??''))&&!item.createAttempt&&
   Array.isArray(item.draftPoint)&&item.draftPoint.length===2&&item.draftPoint.every(Number.isFinite)&&
   item.tags&&typeof item.tags==='object'&&!Array.isArray(item.tags)&&
   Object.entries(item.tags).every(([key,value])=>!!key&&typeof value==='string');
@@ -98,7 +98,7 @@ export function captureOsmDraftNodeResumeItem(item){
 export function restoreOsmDraftNodeState(state,snapshot){
  const draft=captureOsmDraftNodeResumeItem(snapshot);
  if(!draft||!state||!Array.isArray(state.items)||!Array.isArray(state.floor)||
-  !(state.names instanceof Map)||!Number.isSafeInteger(state.nextId))return null;
+  !(state.names instanceof Map))return null;
  const existing=state.items.find(item=>String(item.osmId)===draft.osmId);
  if(existing&&(!existing.draftNode||existing.createAttempt))return null;
  const item=existing||draft;
@@ -110,6 +110,6 @@ export function restoreOsmDraftNodeState(state,snapshot){
  if(index>=0)state.floor[index]={...state.floor[index],...floor};
  else state.floor.push(floor);
  state.names.set(item.osmId,item.draftName||item.name);
- state.nextId=Math.max(state.nextId,Number(item.osmId.slice(6))+1);
+ if(Number.isSafeInteger(state.nextId)&&/^draft\/[1-9]\d*$/.test(item.osmId))state.nextId=Math.max(state.nextId,Number(item.osmId.slice(6))+1);
  return item;
 }
