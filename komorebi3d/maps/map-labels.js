@@ -78,6 +78,20 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function floorRecord(d){return {id:d.osmId,l:String(d.tags.level??''),t:'Node',p:[d.draftPoint],closed:false,n:d.name,color:'#5398df'};}
  function draftState(key){let state=draftBuildings.get(key);if(!state){const records=readDrafts(key);const items=records.filter(d=>!d.createAttempt?.officialId);const names=new Map(items.map(d=>[d.osmId,d.draftName||d.name]));const next=Math.max(0,...items.map(d=>[...(d.draftName||d.name).replace(/^node /,'')].reduce((n,c)=>n*26+Math.max(0,c.charCodeAt(0)-64),0)));state={names,next,items,floor:items.map(floorRecord)};draftBuildings.set(key,state);}return state;}
  function draftName(state,id){if(!state.names.has(id)){let i=state.next++,name='';do{name=String.fromCharCode(65+i%26)+name;i=Math.floor(i/26)-1;}while(i>=0);state.names.set(id,'node '+name);}return state.names.get(id);}
+ function allocateBuildingDraftId(key,state){
+  const owner=String(key).replace(/^way:/,'');
+  if(!/^[1-9]\d*$/.test(owner))throw Error('所属建物IDが不正です。');
+  const occupied=new Set([...state.names.keys(),...state.items.map(d=>d.osmId),...readDrafts(key).map(d=>d.osmId)]);
+  for(let i=0;;i++){
+   let n=i,suffix='';
+   do{suffix=String.fromCharCode(65+n%26)+suffix;n=Math.floor(n/26)-1;}while(n>=0);
+   const id='draft/'+owner+'-'+suffix;
+   if(occupied.has(id)||localStorage.getItem('komorebi3d:osm-changes:v3:node/'+id)!==null)continue;
+   state.names.set(id,'node '+suffix);
+   state.next=Math.max(state.next,i+1);
+   return id;
+  }
+ }
  function draftShops(key){if(!key)return [];const state=draftState(key);const existing=new Set((selectedShops||[]).map(s=>String(s.osmId)));return state.items.filter(d=>!d.createAttempt?.officialId&&!existing.has(String(d.osmId)));}
  // Blank space or a second tap clears the selected building and its tenants.
  let tagHidden=false;
@@ -659,7 +673,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
     for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
     floorRoot.replaceChildren();
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=> 'draft/'+crypto.randomUUID(),draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?(state.items.find(x=>x.osmId===d.id)?.name||draftName(state,d.id)):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],draftName:draftName(state,id),name:previous.get(id)?.name||draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=>allocateBuildingDraftId(selectedFeature.osmType+':'+selectedFeature.osmId,state),draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?(state.items.find(x=>x.osmId===d.id)?.name||draftName(state,d.id)):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],draftName:draftName(state,id),name:previous.get(id)?.name||draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
     if(!floorTenants){floorTenants=tenants;details.floorTenants=tenants;onFloorTenants?.(tenants);}
    }catch(error){floorEditor?.destroy();floorEditor=null;floorStatus('平面図編集を開始できません：'+reportFloor(error,'initialize'),true,error?.floorDiagnostic??{operation,cause:String(error?.message||error),checks:{}});}
   }
