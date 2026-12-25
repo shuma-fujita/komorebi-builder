@@ -22,8 +22,8 @@ import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-int
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
 import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=local-osm-review-20261225';
-// Explicit release gate: new node production submission remains disabled.
-const ENABLE_NODE_CREATE_SEND=false;
+// New node submission requires authenticated production review and a one-time draft.
+const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ac721b2063466dd80a49be30d35be5be77b34405/komorebi3d/maps/object-placement.js';
