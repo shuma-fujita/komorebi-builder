@@ -1,0 +1,26 @@
+name: Prepare World pin update
+on:
+  push:
+    branches: ['world-pin-update/**']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node scripts/world-pin.mjs --write
+          node scripts/world-pin.mjs --check
+          node scripts/test-world-pin.mjs
+          git diff --check
+      - name: Commit generated references on update branch only
+        run: |
+          case "$GITHUB_REF" in refs/heads/world-pin-update/*) ;; *) exit 1 ;; esac
+          git add --update
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "common: Generate World references from manifest"
+          git push origin "HEAD:$GITHUB_REF"

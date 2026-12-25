@@ -22,6 +22,7 @@ jobs:
         id: world-pin
         run: |
           node scripts/world-pin.mjs --check
+          node scripts/test-world-pin.mjs
           echo "sha=$(node scripts/world-pin.mjs --sha)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
