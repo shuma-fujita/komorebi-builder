@@ -1,4 +1,4 @@
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@bfbef0c9685c4b4dde389c082f508107a477eeb1/komorebi3d/maps/map-coordinates.js';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ac721b2063466dd80a49be30d35be5be77b34405/komorebi3d/maps/map-coordinates.js';
 import {makeNodeCreatePayload,formatOsmReviewJson} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
 import {mountFloorEditor} from './floor-editor.js?v=product-draft-node-20261220';
@@ -12,7 +12,7 @@ import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-lay
 import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-20261219';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
-import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@bfbef0c9685c4b4dde389c082f508107a477eeb1/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ac721b2063466dd80a49be30d35be5be77b34405/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=osm-production-only-20261219';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
@@ -26,7 +26,7 @@ import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from '
 const ENABLE_NODE_CREATE_SEND=false;
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
-import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@bfbef0c9685c4b4dde389c082f508107a477eeb1/komorebi3d/maps/object-placement.js';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ac721b2063466dd80a49be30d35be5be77b34405/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
 export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true}={}){
