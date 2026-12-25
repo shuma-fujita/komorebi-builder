@@ -474,7 +474,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    refreshOsmPageLink();
    tagOrderRules=cachedTagOrderRules;
    renderTags(productionDraft??baseTags,true);
-   sourceStatus.textContent=newNode?'新規nodeのタグを編集できます。OSMログイン後も編集を復元できます。本番送信は無効化されています。':'地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
+   sourceStatus.textContent='地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
   }
   function collect(){
    if(newNode){const tags=Object.create(null);for(const {key,value} of captureRows()){const k=key.trim();if(!k&&!value)continue;if(!k||!value.trim()||Object.hasOwn(tags,k))throw Error('タグ名・値の未入力または重複があります。');tags[k]=value;}const owner=buildings.find(b=>b.osmType+':'+b.osmId===originalOwnerKey)||(isOsmEditorPreviewSource(restore?.preview,originalOwnerKey)?restore.preview.building:null);if(!owner?.previewTile||!Array.isArray(item.draftPoint)||!item.draftPoint.every(Number.isFinite))throw Error('仮nodeの座標変換情報がありません。');const payload=makeNodeCreatePayload(createMapCoordinates(owner.previewTile).osmAt(...item.draftPoint),tags);return {osm:{type:'node',operation:'create'},payload,changes:{...tags},tags,originalTags:{}};}
@@ -538,12 +538,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     {
      productionSent=false;
      productionReviewNotice.textContent='確認した変更内容を本番OSMに送信できます。まだ送信していません。';
-     productionStatus.textContent=!Object.keys(pending.changes).length?'変更されたタグがありません。':!(/^[1-9]\d*$/.test(String(pending.osm.version??'')))?'OSM versionが取得できていません。':'';
+     productionStatus.textContent=!Object.keys(pending.changes).length?'変更されたタグがありません。':!newNode&&!(/^[1-9]\d*$/.test(String(pending.osm.version??'')))?'OSM versionが取得できていません。':'';
      syncProductionAuth();
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }
     reviewStorageCheck.section.hidden=false;
-    if(newNode)productionStatus.textContent='新規登録の本番送信は無効化されています。';
     reviewStorageCheck.clearStatus();
     controls.replaceChildren(back);
     void refreshReviewJson();
