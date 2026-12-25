@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {restoreBuilderSettings,saveBuilderSettings} from '../komorebi3d/builder-settings.js?v=unified-test-settings-20261210';
-import {getSavedOsmTagChange,applySavedOsmTagChangesToMap,reconcilePendingOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {recordConfirmedOsmTagChanges,saveStoredOsmTagChange,releaseStoredOsmTagChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
+import {getSavedOsmTagChange,applySavedOsmTagChangesToMap,reconcilePendingOsmTagChanges,readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {recordConfirmedOsmTagChanges,saveStoredOsmTagChange,releaseStoredOsmTagChange,saveEditorOsmChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};
@@ -14,7 +14,15 @@ localStorage.setItem('komorebi3d-render-mode-dev','compare');assert.equal(restor
 localStorage.removeItem('komorebi-builder-test-settings-v1');assert.deepEqual(restoreBuilderSettings(defaults),defaults);
 assert.equal(localStorage.getItem('komorebi3d-render-mode-dev'),'compare');
 const record=recordConfirmedOsmTagChanges({type:'way',id:'123',version:7,changes:{name:'new'},baseTags:{name:'old'}});
-assert(record.persisted);assert.equal(getSavedOsmTagChange('way','123').osmVersion,7);
+assert(record.persisted);assert.equal(readOsmChange('way','123').osmVersion,7);assert.equal(getSavedOsmTagChange('way','123'),null);
+assert.throws(()=>saveEditorOsmChange({type:'way',id:'123',osmVersion:null,changes:{name:'draft'},baseTags:{name:'old'}}));
+const v3plan=planOsmChanges([{type:'way',id:123,version:6,tags:{name:'old'}}],[readOsmChange('way','123')],{source:'new',containsPosition:()=>false});
+assert.equal(v3plan.elements[0].tags.name,'new');
+const absorbed=planOsmChanges([{type:'way',id:123,version:7,tags:{name:'new'}}],[readOsmChange('way','123')],{source:'new',containsPosition:()=>false});
+assert.deepEqual(absorbed.absorbed,[record.key]);
+// Simulate World releasing an absorbed record before testing legacy compatibility.
+localStorage.removeItem(record.key);
+saveStoredOsmTagChange({type:'way',id:'123',osmVersion:7,changes:{name:'new'},baseTags:{name:'old'}});
 assert.throws(()=>saveStoredOsmTagChange({type:'way',id:'123',osmVersion:null,changes:{name:'draft'},baseTags:{name:'old'}}));
 const map={elements:[{type:'way',id:123,version:6,tags:{name:'old'}}]};
 assert.equal(applySavedOsmTagChangesToMap(map,{source:'new'}),1);assert.equal(map.elements[0].tags.name,'new');
@@ -30,7 +38,7 @@ assert.equal(getSavedOsmTagChange('way','123').changes.name,'again');
 const setItem=localStorage.setItem;
 localStorage.setItem=()=>{throw Error('quota');};
 assert.throws(()=>recordConfirmedOsmTagChanges({type:'node',id:'456',version:2,changes:{name:'new'},baseTags:{name:'old'}}),/quota/);
-assert.equal(getSavedOsmTagChange('node','456'),null);
+assert.equal(getSavedOsmTagChange('node','456'),null);assert.equal(readOsmChange('node','456'),null);
 localStorage.setItem=setItem;
 const b=readFileSync('komorebi3d/builder.js','utf8');
 assert(b.includes('const editorConnection=mountEditor({'));const plugin=readFileSync('komorebi3d/editor-plugin-host.js','utf8');assert(plugin.includes('onConfirmedOsmTagSave:value=>'));assert(plugin.includes('onReviewStorageChange:change=>'));assert(b.includes('komorebi:local-storage-deleted'));assert(b.includes('saveBuilderSettings(state)'));
