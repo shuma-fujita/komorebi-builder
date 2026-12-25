@@ -60,3 +60,20 @@ assert.match(labels,/restoreOsmDraftNodeState\(draftState\(snapshot\.ownerKey\),
 assert.match(labels,/captureOsmDraftNodeResumeItem\(\{\.\.\.item,tags:captureDraft\(\)\}\)/);
 assert.match(labels,/isOsmEditorPreviewSource\(restore\?\.preview,originalOwnerKey\)/);
 console.log('Unsent node OAuth snapshot, state isolation, draft restoration and send gate PASS');
+
+const {osmElementPageUrl,osmChangesetPageUrl,osmSuccessPageLinks}=await import('../komorebi3d/maps/osm-element-page-url.js');
+assert.equal(osmChangesetPageUrl('production','345'),'https://www.openstreetmap.org/changeset/345');
+assert.equal(osmChangesetPageUrl('old','345'),null);
+assert.equal(osmChangesetPageUrl('production','draft/1'),null);
+assert.deepEqual(osmSuccessPageLinks('production',{osmType:'node',osmId:'draft/7',draftNode:true,createAttempt:{changesetId:'345'}}),{elementUrl:null,changesetUrl:null});
+const created={osmType:'node',osmId:'draft/7',draftNode:true,createAttempt:{changesetId:'345',officialId:'123456789'}};
+assert.deepEqual(osmSuccessPageLinks('production',created),{elementUrl:'https://www.openstreetmap.org/node/123456789',changesetUrl:'https://www.openstreetmap.org/changeset/345'});
+assert.deepEqual(osmSuccessPageLinks('production',{osmType:'node',osmId:'123456789',osmChangesetId:'345'}),{elementUrl:'https://www.openstreetmap.org/node/123456789',changesetUrl:'https://www.openstreetmap.org/changeset/345'});
+assert.deepEqual(osmSuccessPageLinks('old',created),{elementUrl:null,changesetUrl:null});
+assert.equal(osmSuccessPageLinks('production',{osmType:'way',osmId:'678'},'456').changesetUrl,'https://www.openstreetmap.org/changeset/456');
+assert.equal(osmElementPageUrl('production',{type:'node',id:'draft/7'}),null);
+assert.match(labels,/osmChangesetId:d.createAttempt.changesetId/);
+assert.match(labels,/osmChangesetId:result.changesetId/);
+assert.match(labels,/if\(newNode\)item.createAttempt=\{\.\.\.item.createAttempt,changesetId:result.changesetId,officialId:result.id\}/);
+assert.match(labels,/const ENABLE_NODE_CREATE_SEND=false;/);
+console.log('OSM success link contract PASS');
