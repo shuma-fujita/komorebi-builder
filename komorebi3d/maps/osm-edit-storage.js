@@ -1,5 +1,5 @@
 // Builder owns the editor's persistent writes and manual release.
-import {normalizeOsmTagChangeRecord,osmTagChangeStorageKey,getSavedOsmTagChange,readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {normalizeOsmTagChangeRecord,osmTagChangeStorageKey,getSavedOsmTagChange,readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 export function saveStoredOsmTagChange(value,{onWarning}={}){
  const incoming=normalizeOsmTagChangeRecord(value);
  const key=osmTagChangeStorageKey(incoming.type,incoming.id);
@@ -62,4 +62,25 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  export function finishUnifiedNodeSend(id,officialId,version,{storage=globalThis.localStorage}={}){
   const entry=confirmOsmCreation(id,officialId,version,storage);
   return {entry:{...entry,version:entry.osmVersion},key:osmChangeStorageKey(entry.type,entry.id),persisted:true};
+ }
+
+ // Restore editor-only state from the shared record; no second persistent copy.
+ export function restoreUnifiedBuildingDrafts(ownerKey,project,{storage=globalThis.localStorage}={}){
+  const owner=String(ownerKey).replace(/^way:/,'');
+  if(!/^[1-9]\d*$/.test(owner)||typeof project!=='function')return [];
+  const prefix='draft/'+owner+'-';
+  return listOsmChanges({storage}).filter(e=>e.type==='node'&&e.operation==='create'&&e.osmVersion===null&&e.id.startsWith(prefix)&&/^[A-Z]+$/.test(e.id.slice(prefix.length))).map(e=>{
+   const tags=applyOsmTagChanges(e.baseTags,e.changes),draftName='node '+e.id.slice(prefix.length);
+   const draftPoint=project(e.position);
+   if(!Array.isArray(draftPoint)||draftPoint.length!==2||!draftPoint.every(Number.isFinite))throw Error('仮nodeの座標復元に失敗しました。');
+   return {kind:'poi',osmType:'node',osmId:e.id,draftNode:true,draftPoint,draftName,name:tags.name?.trim()||tags['name:ja']?.trim()||draftName,tags,geo:e.position,...(e.createAttempt?{createAttempt:e.createAttempt}:{})};
+  });
+ }
+ export function releaseUnifiedNodeDraft(id,{storage=globalThis.localStorage}={}){
+  const entry=readOsmChange('node',id,storage);
+  if(!entry||entry.osmVersion!==null||entry.operation!=='create'||entry.createAttempt)throw Error('削除できない仮nodeです。');
+  const key=osmChangeStorageKey('node',id);
+  storage.removeItem(key);
+  if(storage.getItem(key)!==null)throw Error('削除確認に失敗しました。');
+  return {key,removedKeys:[key]};
  }
