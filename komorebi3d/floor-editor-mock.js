@@ -1,4 +1,4 @@
-import {buildTenantLayout} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@5e777c970c95f63d75ee85d7ad9f18acec89d63f/komorebi3d/objects/buildings/tenant-layout.js';
+import {buildTenantLayout} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d5414f8c45adcdc9411791d520a98d8bdc027193/komorebi3d/objects/buildings/tenant-layout.js';
 // Mock fixture only; editor operations are shared with the product.
 import {mountFloorEditor} from './maps/floor-editor.js?v=node-ux-b1763d1-r2';
 const outline=[[0,0],[240,0],[240,55],[275,55],[275,190],[0,190]];
