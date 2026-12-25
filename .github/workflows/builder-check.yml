@@ -13,10 +13,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Resolve and validate World pin
+        id: world-pin
+        run: |
+          node scripts/world-pin.mjs --check
+          echo "sha=$(node scripts/world-pin.mjs --sha)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: shuma-fujita/komorebi-world
-          ref: de4821d779bd950d08dc9d2ada3ad7dd06bd7a47
+          ref: ${{ steps.world-pin.outputs.sha }}
           path: .world-ci
           persist-credentials: false
       - name: Check JavaScript syntax and local imports
