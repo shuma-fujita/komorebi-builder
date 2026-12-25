@@ -28,7 +28,9 @@ function trace(file){
 }
 trace('komorebi3d/builder.js');trace('komorebi3d/editor-plugin-host.js');
 const expected='de4821d779bd950d08dc9d2ada3ad7dd06bd7a47';
+const errors=[];
 for(const file of live)for(const m of readFileSync(file,'utf8').matchAll(/komorebi-world@([a-f0-9]{40})/g)){
- if(m[1]!==expected)throw new Error('Mixed World reference: '+file+' '+m[1]);
+ if(m[1]!==expected)errors.push('Mixed World reference: '+file+' '+m[1]);
 }
+if(errors.length)throw new Error(errors.join('\n'));
 console.log('Live World module identity checked across '+live.size+' local modules');
