@@ -21,7 +21,7 @@ import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=frozen-review-20261225';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=local-osm-review-20261225';
 // Explicit release gate: new node production submission remains disabled.
 const ENABLE_NODE_CREATE_SEND=false;
 // Matching state makes each callback belong to exactly one environment.
@@ -29,7 +29,7 @@ const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@bfbef0c9685c4b4dde389c082f508107a477eeb1/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true}={}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
@@ -473,10 +473,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    if(!reviewed)return;
    copyJson.disabled=true;json.hidden=true;json.textContent='';copyStatus.textContent='';resetCopy();
    delete reviewed.updateSnapshot;
-   productionReviewNotice.textContent=newNode?xmlReviewNotice:'本番OSMから送信内容を取得しています…';
+   productionReviewNotice.textContent=newNode?xmlReviewNotice:'地図内の元OSM情報から送信内容を作成しています…';
    syncProductionAuth();
    try{
-    const preview=newNode?{payload:reviewed.payload}:await readOsmUpdatePreview(reviewed);
+    const preview=newNode?{payload:reviewed.payload}:readOsmUpdatePreview(reviewed,getProductionOsmSource?.(item));
     if(pending!==reviewed||editor!==mask||review.hidden)return;
     json.textContent=formatOsmReviewJson(preview.payload);
     if(!newNode)reviewed.updateSnapshot=preview.prepared;

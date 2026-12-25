@@ -2,7 +2,7 @@
 import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-20261219';
 import {createOsmApi} from './osm-api.js?v=xml-review-20261225';
 import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,parseOsmElement,makeElementUpdatePreview} from './osm-xml.js?v=xml-review-20261225';
+import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,makeElementUpdatePreview} from './osm-xml.js?v=xml-review-20261225';
 import {prepareOsmTagWrite} from './osm-tag-writer.js?v=xml-review-20261225';
 const api=createOsmApi(OSM_PRODUCTION,{enableProductionWrites:true});
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -28,28 +28,39 @@ function reviewedChanges(review){
  if(!review.changes||typeof review.changes!=='object'||Array.isArray(review.changes))throw failure('review_required','確認済みの差分がありません。');
  return Object.assign(Object.create(null),review.changes);
 }
-// Keep server geometry and unedited tags; apply only the reviewed changes.
-// Never silently adopt a newer element version.
-async function readUpdateTarget(osm,changes){
- const xml=await api.read('/'+osm.type+'/'+osm.id,status=>'本番OSMの取得失敗 HTTP '+status);
- const current=parseOsmElement(xml,osm.type,osm.id,'本番');
- if(String(current.version)!==osm.version)throw failure('conflict','本番OSMのversionが変更されました。最新データを確認してください。',{status:409});
- const submittedTags=Object.assign(Object.create(null),current.tags);
- for(const [name,value] of Object.entries(changes)){
-  if(value===null)delete submittedTags[name];else submittedTags[name]=value;
+// Build a faithful update from original map metadata; never request the OSM API.
+function sourceElement(osm,source){
+ if(!source||source.type!==osm.type||String(source.id)!==osm.id||
+    String(source.version)!==osm.version||typeof source.visible!=='boolean')
+  throw failure('review_required','地図の元OSM情報またはversionがありません。地図の更新が必要です。');
+ const original=copyTags(source.tags),element=document.createElement(osm.type);
+ element.setAttribute('id',osm.id);element.setAttribute('visible',String(source.visible));
+ if(osm.type==='node'){
+  if(!Number.isFinite(source.lat)||!Number.isFinite(source.lon)||Math.abs(source.lat)>90||Math.abs(source.lon)>180)
+   throw failure('review_required','元nodeの座標がありません。');
+  element.setAttribute('lat',String(source.lat));element.setAttribute('lon',String(source.lon));
+ }else if(osm.type==='way'){
+  if(!Array.isArray(source.nodes)||source.nodes.length<2||source.nodes.some(ref=>!/^[1-9]\d*$/.test(String(ref))))
+   throw failure('review_required','元wayの構成node IDがありません。');
+  for(const ref of source.nodes){const nd=document.createElement('nd');nd.setAttribute('ref',String(ref));element.appendChild(nd);}
+ }else{
+  if(!Array.isArray(source.members)||source.members.some(m=>!['node','way','relation'].includes(m?.type)||
+    !/^[1-9]\d*$/.test(String(m.ref))||typeof m.role!=='string'))
+   throw failure('review_required','元relationのmemberがありません。');
+  for(const m of source.members){const member=document.createElement('member');member.setAttribute('type',m.type);
+   member.setAttribute('ref',String(m.ref));member.setAttribute('role',m.role);element.appendChild(member);}
  }
- return {current,submittedTags:copyTags(submittedTags)};
+ return {type:osm.type,id:osm.id,version:osm.version,tags:original,element};
 }
-// Read-only: no token, changeset, or OSM write is required to review.
-export async function readOsmUpdatePreview(review){
- const osm=reviewedUpdateTarget(review);
- const {current,submittedTags}=await readUpdateTarget(osm,reviewedChanges(review));
- const preview=makeElementUpdatePreview(current,submittedTags);
- const prepared=Object.freeze({
-  type:osm.type,id:osm.id,version:osm.version,xml:preview.xml,
-  baseTags:Object.freeze(copyTags(current.tags)),tags:Object.freeze(submittedTags),
-  changes:Object.freeze(reviewedChanges(review))
- });
+export function readOsmUpdatePreview(review,source){
+ const osm=reviewedUpdateTarget(review),changes=reviewedChanges(review);
+ const current=sourceElement(osm,source),base=copyTags(review.originalTags);
+ if(!same(current.tags,base))throw failure('review_required','編集元タグと元OSMタグが一致しません。再確認してください。');
+ const tags=copyTags(current.tags);
+ for(const [name,value] of Object.entries(changes)){if(value===null)delete tags[name];else tags[name]=value;}
+ const preview=makeElementUpdatePreview(current,tags);
+ const prepared=Object.freeze({type:osm.type,id:osm.id,version:osm.version,xml:preview.xml,
+  baseTags:Object.freeze(copyTags(current.tags)),tags:Object.freeze(tags),changes:Object.freeze(changes)});
  return {...preview,prepared};
 }
 // review.originalTags must be the exact snapshot that the user reviewed, not a refreshed baseline.

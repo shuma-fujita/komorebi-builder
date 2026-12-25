@@ -5,7 +5,7 @@ import {mountBuilderEditor} from './builder-editor-connection.js?v=lazy-floor-20
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getBuildingFacadeDecision,getFloorTenants,buildTenantLayout,getEditorContext=null,getDebugAnchors=null}){
+ getProductionBaseTags,getProductionOsmSource,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getBuildingFacadeDecision,getFloorTenants,buildTenantLayout,getEditorContext=null,getDebugAnchors=null}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
  let editing=null,hidden=false,disposed=false;
@@ -49,6 +49,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
     onEditorDraftChange:value=>connection.preview.changeDraft(value),
     onReviewStorageChange,onConfirmedOsmTagSave,
     getProductionBaseTags:item=>getProductionBaseTags?.(side,item),
+    getProductionOsmSource:item=>getProductionOsmSource?.(side,item),
     onOsmLoginRedirect:value=>onOsmLoginRedirect?.(value,editing,connection.preview.gesture)??false
    });
    current.setTagHidden(hidden);
