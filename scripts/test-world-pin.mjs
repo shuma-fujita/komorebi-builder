@@ -11,10 +11,13 @@ try{
  const next=old==='a'.repeat(40)?'b'.repeat(40):'a'.repeat(40);
  const run=arg=>spawnSync(process.execPath,['scripts/world-pin.mjs',arg],{cwd:root,encoding:'utf8'});
  const ok=arg=>{const r=run(arg);assert.equal(r.status,0,r.stderr);return r.stdout;};
+ const orphan=join(root,'komorebi3d','unreferenced-pin-fixture.js');
+ writeFileSync(orphan,'export const url="https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@'+old+'/example.js";');
  ok('--check');
  writeFileSync(manifest,JSON.stringify({world:next}));
  const mismatch=run('--check');assert.notEqual(mismatch.status,0);assert.match(mismatch.stderr,/World pin mismatch/);
  const changed=ok('--write');assert.match(changed,/\.js/);
+ assert(readFileSync(orphan,'utf8').includes(next));
  ok('--check');assert.match(ok('--write'),/already aligned/);
  assert.equal(ok('--sha').trim(),next);
  writeFileSync(manifest,JSON.stringify({world:'main'}));assert.notEqual(run('--check').status,0);
