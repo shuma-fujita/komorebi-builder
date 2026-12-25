@@ -81,3 +81,25 @@ await import('../komorebi3d/maps/osm-production-write.js?v=osm-persistent-login-
 console.log('Actual OSM transport/auth module identity PASS');
 
 for(const tenantFacades of ['off','logo','all']){assert(saveBuilderSettings({...defaults,tenantFacades}));assert.equal(restoreBuilderSettings(defaults).tenantFacades,'off');assert(!Object.hasOwn(JSON.parse(localStorage.getItem('komorebi-builder-test-settings-v1')),'tenantFacades'));}
+
+const {saveUnifiedOsmEdit,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend}=await import('../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219');
+const draftId='draft/builder-test';
+const position={lat:35.78,lon:139.90};
+const saved=saveUnifiedNodeDraft({id:draftId,position,tags:{name:'Example'}});
+assert.equal(saved.key,'komorebi3d:osm-changes:v3:node/'+draftId);
+saveUnifiedNodeDraft({id:draftId,position,tags:{name:'Example',level:'4'}});
+startUnifiedNodeSend(draftId,'1234');
+assert.throws(()=>startUnifiedNodeSend(draftId,'1235'));
+assert.throws(()=>saveUnifiedNodeDraft({id:draftId,position,tags:{name:'Changed'}}));
+const done=finishUnifiedNodeSend(draftId,'98765',1);
+assert.equal(localStorage.getItem(saved.key),null);
+assert.deepEqual(done.entry.position,position);
+assert.equal(done.entry.changes.level,'4');
+assert.equal(done.entry.version,1);
+const modified=saveUnifiedOsmEdit({type:'node',id:'98765',osmVersion:2,changes:{name:'Updated'},baseTags:{name:'Example',level:'4'}});
+assert.equal(modified.entry.operation,'create');
+assert.deepEqual(modified.entry.position,position);
+assert.equal(modified.entry.changes.level,'4');
+assert.throws(()=>saveUnifiedOsmEdit({type:'node',id:'98765',osmVersion:null,changes:{name:'Draft'},baseTags:{}}));
+assert.equal(getSavedOsmTagChange('node','98765'),null);
+console.log('Builder unified storage adapter PASS');
