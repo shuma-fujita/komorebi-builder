@@ -1,34 +1,12 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=ito-fix-20261220';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=shared-review-notice-20261225';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=world-overlay-20261226';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=logo-name-fallback-pinfix-20261220';
 export {oauthLoginResume};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=draft-oauth-resume-20261225';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
 import {recordConfirmedOsmTagChanges} from './maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=persistent-storage-only-20261219';
-// Confirmed creation geometry is a companion to the canonical OSM tag overlay.
- // Release it only against the immutable latest Geofabrik source, never a local overlay.
-function reconcileCreatedNodes(host,side){
- const prefix='komorebi:floor-node-drafts:v1:';
- const keys=[];
- for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(prefix))keys.push(key);}
- for(const key of keys){
-  try{
-   const raw=localStorage.getItem(key),records=JSON.parse(raw||'null');
-   if(!Array.isArray(records))continue;
-   const remaining=records.filter(record=>{
-    const id=String(record?.createAttempt?.officialId??'');
-    if(record?.draftNode!==true||!/^\d+$/.test(id)||id==='0')return true;
-    const state=host.getElementState?.(side,'node',id),source=state?.osmSource;
-    return !(state?.source==='new'&&source?.type==='node'&&String(source.id)===id&&Number.isSafeInteger(Number(source.version))&&Number(source.version)>=1);
-   });
-   if(remaining.length===records.length||localStorage.getItem(key)!==raw)continue;
-   if(remaining.length)localStorage.setItem(key,JSON.stringify(remaining));else localStorage.removeItem(key);
-   window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));
-  }catch(error){console.warn('Geofabrik反映済み新規node記録の開放失敗',error);}
- }
-}
 export function mount(host){
  const {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera}=createBuildingEditorPreviewTools(host.worldPreview);
  const subscribeLogoRegistryEntries=host.worldPreview.subscribeLogoRegistryEntries;
@@ -71,15 +49,9 @@ export function mount(host){
  }});
  // Builder owns the comparison camera; the host receives only a generic scene.
  let diagnosticAt=-Infinity,diagnosticText='';
- const reconciled={A:null,B:null};
  const frame=connection.frame.bind(connection);
  return Object.assign(connection,{notifySavedChange(osm){const result=overlay.notify(osm);connection.refresh();return result;},frame(){
   frame();
-  for(const side of ['A','B']){
-   const snapshot=host.getViewport?.(side);
-   if(snapshot?.source!=='new'||!(snapshot.complete??snapshot.ready)||!snapshot.identity||reconciled[side]===snapshot.identity)continue;
-   try{reconcileCreatedNodes(host,side);reconciled[side]=snapshot.identity;}catch(error){console.warn('新規node反映確認失敗',error);}
-  }
   if(!connection.editing){diagnosticText='';diagnosticAt=-Infinity;return;}
   const now=performance.now();
   if(now-diagnosticAt<500)return;
