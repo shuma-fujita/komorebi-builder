@@ -47,7 +47,7 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
   const entry=writeOsmChange({
    ...value,
    operation:previous?.operation??value.operation??'modify',
-   ...(previous?.position?{position:previous.position}:{}),
+   ...(previous?.position&&!value.position?{position:previous.position}:{}),
    changes:{...(confirmed?previous.changes:{}),...value.changes},
    baseTags:confirmed&&previous.baseTags!==null?previous.baseTags:value.baseTags
   },storage);
@@ -82,5 +82,23 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
   const key=osmChangeStorageKey('node',id);
   storage.removeItem(key);
   if(storage.getItem(key)!==null)throw Error('削除確認に失敗しました。');
+  return {key,removedKeys:[key]};
+ }
+
+ // Existing legacy records retain their original lifecycle until absorbed.
+ export function readEditorOsmChange(type,id){
+  return readOsmChange(type,id)||getSavedOsmTagChange(type,id);
+ }
+ export function saveEditorOsmChange(value){
+  if(!readOsmChange(value.type,value.id)&&getSavedOsmTagChange(value.type,value.id))return saveStoredOsmTagChange(value);
+  return saveUnifiedOsmEdit(value);
+ }
+ export function releaseEditorOsmChange(type,id){
+  const entry=readOsmChange(type,id);
+  if(!entry)return releaseStoredOsmTagChange(type,id);
+  if(entry.operation==='create'||entry.createAttempt||entry.osmVersion!==null)throw Error('本番登録済みまたは登録結果未確認の記録は開放できません。');
+  const key=osmChangeStorageKey(type,id);
+  localStorage.removeItem(key);
+  if(localStorage.getItem(key)!==null)throw Error('削除確認に失敗しました。');
   return {key,removedKeys:[key]};
  }
