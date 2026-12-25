@@ -1,5 +1,6 @@
 // Builder owns saved-tag policy. The host only dispatches generic element updates.
-import {getSavedOsmTagChange,applyOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {applyOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {readEditorOsmChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
 export function resolveSavedOverlay(state,saved){
  if(saved?.osmVersion!=null&&Number(state.version)>saved.osmVersion)return {applied:false,reason:'地図の方が新しい'};
  const tags=saved?applyOsmTagChanges(state.baseTags,saved.changes):{...state.baseTags};
@@ -11,6 +12,6 @@ export function createSavedOverlayBridge(host){
  return {notify(osm){
   if(typeof host.applyElementChange!=='function')return {applied:false,reason:'地図更新未接続'};
   const type=osm.type,id=String(osm.id);
-  return host.applyElementChange({source:'new',type,id,resolve:state=>resolveSavedOverlay(state,getSavedOsmTagChange(type,id))});
+  return host.applyElementChange({source:'new',type,id,resolve:state=>resolveSavedOverlay(state,readEditorOsmChange(type,id))});
  }};
 }

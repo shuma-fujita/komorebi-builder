@@ -4,7 +4,7 @@
 import {osmTagChangeStorageKey,getSavedOsmTagChange,getAllSavedOsmTagChanges,
  applySavedOsmTagChangesToMap}
  from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {saveStoredOsmTagChange,releaseStoredOsmTagChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
+import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 const reviewKey=review=>osmTagChangeStorageKey(review?.osm?.type,review?.osm?.id);
 function testPayload(review){
@@ -26,7 +26,7 @@ function testPayload(review){
   osmVersion:null,changes,baseTags}};
 }
 export function getOsmReviewStorageCheck(type,id){
- return getSavedOsmTagChange(type,id);
+ return readEditorOsmChange(type,id);
 }
 export function getAllOsmReviewStorageChecks({onWarning}={}){
  return getAllSavedOsmTagChanges({onWarning});
@@ -36,14 +36,12 @@ export function getAllOsmReviewStorageChecks({onWarning}={}){
 export const applyOsmReviewStorageChecksToMap=applySavedOsmTagChangesToMap;
 export function saveOsmReviewStorageCheck(review){
  const {record,key}=testPayload(review);
- const result=saveStoredOsmTagChange(record);
+ const result=saveEditorOsmChange(record);
  if(!result.persisted)throw Error('保存内容を読み取れません。');
- return key;
+ return result.key;
 }
 export function releaseOsmReviewStorageCheck(review){
- const key=reviewKey(review);
- releaseStoredOsmTagChange(review.osm.type,review.osm.id);
- return key;
+ return releaseEditorOsmChange(review.osm.type,review.osm.id).key;
 }
 // Insert at the TOP of the confirmation UI. getReview returns only a
 // currently displayed draft, never a production save-success callback.

@@ -12,14 +12,14 @@ import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-lay
 import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-20261219';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
-import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {getAllSavedOsmTagChanges,listOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@85cb532b38ebed3d5148748735892c13e6703d58/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState} from './osm-login-resume.js?v=draft-oauth-resume-20261225';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
-import {restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=unified-drafts';
+import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=unified-drafts';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
 import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=local-osm-review-20261225';
@@ -61,7 +61,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const keys=new Set();
   if(mapSource==='new'){
    try{
-    for(const entry of getAllSavedOsmTagChanges({onWarning:message=>console.warn(message)}))
+    for(const entry of [...getAllSavedOsmTagChanges({onWarning:message=>console.warn(message)}),...listOsmChanges()])
      keys.add(entry.type+'/'+entry.id);
    }catch(error){console.warn('OSMタグ変更の読み取り失敗',error);}
   }
@@ -392,7 +392,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   function refreshPendingTags(){
    let entry=null;
    if(!newNode&&mapSource==='new'&&activeSource==='production'){
-    try{entry=getSavedOsmTagChange(item.osmType,String(item.osmId));}
+    try{entry=readEditorOsmChange(item.osmType,String(item.osmId));}
     catch(error){console.warn('OSMタグ変更の読み取り失敗',error);}
    }
    syncPendingTagRows(rows,{entry,mapSource,dataSource:activeSource});
