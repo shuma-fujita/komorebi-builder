@@ -72,8 +72,9 @@ assert.deepEqual(osmSuccessPageLinks('production',{osmType:'node',osmId:'1234567
 assert.deepEqual(osmSuccessPageLinks('old',created),{elementUrl:null,changesetUrl:null});
 assert.equal(osmSuccessPageLinks('production',{osmType:'way',osmId:'678'},'456').changesetUrl,'https://www.openstreetmap.org/changeset/456');
 assert.equal(osmElementPageUrl('production',{type:'node',id:'draft/7'}),null);
-assert.match(labels,/osmChangesetId:d.createAttempt.changesetId/);
-assert.match(labels,/osmChangesetId:result.changesetId/);
+// Builder persists the official identity; World owns display records.
+assert.match(labels,/writeDrafts\(key,readDrafts\(key\)\.map\(d=>d\.osmId===id\?\{\.\.\.d,createAttempt:\{changesetId:result\.changesetId,officialId:result\.id\}\}:d\)\)/);
+assert.doesNotMatch(labels,/state\.confirmed/);
 assert.match(labels,/if\(newNode\)item.createAttempt=\{\.\.\.item.createAttempt,changesetId:result.changesetId,officialId:result.id\}/);
 assert.match(labels,/const ENABLE_NODE_CREATE_SEND=true;/);
 console.log('OSM success link contract PASS');
