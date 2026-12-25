@@ -78,3 +78,38 @@ export function isOsmEditorPreviewSource(snapshot,ownerKey){
   source.geometry.every(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon))&&
   Array.isArray(snapshot.shops)&&snapshot.shops.length<=300;
 }
+
+// Keep unsent floor-node position, identity and tags across a single OAuth round trip.
+// Never persist tokens here and never turn a draft into a production node.
+export function isOsmDraftNodeResumeItem(item){
+ return item?.kind==='poi'&&item.osmType==='node'&&item.draftNode===true&&
+  /^draft\/[1-9]\d*$/.test(String(item.osmId??''))&&!item.createAttempt&&
+  Array.isArray(item.draftPoint)&&item.draftPoint.length===2&&item.draftPoint.every(Number.isFinite)&&
+  item.tags&&typeof item.tags==='object'&&!Array.isArray(item.tags)&&
+  Object.entries(item.tags).every(([key,value])=>!!key&&typeof value==='string');
+}
+export function captureOsmDraftNodeResumeItem(item){
+ if(!isOsmDraftNodeResumeItem(item))return null;
+ return {kind:'poi',osmType:'node',osmId:String(item.osmId),draftNode:true,
+  draftPoint:[...item.draftPoint],draftName:String(item.draftName||''),name:String(item.name||''),
+  tags:{...item.tags}};
+}
+// Restore only the session-local draft; do not write localStorage or OSM.
+export function restoreOsmDraftNodeState(state,snapshot){
+ const draft=captureOsmDraftNodeResumeItem(snapshot);
+ if(!draft||!state||!Array.isArray(state.items)||!Array.isArray(state.floor)||
+  !(state.names instanceof Map)||!Number.isSafeInteger(state.nextId))return null;
+ const existing=state.items.find(item=>String(item.osmId)===draft.osmId);
+ if(existing&&(!existing.draftNode||existing.createAttempt))return null;
+ const item=existing||draft;
+ if(existing)Object.assign(item,draft);
+ else state.items.push(item);
+ const floor={id:item.osmId,l:String(item.tags.level??''),t:'Node',
+  p:[[...item.draftPoint]],closed:false,n:item.name,color:'#5398df'};
+ const index=state.floor.findIndex(entry=>String(entry.id)===item.osmId);
+ if(index>=0)state.floor[index]={...state.floor[index],...floor};
+ else state.floor.push(floor);
+ state.names.set(item.osmId,item.draftName||item.name);
+ state.nextId=Math.max(state.nextId,Number(item.osmId.slice(6))+1);
+ return item;
+}

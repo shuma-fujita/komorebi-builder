@@ -13,7 +13,7 @@ import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-202
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
 import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@ac721b2063466dd80a49be30d35be5be77b34405/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=osm-production-only-20261219';
+import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState} from './osm-login-resume.js?v=draft-oauth-resume-20261225';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
@@ -171,7 +171,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   // The selected building is stable for this editing session, even when
   // the camera focus changes before OAuth navigation.
   const originalOwnerKey=item.kind==='building'?item.osmType+':'+item.osmId:
-   displayedSelection().key;
+   (restore?.ownerKey??displayedSelection().key);
   let tagOrderRules=cachedTagOrderRules;
   const mask=document.createElement('div');
   mask.style.cssText='position:absolute;inset:0;z-index:12;display:flex;align-items:flex-end;justify-content:center;padding:0;background:rgba(8,18,25,.18);pointer-events:auto;';
@@ -302,7 +302,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   productionStatus.setAttribute('role','status');productionStatus.setAttribute('aria-live','polite');decorateStatus(productionStatus);
   const syncProductionAuth=()=>{
    productionLogin.textContent=hasOsmProductionToken()?'本番OSMに再ログイン':'本番OSMにログイン';
-   productionLogin.disabled=productionBusy||newNode;
+   productionLogin.disabled=productionBusy||(newNode&&Boolean(item.createAttempt));
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
    const hasChanges=Boolean(pending&&Object.keys(pending.changes).length);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
@@ -391,11 +391,14 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   // The callback fires only after OAuth has created its PKCE state and is
   // about to leave this tab. It never stores credentials or writes OSM.
   function redirectSnapshot(environment){
-   return ({state})=>onOsmLoginRedirect?.({environment,state,editor:{
+   return ({state})=>{
+    const draftItem=newNode?captureOsmDraftNodeResumeItem({...item,tags:captureDraft()}):null;
+    if(newNode&&!draftItem)return false;
+    return onOsmLoginRedirect?.({environment,state,editor:{
     kind:item.kind,osmType:item.osmType,osmId:String(item.osmId),
     // The tagged element itself is needed to reopen the form before the map
     // labels have streamed in. Production baseTags retain their true source.
-    item:{kind:item.kind,osmType:item.osmType,osmId:item.osmId,
+    item:newNode?draftItem:{kind:item.kind,osmType:item.osmType,osmId:item.osmId,
      osmVersion:productionVersion,name:item.name||'',tags:{...(item.tags||{})},
      originalTags:{...baseTags}},
     ownerKey:originalOwnerKey??displayedSelection().key,
@@ -403,6 +406,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     rows:captureRows(),productionDraft:captureDraft(),
     scrollTop:form.scrollTop
    }});
+   };
   }
   const captureDraft=()=>{
    const values={};
@@ -455,10 +459,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    refreshOsmPageLink();
    tagOrderRules=cachedTagOrderRules;
    renderTags(productionDraft??baseTags,true);
-   sourceStatus.textContent=newNode?'新規nodeのタグを編集できます。本番送信は無効化されています。':'地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
+   sourceStatus.textContent=newNode?'新規nodeのタグを編集できます。OSMログイン後も編集を復元できます。本番送信は無効化されています。':'地図の本番OSMタグを編集・追加できます。変更内容の確認画面から本番OSMに送信できます。';
   }
   function collect(){
-   if(newNode){const tags=Object.create(null);for(const {key,value} of captureRows()){const k=key.trim();if(!k&&!value)continue;if(!k||!value.trim()||Object.hasOwn(tags,k))throw Error('タグ名・値の未入力または重複があります。');tags[k]=value;}const owner=buildings.find(b=>b.osmType+':'+b.osmId===originalOwnerKey);if(!owner?.previewTile||!Array.isArray(item.draftPoint)||!item.draftPoint.every(Number.isFinite))throw Error('仮nodeの座標変換情報がありません。');const payload=makeNodeCreatePayload(createMapCoordinates(owner.previewTile).osmAt(...item.draftPoint),tags);return {osm:{type:'node',operation:'create'},payload,changes:{...tags},tags,originalTags:{}};}
+   if(newNode){const tags=Object.create(null);for(const {key,value} of captureRows()){const k=key.trim();if(!k&&!value)continue;if(!k||!value.trim()||Object.hasOwn(tags,k))throw Error('タグ名・値の未入力または重複があります。');tags[k]=value;}const owner=buildings.find(b=>b.osmType+':'+b.osmId===originalOwnerKey)||(isOsmEditorPreviewSource(restore?.preview,originalOwnerKey)?restore.preview.building:null);if(!owner?.previewTile||!Array.isArray(item.draftPoint)||!item.draftPoint.every(Number.isFinite))throw Error('仮nodeの座標変換情報がありません。');const payload=makeNodeCreatePayload(createMapCoordinates(owner.previewTile).osmAt(...item.draftPoint),tags);return {osm:{type:'node',operation:'create'},payload,changes:{...tags},tags,originalTags:{}};}
    const osm={type:item.osmType,id:item.osmId,version:productionVersion};
    const originalTags={...baseTags};
    return {...buildOsmTagReview({
@@ -1018,10 +1022,19 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // without the player having to re-tap the tag or change camera position.
  function restoreEditor(snapshot){
   if(editor||!snapshot||!['node','way','relation'].includes(snapshot.osmType)||
-   !/^[1-9]\d*$/.test(String(snapshot.osmId)))return false;
-  const id=String(snapshot.osmId);
+   snapshot.mapSource!==mapSource)return false;
+  const id=String(snapshot.osmId??'');
+  const draft=snapshot.kind==='poi'&&snapshot.osmType==='node'&&
+   snapshot.item?.draftNode===true&&snapshot.item.osmType==='node'&&
+   String(snapshot.item.osmId)===id&&/^draft\/[1-9]\d*$/.test(id);
+  if(!draft&&!/^[1-9]\d*$/.test(id))return false;
   let item=null;
-  if(snapshot.kind==='building'){
+  if(draft){
+   if(!isOsmEditorPreviewSource(snapshot.preview,snapshot.ownerKey))return false;
+   // Reinstate an unsent floor node in the building's current in-memory draft.
+   // A prior create attempt is never restored as an editable unsent node.
+   item=restoreOsmDraftNodeState(draftState(snapshot.ownerKey),snapshot.item);
+  }else if(snapshot.kind==='building'){
    const feature=buildings.find(b=>b.osmType===snapshot.osmType&&String(b.osmId)===id);
    if(feature)item={kind:'building',osmType:feature.osmType,osmId:feature.osmId,
     osmVersion:feature.osmVersion,tags:feature.tags||{},name:'建物（'+id+'）'};
@@ -1030,7 +1043,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    item=owned.find(p=>p.osmType===snapshot.osmType&&String(p.osmId)===id)||
     entries.find(p=>['poi','tenant-way'].includes(p.kind)&&p.osmType===snapshot.osmType&&String(p.osmId)===id);
   }
-  if(!item&&isOsmEditorPreviewSource(snapshot.preview,snapshot.ownerKey)){
+  if(!item&&!draft&&isOsmEditorPreviewSource(snapshot.preview,snapshot.ownerKey)){
    const cached=snapshot.item;
    if(cached&&cached.kind===snapshot.kind&&cached.osmType===snapshot.osmType&&
     String(cached.osmId)===id)item=cached;

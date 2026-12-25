@@ -27,6 +27,7 @@ jobs:
       - run: node scripts/check-builder.mjs
       - run: node scripts/test-viewport-wiring.mjs
       - run: node scripts/test-tap-logo-wiring.mjs
+      - run: node --experimental-default-type=module scripts/test-osm-node-oauth-resume.mjs
       - run: node scripts/test-floor-edge-snap.mjs
       - run: node scripts/test-floor-node-regions.mjs
       - run: node scripts/test-floor-history.mjs
