@@ -3,6 +3,7 @@
 import {releaseStoredOsmTagChange} from './maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const DRAFT_PREFIX='komorebi:floor-node-drafts:v1:';
 const PREFIX='komorebi3d:osm-tag-changes:v2:';
+const V3_PREFIX='komorebi3d:osm-changes:v3:';
 const RE_SHARED=/^(node|way|relation)\/([1-9]\d*)$/;
 const sensitiveKey=key=>/(?:token|oauth|secret|password|passwd|credential|auth|session|bearer|jwt|cookie|api[_:-]?key|private[_:-]?key)/i.test(key);
 const sensitiveValue=value=>/(?:access_token|refresh_token|client_secret|authorization|bearer\s+[a-z0-9._~-]|["'](?:token|secret|password|api[_-]?key|session)["']\s*:)/i.test(value);
@@ -14,6 +15,7 @@ export function keyDescription(key){
  if(key==='komorebi3d-render-mode-dev')return '前回選択した描画モード（A / B / 比較）';
  if(key==='komorebi3d-osm-test-links-v1')return '本番OSM要素とテストOSMのコピー先IDの対応';
  if(key.startsWith(DRAFT_PREFIX))return '平面図から追加したnode（OSM未送信）';
+ if(key.startsWith(V3_PREFIX))return '共通OSM変更（作成・更新／位置・タグ・送信状態）';
  if(key.startsWith(PREFIX))return '共通OSMタグ変更（osmVersion:null＝動作確認／整数＝本番送信成功）';
  if(key.startsWith('komorebi3d:osm-production-pending:v1:'))return '旧形式：本番OSM送信済みの変更記録（自動移行なし）';
  if(key.startsWith('komorebi3d:osm-review-storage-check:v1:'))return '旧形式：動作確認のタグ変更記録（自動移行なし）';
@@ -22,7 +24,7 @@ export function keyDescription(key){
 // Use only the saved diff and baseline to display an OSM name; no remote lookup.
 // Obsolete full-tag snapshots are deliberately ignored.
 export function storedOsmName(key,value){
- if(!key.startsWith(PREFIX)||typeof value!=='string'||sensitiveKey(key)||sensitiveValue(value))return '';
+ if(!(key.startsWith(PREFIX)||key.startsWith(V3_PREFIX))||typeof value!=='string'||sensitiveKey(key)||sensitiveValue(value))return '';
  try{
   const record=JSON.parse(value);
   if(!record||typeof record!=='object'||Array.isArray(record))return '';
@@ -52,6 +54,15 @@ export function deleteLocalStorageKey(key,expectedValue,storage=localStorage,{re
  if(existing===null)throw Error('このキーは既に削除されています。');
  if(existing!==expectedValue)throw Error('確認後に保存内容が変更されました。一覧を更新してから再確認してください。');
  if(key.startsWith(DRAFT_PREFIX)){let records;try{records=JSON.parse(existing);}catch{throw Error('仮nodeの保存内容が不正です。');}if(Array.isArray(records)&&records.some(d=>d?.createAttempt))throw Error('登録結果の確認が必要なnodeを含むため削除できません。');}
+ if(key.startsWith(V3_PREFIX)){
+  let record;try{record=JSON.parse(existing);}catch{throw Error('OSM変更の保存内容が不正です。');}
+  if(!record||record.createAttempt||record.osmVersion!==null)throw Error('本番送信済みまたは登録結果の確認が必要な記録は削除できません。');
+  const suffix=key.slice(V3_PREFIX.length),match=suffix.match(/^(node|way|relation)\/([1-9]\d*|draft\/[1-9]\d*-[A-Z]+)$/);
+  if(!match||record.type!==match[1]||String(record.id)!==match[2])throw Error('OSM変更の識別子が不正です。');
+  storage.removeItem(key);
+  if(storage.getItem(key)!==null)throw Error('削除を確認できませんでした。');
+  return {key,osm:{type:match[1],id:match[2]}};
+ }
  const suffix=key.startsWith(PREFIX)?key.slice(PREFIX.length):null;
  const match=suffix?.match(RE_SHARED);
  if(match&&storage===localStorage)release(match[1],match[2]);
