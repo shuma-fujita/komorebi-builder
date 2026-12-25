@@ -54,12 +54,12 @@ assert.equal(restoreOsmDraftNodeState(drafts,item),null,'never resume a prior cr
 assert(saveOsmLoginResume({environment:'production',state,game,editor:snapshot},1000));
 assert.equal(consumeOsmLoginResume('?code=x&state='+state,1000+30*60*1000+1),null,'expired OAuth editor');
 const labels=readFileSync('komorebi3d/maps/map-labels.js','utf8');
-assert.match(labels,/const ENABLE_NODE_CREATE_SEND=false;/,'production node creation must remain disabled');
+assert.match(labels,/const ENABLE_NODE_CREATE_SEND=true;/,'production node creation is explicitly released');
 assert.match(labels,/productionLogin\.disabled=productionBusy\|\|\(newNode&&Boolean\(item\.createAttempt\)\)/);
 assert.match(labels,/restoreOsmDraftNodeState\(draftState\(snapshot\.ownerKey\),snapshot\.item\)/);
 assert.match(labels,/captureOsmDraftNodeResumeItem\(\{\.\.\.item,tags:captureDraft\(\)\}\)/);
 assert.match(labels,/isOsmEditorPreviewSource\(restore\?\.preview,originalOwnerKey\)/);
-console.log('Unsent node OAuth snapshot, state isolation, draft restoration and send gate PASS');
+console.log('Unsent node OAuth snapshot, state isolation, draft restoration and release gate PASS');
 
 const {osmElementPageUrl,osmChangesetPageUrl,osmSuccessPageLinks}=await import('../komorebi3d/maps/osm-element-page-url.js');
 assert.equal(osmChangesetPageUrl('production','345'),'https://www.openstreetmap.org/changeset/345');
@@ -75,5 +75,5 @@ assert.equal(osmElementPageUrl('production',{type:'node',id:'draft/7'}),null);
 assert.match(labels,/osmChangesetId:d.createAttempt.changesetId/);
 assert.match(labels,/osmChangesetId:result.changesetId/);
 assert.match(labels,/if\(newNode\)item.createAttempt=\{\.\.\.item.createAttempt,changesetId:result.changesetId,officialId:result.id\}/);
-assert.match(labels,/const ENABLE_NODE_CREATE_SEND=false;/);
+assert.match(labels,/const ENABLE_NODE_CREATE_SEND=true;/);
 console.log('OSM success link contract PASS');
