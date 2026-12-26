@@ -30,9 +30,12 @@ function reviewedChanges(review){
 }
 // Build a faithful update from original map metadata; never request the OSM API.
 function sourceElement(osm,source){
- if(!source||source.type!==osm.type||String(source.id)!==osm.id||
-    String(source.version)!==osm.version)
-  throw failure('review_required','地図の元OSM情報またはversionがありません。地図の更新が必要です。');
+ if(!source)
+  throw failure('review_required','地図原本・本番送信済みの確定OSM情報から編集元を取得できません。');
+ if(source.type!==osm.type||String(source.id)!==osm.id)
+  throw failure('review_required','編集対象と元OSM情報の種別・IDが一致しません。');
+ if(String(source.version)!==osm.version)
+  throw failure('review_required','元OSM情報のversionが一致しません（編集: '+osm.version+' / 元情報: '+String(source.version??'なし')+'）。');
  // Current extracts may omit visible; an explicit deletion is never editable.
  if(source.visible===false)throw failure('review_required','削除済みのOSM要素は編集できません。');
  if(source.visible!==undefined&&source.visible!==true)throw failure('review_required','元OSM要素のvisibleが不正です。');

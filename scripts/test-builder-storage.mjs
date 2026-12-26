@@ -173,12 +173,41 @@ const guReview={osm:{type:'node',id:gu.id,version:1},originalTags:guSource.tags,
 const guPreview=readOsmUpdatePreview(guReview,guSource);
 assert.equal(guPreview.payload.osm.node.version,1);assert.match(guPreview.xml,/<tag k="shop" v="clothes">/);
 assert.equal(resolveProductionEditSource(null,{...gu,osmVersion:null},'node',gu.id),null);
+ // Incomplete map snapshots must not hide a confirmed local creation.
+ for(const raw of [{type:'node',id:gu.id},{type:'node',id:gu.id,version:1,tags:{name:'GU'}},{type:'node',id:gu.id,version:null,tags:{name:'GU'}}]){
+  const recovered=resolveProductionEditSource(raw,gu,'node',gu.id);
+  assert.deepEqual(recovered,guSource);
+  assert.equal(readOsmUpdatePreview(guReview,recovered).payload.osm.node.version,1);
+ }
+ const capturedGu=structuredClone(guSource);
+ assert.equal(resolveProductionEditSource(capturedGu,null,'node',gu.id),capturedGu);
+ const newerIncomplete={type:'node',id:gu.id,version:2,tags:{name:'newer'}};
+ assert.equal(resolveProductionEditSource(newerIncomplete,gu,'node',gu.id),newerIncomplete);
+ assert.equal(resolveProductionEditSource({type:'node',id:gu.id,visible:false},gu,'node',gu.id).visible,false);
+ assert.equal(resolveProductionEditSource({type:'node',id:gu.id,visible:'true'},gu,'node',gu.id).visible,'true');
+ assert.equal(resolveProductionEditSource({type:'node',id:'999'},gu,'node',gu.id).id,'999');
+ assert.equal(resolveProductionEditSource({type:'node',id:gu.id},{...gu,osmVersion:null},'node',gu.id).version,undefined);
+
 const rawExisting={type:'node',id:'992',version:3,lat:35.78,lon:139.9,tags:{name:'old'}};
 const sentExisting={type:'node',id:'992',operation:'modify',osmVersion:4,baseTags:{name:'old'},changes:{name:'new'}};
 assert.equal(resolveProductionEditSource(rawExisting,sentExisting,'node','992').version,4);
 assert.equal(resolveProductionEditSource({...rawExisting,version:2},sentExisting,'node','992'),null);
 const exact={...rawExisting,version:4,tags:{name:'new'}};
 assert.equal(resolveProductionEditSource(null,{...sentExisting,confirmedSource:exact},'node','992').tags.name,'new');
+ assert.equal(resolveProductionEditSource({...rawExisting,version:undefined},sentExisting,'node','992'),null);
+ assert.equal(resolveProductionEditSource({...rawExisting,lat:undefined},sentExisting,'node','992'),null);
+ for(const type of ['way','relation']){
+  const raw={type,id:'123',version:4,tags:{name:'new'}};
+  const geometry=type==='way'?{nodes:[1,2]}:{members:[{type:'node',ref:'1',role:''}]};
+  const confirmedSource={...raw,...geometry};
+  const saved={type,id:'123',operation:'modify',osmVersion:4,baseTags:{name:'old'},changes:{name:'new'},confirmedSource};
+  const recovered=resolveProductionEditSource(raw,saved,type,'123');
+  assert.deepEqual({...recovered,tags:{...recovered.tags}},confirmedSource);
+  const review={osm:{type,id:'123',version:4},originalTags:recovered.tags,changes:{name:'newer'},tags:{name:'newer'}};
+  assert.equal(readOsmUpdatePreview(review,recovered).payload.osm[type].version,4);
+  assert.equal(resolveProductionEditSource({...raw,version:5},saved,type,'123').version,5);
+ }
+
 assert.equal(resolveProductionEditSource({...rawExisting,version:5},sentExisting,'node','992').version,5);
 assert.equal(resolveProductionEditSource({...rawExisting,visible:false},sentExisting,'node','992').visible,false);
 console.log('Confirmed creation and consecutive update baseline PASS');

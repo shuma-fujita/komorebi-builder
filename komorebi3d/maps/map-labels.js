@@ -21,10 +21,10 @@ import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './o
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
-import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=confirmed-source-20261226';
+import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=confirmed-reedit-20261226';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=oauth-trace-20261226';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=confirmed-reedit-20261226';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -195,6 +195,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    catch(error){console.warn('OSM確定情報の読み取り失敗',error);return null;}
   };
   const editingSource=newNode?null:resolveEditSource();
+  // Keep the verified baseline for this session, even if World absorbs the saved record.
+  if(editingSource)sessionOsmSource=structuredClone(editingSource);
   let baseTags=newNode?{}:{...(editingSource?.tags??getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
   let productionVersion=editingSource?.version??item.osmVersion??null;
   const initial={...(item.tags??baseTags)};
