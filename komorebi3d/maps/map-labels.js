@@ -16,7 +16,7 @@ import {getAllSavedOsmTagChanges,listOsmChanges} from 'https://cdn.jsdelivr.net/
 import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState} from './osm-login-resume.js?v=draft-oauth-resume-20261225';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
-import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
+import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=unified-drafts';
@@ -56,20 +56,20 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  let cachedTagOrderRules=[];
  tagOrderPromise.then(rules=>{cachedTagOrderRules=rules;});
  // Cache saved OSM tag keys outside the animation loop; one record per element.
- let pendingTenantKeys=new Set();
+ let pendingTenantKeys=new Map();
  function refreshPendingTenants(){
-  const keys=new Set();
+  const keys=new Map();
   if(mapSource==='new'){
    try{
     for(const entry of [...getAllSavedOsmTagChanges({onWarning:message=>console.warn(message)}),...listOsmChanges()])
-     keys.add(entry.type+'/'+entry.id);
+     keys.set(entry.type+'/'+entry.id,pendingOsmLabel(entry));
    }catch(error){console.warn('OSMタグ変更の読み取り失敗',error);}
   }
   pendingTenantKeys=keys;
  }
  refreshPendingTenants();
  const tenantIsPending=item=>mapSource==='new'&&
-  pendingTenantKeys.has(item.osmType+'/'+item.osmId);
+  (pendingTenantKeys.get(item.osmType+'/'+item.osmId)||'');
  function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]),...draftShops(key)]:[];}
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  const draftBuildings=new Map();
@@ -734,7 +734,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
       const note=document.createElement('div');
       note.style.cssText='margin:5px 0 2px;padding:4px 6px;border-left:3px solid #ffbd62;background:rgba(255,176,68,.16);border-radius:3px;color:#ffd08a;font:600 10px/1.5 system-ui,-apple-system,sans-serif;white-space:normal;overflow-wrap:anywhere;word-break:normal';
       const line=document.createElement('div');
-      line.textContent=PENDING_GEOFABRIK_LABEL;
+      line.textContent=tenantIsPending(item);
       note.appendChild(line);
       card.appendChild(note);
      }
@@ -772,7 +772,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
        };
        if(shop.outsideFootprint)addWarning('⚠ 建物外（外周1m以内・位置要確認）');
        if(shop.draftNode)addWarning('⚠ OSM未送信');
-       if(pending&&!shop.draftNode)addWarning(PENDING_GEOFABRIK_LABEL);
+       if(pending&&!shop.draftNode)addWarning(pending);
        if(formatWarning)for(const line of formatWarning.split('\n'))addWarning(line);
        if(brandQidWarning)addWarning('⚠ ブランドQID要確認');
       }
@@ -979,10 +979,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const heightLimit=Math.max(1,Math.floor(rect.height-42));
    const topInset=Math.min(28,Math.max(8,Math.floor(rect.height*.06)));
    const {item}=ranked[0];
-   const signature=selectedKey+'|building:'+Number(tenantIsPending(item))+'|'+
+   const signature=selectedKey+'|building:'+tenantIsPending(item)+'|'+
     shops.map(shop=>shop.osmType+':'+shop.osmId+':'+shop.name+':'+
      (shop.tags?.level??'')+':'+(shop.outsideFootprint?'outside':'inside')+':'+
-     Number(tenantIsPending(shop))).join('|');
+     tenantIsPending(shop)).join('|');
    if(viewport.summary?.signature!==signature){
     viewport.summary?.el.remove();
     viewport.summary=createItem(item,widthLimit,heightLimit);

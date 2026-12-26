@@ -111,3 +111,19 @@ assert.equal(modified.entry.changes.level,'4');
 assert.throws(()=>saveUnifiedOsmEdit({type:'node',id:'98765',osmVersion:null,changes:{name:'Draft'},baseTags:{}}));
 assert.equal(getSavedOsmTagChange('node','98765'),null);
 console.log('Builder unified storage adapter PASS');
+
+// Saved status and tag-diff regressions: unsent is never confirmed.
+const {pendingOsmLabel,PENDING_OSM_LABEL,PENDING_GEOFABRIK_LABEL,syncPendingTagRows}=await import('../komorebi3d/maps/osm-pending-tag-visual.js');
+assert.equal(pendingOsmLabel({osmVersion:null}),PENDING_OSM_LABEL);
+assert.equal(pendingOsmLabel({osmVersion:14}),PENDING_GEOFABRIK_LABEL);
+assert.equal(pendingOsmLabel({}), '');
+const {buildOsmTagReview}=await import('../komorebi3d/maps/osm-tag-review.js');
+const review=buildOsmTagReview({osm:{type:'node',id:'821386703',version:13},originalTags:{shop:'convenience',name:'old',wheelchair:'yes'},rows:[{key:'shop',value:'convenience'},{key:'name',value:'new'},{key:'level',value:'0'}]});
+assert.deepEqual({...review.changes},{name:'new',wheelchair:null,level:'0'});
+let note=null;
+const row={children:[{value:'level'}],classList:{contains:()=>true,toggle(){}},querySelectorAll:()=>note?[note]:[],appendChild(n){note=n;n.isConnected=true;}};
+globalThis.document={createElement:()=>({dataset:{},remove(){note=null;}})};
+syncPendingTagRows({children:[row]},{entry:{osmVersion:null,changes:{level:'0'}}});assert.equal(note.textContent,PENDING_OSM_LABEL);
+syncPendingTagRows({children:[row]},{entry:{osmVersion:14,changes:{level:'0'}}});assert.equal(note.textContent,PENDING_GEOFABRIK_LABEL);
+syncPendingTagRows({children:[row]},{entry:null});assert.equal(note,null);
+console.log('OSM pending labels and tag diff PASS');
