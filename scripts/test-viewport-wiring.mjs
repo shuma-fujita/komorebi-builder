@@ -9,7 +9,7 @@ assert(b.includes('mountGameScrollGuard(view)'));
 assert(l.includes('!viewportVisible'));assert(l.includes("host.querySelector('#panel-'+side.toLowerCase()+' > canvas')"));
 console.log('Builder viewport wiring regression check PASS');
 
-assert(b.includes("renderMode:'B'"));assert(b.includes("state.renderMode='compare'"));assert(b.includes("editorPreview.comparison?.[screen==='A'?'before':'after']"));assert(b.includes('ensureEditorRenderer'));assert(b.includes("state.renderMode=editorModeBefore||'B'"));assert(!b.includes('createRenderer(activeBackend'));
+assert(b.includes("renderMode:'B'"));assert(b.includes("state.renderMode='compare'"));assert(!b.includes('ensureEditorRenderer'));assert(b.includes('independentPreview:true'));assert(sync.includes('if(editorScreen)return;'));assert(b.includes("state.renderMode=editorModeBefore||'B'"));assert(!b.includes('createRenderer(activeBackend'));
 
 // Minimap must paint during generation, not only when world.ready becomes true.
 const paint=b.slice(b.indexOf('paint(){'),b.indexOf('function applyElementChange'));
@@ -59,6 +59,11 @@ state.worldId='free';motion.resetMapMotion();assert.equal(resets[1].tile.id,'-6_
 console.log('Builder shared map motion wiring PASS');
 
 const entry=readFileSync('komorebi3d/editor-plugin-host.js','utf8');
+assert(entry.includes('createEditorPreviewRenderer'));
+assert(entry.includes('rendering?.close()'));
+const isolatedRenderer=readFileSync('komorebi3d/maps/editor-preview-renderer.js','utf8');
+assert(!/\b(loadMap|createWorldView|createMapBuildSteps)\b/.test(isolatedRenderer));
+assert(isolatedRenderer.includes('r.facades?.dispose()'));assert(isolatedRenderer.includes('r.renderer?.dispose()'));
 assert(entry.includes('if(host.allowEditing?.()===false)return ()=>{};'));
 assert(entry.includes('Optional editor Registry subscription unavailable'));
 
