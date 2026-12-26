@@ -25,7 +25,10 @@ export function mount(host){
    const preview=captureOsmEditorPreviewSource(editing.details);
    const ownerKey=editing.details.building?.osmType+':'+editing.details.building?.osmId;
    if(!isOsmEditorPreviewSource(preview,ownerKey))return false;
-   return saveOsmLoginResume({...value,game:{...game,gesture},editor:{...value.editor,ownerKey,preview}});
+   if(!saveOsmLoginResume({...value,game:{...game,gesture},editor:{...value.editor,ownerKey,preview}}))return false;
+   // Ordinary edits keep the map. Only a successfully saved navigation releases it.
+   try{rendering?.close();connection.preview.close();host.releaseMapForNavigation?.();}catch(error){console.warn('Editor navigation resource release failed',error);}
+   return true;
   },
   onConfirmedOsmTagSave:value=>{
    const result=recordConfirmedOsmTagChanges(value,{onWarning:message=>host.onDiagnostic?.({event:'save-warning',message})});

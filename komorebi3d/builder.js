@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
-import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=preview-registry-20261226';
+import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=retain-map-20261226';
 import {loadLogoRegistryCatalog} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
@@ -80,6 +80,7 @@ const editorConnection=mountEditor({
 
  getDebugAnchors:()=>state.labelDebugVisible,
  getTenantFacades:()=>state.tenantFacades,
+ releaseMapForNavigation:()=>{for(const target of Object.values(screens))target.releaseMap();},
  onEditing:(open,details,side)=>onEdit(side,open),
  canDetach:()=>Object.values(screens).every(s=>!s.busy)
 });
@@ -87,7 +88,7 @@ function onEdit(screen,open){
  if(open){
   if(editorScreen)return;
   editorScreen=screen;editorModeBefore=state.renderMode;input.pause();
-  for(const target of Object.values(screens))target.releaseMap();
+  for(const target of Object.values(screens))target.resetFrameRate();
   state.renderMode='compare';notify();sync();
  }else if(editorScreen===screen){
   editorScreen=null;state.renderMode=editorModeBefore||'B';editorModeBefore=null;notify();if(!document.hidden)input.resume();sync();

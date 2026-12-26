@@ -118,3 +118,18 @@ const stop=startRegistry(()=>{});await Promise.resolve();assert.equal(started,1)
 const readOnly=makeRegistry({allowEditing:()=>false,loadLogoRegistryCatalog:()=>assert.fail('read only must not start Registry')},()=>assert.fail('read only must not subscribe'));readOnly(()=>{})();
 assert(b.includes('worldPreview,isVisible,loadLogoRegistryCatalog'));
 console.log('Detached editor starts shared Registry without normal map; read-only stays lazy PASS');
+
+const navStart=entry.indexOf('onOsmLoginRedirect:(value,editing,gesture)=>')+'onOsmLoginRedirect:'.length;
+const navEnd=entry.indexOf(',\n  onConfirmedOsmTagSave:',navStart);
+const navFactory=new Function('sessionGame','host','oauthLoginResume','captureOsmEditorPreviewSource','isOsmEditorPreviewSource','saveOsmLoginResume','rendering','connection','return ('+entry.slice(navStart,navEnd)+')');
+for(const saved of [false,true]){
+ const calls=[];const nav=navFactory({world:'builder'},{releaseMapForNavigation:()=>calls.push('map')},null,()=>({building:{}}),()=>true,()=>{calls.push('save');return saved;},{close:()=>calls.push('renderer')},{preview:{close:()=>calls.push('preview')}});
+ assert.equal(nav({editor:{}},{side:'B',details:{building:{osmType:'way',osmId:1}}},{}),saved);
+ assert.deepEqual(calls,saved?['save','renderer','preview','map']:['save']);
+}
+const editStart=b.indexOf('function onEdit('),editEnd=b.indexOf('const controls=',editStart);
+const editEvents=[];const fakeScreens=Object.fromEntries(['A','B'].map(side=>[side,{releaseMap:()=>assert.fail('ordinary edit must retain maps'),resetFrameRate:()=>editEvents.push('reset:'+side)}]));
+const editFactory=new Function('screens','state','input','document','notify','sync','let editorScreen=null,editorModeBefore=null;'+b.slice(editStart,editEnd)+';return onEdit;');
+const editState={renderMode:'B'};const edit=editFactory(fakeScreens,editState,{pause:()=>editEvents.push('pause'),resume:()=>editEvents.push('resume')},{hidden:false},()=>{},()=>editEvents.push('sync'));
+edit('B',true);assert.equal(editState.renderMode,'compare');edit('B',false);assert.equal(editState.renderMode,'B');assert.deepEqual(editEvents,['pause','reset:A','reset:B','sync','resume','sync']);
+console.log('Ordinary edit retains map; only successful OAuth snapshot releases resources PASS');
