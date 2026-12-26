@@ -8,3 +8,5 @@ assert.equal(resolveSavedOverlay(state,{osmVersion:2,changes:{name:'古'}}).appl
 let request;const bridge=createSavedOverlayBridge({applyElementChange:r=>{request=r;return {applied:true};}});
 assert.deepEqual(bridge.notify({type:'node',id:123}),{applied:true});assert.equal(request.source,'new');assert.equal(Object.hasOwn(request,'tileId'),false);assert.equal(request.id,'123');assert.equal(typeof request.resolve,'function');
 console.log('Saved overlay bridge checks PASS');
+
+assert.deepEqual(resolveSavedOverlay(state,{osmVersion:4,changes:{name:'新'},confirmedSource:{tags:{name:'確定',shop:'clothes'}}}),{tags:{name:'確定',shop:'clothes'},version:4});

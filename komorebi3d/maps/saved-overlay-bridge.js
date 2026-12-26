@@ -1,9 +1,9 @@
 // Builder owns saved-tag policy. The host only dispatches generic element updates.
 import {applyOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@190cd72396c338cf3811f54e4e5b0557c1292588/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {readEditorOsmChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
+import {readEditorOsmChange} from './osm-edit-storage.js?v=confirmed-source-20261226';
 export function resolveSavedOverlay(state,saved){
  if(saved?.osmVersion!=null&&Number(state.version)>saved.osmVersion)return {applied:false,reason:'地図の方が新しい'};
- const tags=saved?applyOsmTagChanges(state.baseTags,saved.changes):{...state.baseTags};
+ const tags=saved?.confirmedSource?{...saved.confirmedSource.tags}:saved?applyOsmTagChanges(state.baseTags,saved.changes):{...state.baseTags};
  const version=saved?.osmVersion??state.version;
  const same=Object.keys(tags).length===Object.keys(state.tags).length&&Object.entries(tags).every(([k,v])=>Object.hasOwn(state.tags,k)&&state.tags[k]===v);
  return same&&version===state.version?{applied:true,noop:true}:{tags,version};

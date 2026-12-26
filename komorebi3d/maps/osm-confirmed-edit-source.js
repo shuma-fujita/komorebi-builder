@@ -16,14 +16,14 @@ export function resolveProductionEditSource(raw,entry,type,id){
  if(raw&&Number(raw.version)>=version)return raw;
  const tags=confirmedTags(entry);
  if(!tags)return null;
+ const confirmed=entry.confirmedSource;
+ if(matches(confirmed)&&confirmed.version===version&&sameTags(confirmed.tags,tags))return {...confirmed,tags};
  // A confirmed creation has exact submitted coordinates and tags in the v3 record.
  if(type==='node'&&entry.operation==='create'){
   const {lat,lon}=entry.position||{};
   if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)
    return {type,id:String(id),version,lat,lon,tags};
  }
- const confirmed=entry.confirmedSource;
- if(matches(confirmed)&&confirmed.version===version&&sameTags(confirmed.tags,tags))return {...confirmed,tags};
  // Recover a historical successful tag-only update only from its exact preceding version.
  // Never guess the geometry when the source predates that version.
  if(raw&&Number(raw.version)===version-1&&sameTags(raw.tags,entry.baseTags))

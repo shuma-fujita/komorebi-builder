@@ -44,12 +44,20 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
   const previous=readOsmChange(value.type,value.id,storage);
   const confirmed=previous?.osmVersion!=null;
   if(confirmed&&value.osmVersion===null)throw Error('本番送信済み記録を上書きできません。');
+  // Accumulate only when this PUT follows the same confirmed baseline.
+  // If Geofabrik supplied a newer base, keep the newly submitted baseline instead.
+  const priorTags=confirmed&&previous.baseTags!==null?applyOsmTagChanges(previous.baseTags,previous.changes):null;
+  const carry=Boolean(priorTags&&value.baseTags&&value.osmVersion===previous.osmVersion+1&&
+   Object.keys(priorTags).length===Object.keys(value.baseTags).length&&
+   Object.entries(priorTags).every(([k,v])=>Object.hasOwn(value.baseTags,k)&&value.baseTags[k]===v));
+  const operation=previous?.operation??value.operation??'modify';
+  const position=operation==='create'&&value.confirmedSource?.type==='node'?
+   {lat:value.confirmedSource.lat,lon:value.confirmedSource.lon}:value.position??previous?.position;
   const entry=writeOsmChange({
-   ...value,
-   operation:previous?.operation??value.operation??'modify',
-   ...(previous?.position&&!value.position?{position:previous.position}:{}),
-   changes:{...(confirmed?previous.changes:{}),...value.changes},
-   baseTags:confirmed&&previous.baseTags!==null?previous.baseTags:value.baseTags
+   ...value,operation,
+   ...(position?{position}:{}),
+   changes:{...(carry?previous.changes:{}),...value.changes},
+   baseTags:carry?previous.baseTags:value.baseTags
   },storage);
   return {entry,key:osmChangeStorageKey(entry.type,entry.id),persisted:true};
  }

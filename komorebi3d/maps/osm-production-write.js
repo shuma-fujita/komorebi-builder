@@ -143,7 +143,7 @@ export async function sendOsmProductionNode(review,{source='',onCreateStart}={})
    started=changesetId;
    const id=await createApi.write('/node/create',xml,token);
    if(!/^[1-9]\d*$/.test(id))throw Error('新規node IDが取得できません。');
-   return {type:'node',id,version:1,changesetId,elementUrl:OSM_PRODUCTION.origin+'/node/'+id,lat:payload.osm.node.lat,lon:payload.osm.node.lon,tags,changes:tags,baseTags:{}};
+   return {type:'node',id,version:1,changesetId,elementUrl:OSM_PRODUCTION.origin+'/node/'+id,lat:payload.osm.node.lat,lon:payload.osm.node.lon,tags,changes:tags,baseTags:{},confirmedSource:{type:'node',id,version:1,lat:payload.osm.node.lat,lon:payload.osm.node.lon,tags}};
   });
   return {...result,closeWarning};
  }catch(error){

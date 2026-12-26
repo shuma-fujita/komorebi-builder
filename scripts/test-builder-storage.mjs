@@ -182,3 +182,27 @@ assert.equal(resolveProductionEditSource(null,{...sentExisting,confirmedSource:e
 assert.equal(resolveProductionEditSource({...rawExisting,version:5},sentExisting,'node','992').version,5);
 assert.equal(resolveProductionEditSource({...rawExisting,visible:false},sentExisting,'node','992').visible,false);
 console.log('Confirmed creation and consecutive update baseline PASS');
+
+// Store exact successful PUT source, including subsequent edits before map absorption.
+const guStorageKey='komorebi3d:osm-changes:v3:node/'+gu.id;
+localStorage.setItem(guStorageKey,JSON.stringify(gu));
+const guV2Source={type:'node',id:gu.id,version:2,...gu.position,tags:{...guSource.tags,shop:'clothes'}};
+recordConfirmedOsmTagChanges({type:'node',id:gu.id,version:2,changes:{shop:'clothes'},baseTags:guSource.tags,confirmedSource:guV2Source});
+const storedGu=readOsmChange('node',gu.id);
+assert.equal(storedGu.osmVersion,2);
+assert.equal(storedGu.operation,'create');
+assert.equal(storedGu.changes.shop,'clothes');
+assert.equal(storedGu.changes.name,'GU');
+assert.deepEqual(JSON.parse(JSON.stringify(storedGu.confirmedSource)),guV2Source);
+const guAgain=resolveProductionEditSource(null,storedGu,'node',gu.id);
+assert.equal(guAgain.version,2);assert.equal(guAgain.tags.shop,'clothes');
+const guV3Source={...guV2Source,version:3,tags:{...guV2Source.tags,level:'5'}};
+recordConfirmedOsmTagChanges({type:'node',id:gu.id,version:3,changes:{level:'5'},baseTags:guAgain.tags,confirmedSource:guV3Source});
+assert.equal(readOsmChange('node',gu.id).confirmedSource.tags.level,'5');
+const newerRaw={...guV3Source,version:5,lat:35.784,tags:{...guV3Source.tags,name:'GU Matsudo'}};
+assert.equal(resolveProductionEditSource(newerRaw,readOsmChange('node',gu.id),'node',gu.id).version,5);
+const guV6Source={...newerRaw,version:6,tags:{...newerRaw.tags,level:'4'}};
+recordConfirmedOsmTagChanges({type:'node',id:gu.id,version:6,changes:{level:'4'},baseTags:newerRaw.tags,confirmedSource:guV6Source});
+assert.equal(readOsmChange('node',gu.id).confirmedSource.tags.name,'GU Matsudo');
+assert.equal(readOsmChange('node',gu.id).position.lat,35.784);
+console.log('Consecutive successful PUT persistence and newer source replacement PASS');
