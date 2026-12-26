@@ -12,7 +12,8 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
-import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=preview-release-20261226';
+import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=preview-registry-20261226';
+import {loadLogoRegistryCatalog} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/logo-work-queue.js';
@@ -68,7 +69,7 @@ function notify(){for(const fn of subscribers)fn({type:'state'});}
 function isVisible(screen){return state.renderMode==='compare'||state.renderMode===screen;}
 const screens={};
 const editorConnection=mountEditor({
- surface:host,view,createMeshGeometry,worldPreview,isVisible,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
+ surface:host,view,createMeshGeometry,worldPreview,isVisible,loadLogoRegistryCatalog,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
  getViewport:side=>screens[side]?.getViewport(),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
  getBuildingOccupants:(side,feature)=>screens[side]?.getBuildingOccupants(feature),

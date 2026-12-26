@@ -108,3 +108,13 @@ assert(b.includes('createMeshGeometry,worldPreview,isVisible'));
 console.log('Host-owned preview generation, logo application and camera contract PASS');
 
 assert(l.includes('sessionOsmSource=result.confirmedSource??sessionOsmSource'));assert(l.includes('structuredClone(getProductionOsmSource?.(item)'));assert(entry.indexOf('sessionGame=host.captureGameState?.(side)')<entry.indexOf('host.onEditing?.(true,details,side)'));console.log('Editor owns source and resume state before map release PASS');
+
+const registryStart=entry.indexOf('subscribeRegistry:listener=>{')+'subscribeRegistry:'.length;
+const registryEnd=entry.indexOf(',\n  requestFrame:',registryStart);
+const makeRegistry=new Function('host','subscribeLogoRegistryEntries','return ('+entry.slice(registryStart,registryEnd)+')');
+let started=0,subscribed=0,unsubscribed=0;
+const startRegistry=makeRegistry({loadLogoRegistryCatalog:()=>{assert.equal(subscribed,1);started++;return Promise.resolve(null);}},()=>{subscribed++;return ()=>{unsubscribed++;};});
+const stop=startRegistry(()=>{});await Promise.resolve();assert.equal(started,1);stop();assert.equal(unsubscribed,1);
+const readOnly=makeRegistry({allowEditing:()=>false,loadLogoRegistryCatalog:()=>assert.fail('read only must not start Registry')},()=>assert.fail('read only must not subscribe'));readOnly(()=>{})();
+assert(b.includes('worldPreview,isVisible,loadLogoRegistryCatalog'));
+console.log('Detached editor starts shared Registry without normal map; read-only stays lazy PASS');

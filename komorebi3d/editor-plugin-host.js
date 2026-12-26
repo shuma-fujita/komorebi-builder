@@ -47,7 +47,13 @@ export function mount(host){
   preloadLogo:rendering?id=>rendering.preloadLogo(id):host.preloadLogo,subscribeRegistry:listener=>{
    // Read-only connections do not need the editor preview's Registry subscription.
    if(host.allowEditing?.()===false)return ()=>{};
-   try{return subscribeLogoRegistryEntries(listener);}
+   try{
+    const unsubscribe=subscribeLogoRegistryEntries(listener);
+    // Start the running World's shared catalog even when no normal map exists.
+    // Do not await remote metadata or create a separate Registry.
+    void Promise.resolve().then(()=>host.loadLogoRegistryCatalog?.()).catch(error=>console.warn('Optional editor Registry initialization unavailable',error));
+    return unsubscribe;
+   }
    catch(error){console.warn('Optional editor Registry subscription unavailable',error);return ()=>{};}
   },
   requestFrame:requestAnimationFrame.bind(window),cancelFrame:cancelAnimationFrame.bind(window)
