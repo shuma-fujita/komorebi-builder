@@ -1,8 +1,8 @@
-import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-storage-20261227';
+import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-oauth-20261227';
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/map-coordinates.js';
 import {makeNodeCreatePayload,formatOsmReviewJson,normalizeReviewedNodePosition} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=node-storage-20261227';
+import {mountFloorEditor} from './floor-editor.js?v=node-oauth-20261227';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -14,18 +14,18 @@ import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-202
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
 import {listOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState} from './osm-login-resume.js?v=preview-resume-20261226';
+import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState,captureOsmNodePositionResume,restoreOsmNodePositionResume} from './osm-login-resume.js?v=node-oauth-20261227';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTrace?.(oauthLoginResume?'resume-found':'resume-missing');
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
-import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-storage-20261227';
+import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-oauth-20261227';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
-import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-storage-20261227';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-storage-20261227';
+import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-oauth-20261227';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-oauth-20261227';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-storage-20261227';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-oauth-20261227';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -192,6 +192,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    catch(error){console.warn('OSM確定情報の読み取り失敗',error);return null;}
   };
   const editingSource=newNode?null:resolveEditSource();
+  let resumedPosition=restore?.nodePosition??null;
+  if(resumedPosition&&!restoreOsmNodePositionResume(resumedPosition,editingSource))resumedPosition={invalid:true};
   // Keep the verified baseline for this session, even if World absorbs the saved record.
   if(editingSource)sessionOsmSource=structuredClone(editingSource);
   let baseTags=newNode?{}:{...(editingSource?.tags??getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
@@ -449,6 +451,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    return ({state})=>{
     const draftItem=newNode?captureOsmDraftNodeResumeItem({...item,tags:captureDraft()}):null;
     if(newNode&&!draftItem)return false;
+    let nodePosition=null;
+    if(!newNode&&item.osmType==='node'){
+     try{const current=collect();if(current.position){nodePosition=captureOsmNodePositionResume(current);if(!nodePosition)return false;}}catch(error){console.warn('OAuth座標保存不可',error);return false;}
+    }
     return onOsmLoginRedirect?.({environment,state,editor:{
     kind:item.kind,osmType:item.osmType,osmId:String(item.osmId),
     // The tagged element itself is needed to reopen the form before the map
@@ -457,6 +463,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      osmVersion:productionVersion,name:item.name||'',tags:{...(item.tags||{})},
      originalTags:{...baseTags}},
     originalOsmSource:newNode?null:resolveEditSource(),
+    ...(nodePosition?{nodePosition}:{}),
     ownerKey:originalOwnerKey??displayedSelection().key,
     screen,mapSource,activeSource,view:review.hidden?'edit':'review',
     rows:captureRows(),productionDraft:captureDraft(),
@@ -526,6 +533,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     rows:[...rows.children].map(row=>({key:row.children[0].value,value:row.children[1].value}))
    }),originalTags};
    if(item.osmType==='node'){
+    if(resumedPosition){const move=restoreOsmNodePositionResume(resumedPosition,resolveEditSource());if(!move)throw Error('OAuth復帰時の元node座標・versionが一致しません。');return withNodePositionReview(result,move.basePosition,move.position);}
     const edit=item.floorPositionEdit;
     const saved=mapSource==='new'?readEditorOsmChange('node',String(item.osmId)):null;
     if(edit||saved?.osmVersion===null&&saved.position){
@@ -573,7 +581,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    // Keep the opening comparison (A) and the camera gesture unchanged.
    if(activeSource==='production'){
     const tags=change.kind==='release'?change.review.originalTags:change.review.tags;
-    if(change.review.position){const state=draftBuildings.get(originalOwnerKey);state?.nodeEdits?.delete('node/'+String(item.osmId));delete item.floorPositionEdit;}
+    if(change.review.position){resumedPosition=null;const state=draftBuildings.get(originalOwnerKey);state?.nodeEdits?.delete('node/'+String(item.osmId));delete item.floorPositionEdit;}
     productionDraft={...tags};
     renderTags(productionDraft,true);
     add.hidden=true; // The review sheet is still open.

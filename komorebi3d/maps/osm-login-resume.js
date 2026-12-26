@@ -118,3 +118,16 @@ export function restoreOsmDraftNodeState(state,snapshot){
  if(Number.isSafeInteger(state.nextId)&&/^draft\/[1-9]\d*$/.test(item.osmId))state.nextId=Math.max(state.nextId,Number(item.osmId.slice(6))+1);
  return item;
 }
+
+// Existing-node OAuth resumes carry WGS84, not a mutable floor-coordinate record.
+export function captureOsmNodePositionResume(review){
+ const {osm,basePosition,position}=review||{};
+ const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+ if(osm?.type!=='node'||!/^[1-9]\\d*$/.test(String(osm.id))||!/^[1-9]\\d*$/.test(String(osm.version))||!valid(basePosition)||!valid(position)||basePosition.lat===position.lat&&basePosition.lon===position.lon)return null;
+ return {id:String(osm.id),version:String(osm.version),basePosition:{lat:basePosition.lat,lon:basePosition.lon},position:{lat:position.lat,lon:position.lon}};
+}
+export function restoreOsmNodePositionResume(snapshot,source){
+ const move=captureOsmNodePositionResume({osm:{type:'node',id:snapshot?.id,version:snapshot?.version},basePosition:snapshot?.basePosition,position:snapshot?.position});
+ if(!move||source?.type!=='node'||String(source.id)!==move.id||String(source.version)!==move.version||source.lat!==move.basePosition.lat||source.lon!==move.basePosition.lon||source.visible===false)return null;
+ return move;
+}
