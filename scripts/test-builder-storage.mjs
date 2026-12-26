@@ -294,6 +294,7 @@ console.log('Reviewed update validation: coordinate-only, tag-only, mismatch rej
 
 const {saveOsmReviewStorageCheck,releaseOsmReviewStorageCheck}=await import('../komorebi3d/maps/osm-review-storage-check.js');
 const localMove={...positionOnly,updateSnapshot:movedPreview.prepared};
+assert.throws(()=>saveOsmReviewStorageCheck({...localMove,basePosition:{lat:35.79,lon:139.9}}),/座標/);
 saveOsmReviewStorageCheck(localMove);
 assert.deepEqual(readEditorOsmChange('node',localMove.osm.id).position,localMove.position);
 assert.deepEqual({...readEditorOsmChange('node',localMove.osm.id).changes},{});
@@ -339,5 +340,5 @@ const {diffOsmTags}=await import('../komorebi3d/maps/osm-tag-review.js');
 assert.deepEqual({...diffOsmTags({a:'old',b:'remove',c:'same'},{a:'new',c:'same',d:'add'})},{a:'new',b:null,d:'add'});
 assert.deepEqual({...diffOsmTags({name:'same'},{name:'same'})},{});
 assert.deepEqual({...diffOsmTags({},JSON.parse('{"__proto__":"tag"}'))},JSON.parse('{"__proto__":"tag"}'));
-assert.throws(()=>saveOsmReviewStorageCheck({...localMove,basePosition:{lat:35.79,lon:139.9}}),/座標/);
+assert.throws(()=>saveOsmReviewStorageCheck(localMove),/本番OSM送信済み/);
 console.log('Shared tag diff and local coordinate baseline rejection PASS');
