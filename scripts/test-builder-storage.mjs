@@ -163,3 +163,22 @@ for(const type of ['way','relation']){
  assert.equal(result.payload.osm[type][type==='way'?'nd':'member'].length,type==='way'?2:1);
 }
 console.log('Optional visible / deleted element / source metadata regression PASS');
+
+// GU: the creation is confirmed but absent from the Geofabrik snapshot.
+const {resolveProductionEditSource}=await import('../komorebi3d/maps/osm-confirmed-edit-source.js');
+const gu={type:'node',id:'14520886401',operation:'create',osmVersion:1,position:{lat:35.7839703,lon:139.9025831},baseTags:{},changes:{name:'GU',level:'4',brand:'GU','brand:wikidata':'Q5512642'}};
+const guSource=resolveProductionEditSource(null,gu,'node',gu.id);
+assert.equal(guSource.version,1);assert.equal(guSource.lat,gu.position.lat);assert.equal(guSource.tags.name,'GU');
+const guReview={osm:{type:'node',id:gu.id,version:1},originalTags:guSource.tags,tags:{...guSource.tags,shop:'clothes'},changes:{shop:'clothes'}};
+const guPreview=readOsmUpdatePreview(guReview,guSource);
+assert.equal(guPreview.payload.osm.node.version,1);assert.match(guPreview.xml,/<tag k="shop" v="clothes">/);
+assert.equal(resolveProductionEditSource(null,{...gu,osmVersion:null},'node',gu.id),null);
+const rawExisting={type:'node',id:'992',version:3,lat:35.78,lon:139.9,tags:{name:'old'}};
+const sentExisting={type:'node',id:'992',operation:'modify',osmVersion:4,baseTags:{name:'old'},changes:{name:'new'}};
+assert.equal(resolveProductionEditSource(rawExisting,sentExisting,'node','992').version,4);
+assert.equal(resolveProductionEditSource({...rawExisting,version:2},sentExisting,'node','992'),null);
+const exact={...rawExisting,version:4,tags:{name:'new'}};
+assert.equal(resolveProductionEditSource(null,{...sentExisting,confirmedSource:exact},'node','992').tags.name,'new');
+assert.equal(resolveProductionEditSource({...rawExisting,version:5},sentExisting,'node','992').version,5);
+assert.equal(resolveProductionEditSource({...rawExisting,visible:false},sentExisting,'node','992').visible,false);
+console.log('Confirmed creation and consecutive update baseline PASS');

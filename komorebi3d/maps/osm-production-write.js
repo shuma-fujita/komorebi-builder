@@ -67,6 +67,15 @@ export function readOsmUpdatePreview(review,source){
   baseTags:Object.freeze(copyTags(current.tags)),tags:Object.freeze(tags),changes:Object.freeze(changes)});
  return {...preview,prepared};
 }
+// Capture the exact geometry from the reviewed XML after a successful PUT.
+function confirmedUpdateSource(element,osm,newVersion,tags){
+ const source={type:osm.type,id:osm.id,version:Number(newVersion),tags};
+ if(element.getAttribute('visible')==='true')source.visible=true;
+ if(osm.type==='node'){source.lat=Number(element.getAttribute('lat'));source.lon=Number(element.getAttribute('lon'));}
+ else if(osm.type==='way')source.nodes=Array.from(element.children).filter(e=>e.tagName==='nd').map(e=>e.getAttribute('ref'));
+ else source.members=Array.from(element.children).filter(e=>e.tagName==='member').map(e=>({type:e.getAttribute('type'),ref:e.getAttribute('ref'),role:e.getAttribute('role')}));
+ return source;
+}
 // review.originalTags must be the exact snapshot that the user reviewed, not a refreshed baseline.
 export async function sendOsmProductionTags(review,source=''){
  const osm=reviewedUpdateTarget(review);
@@ -102,7 +111,7 @@ export async function sendOsmProductionTags(review,source=''){
    return {changesetId,newVersion,elementUrl:OSM_PRODUCTION.origin+'/'+key};
   });
   return {...result,type:osm.type,id:osm.id,version:result.newVersion,changes,
-  baseTags,tags:submittedTags,closeWarning};
+  baseTags,tags:submittedTags,confirmedSource:confirmedUpdateSource(element,osm,result.newVersion,submittedTags),closeWarning};
  }catch(error){
   const status=error.status;
   if(status===401){forgetOsmProductionToken(token);throw failure('auth_required','本番OSMの認証が切れました。再認証してください。',{status});}

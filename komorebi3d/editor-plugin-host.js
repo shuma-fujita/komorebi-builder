@@ -1,11 +1,11 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=ito-fix-20261220';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=optional-visible-20261226';
+import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=confirmed-source-20261226';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=logo-name-fallback-pinfix-20261220';
 export {oauthLoginResume};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=draft-oauth-resume-20261225';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
-import {recordConfirmedOsmTagChanges} from './maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
+import {recordConfirmedOsmTagChanges} from './maps/osm-edit-storage.js?v=confirmed-source-20261226';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=persistent-storage-only-20261219';
 export function mount(host){
  const {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera}=createBuildingEditorPreviewTools(host.worldPreview);

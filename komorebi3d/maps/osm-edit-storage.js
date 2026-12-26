@@ -32,7 +32,7 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  if(!value?.baseTags||typeof value.baseTags!=='object'||Array.isArray(value.baseTags))
   throw Error('本番OSM送信前のタグ一覧がありません。');
  const result=saveEditorOsmChange({type:value.type,id:value.id,osmVersion:version,
-  changes:value.changes,baseTags:value.baseTags},{onWarning});
+  changes:value.changes,baseTags:value.baseTags,...(value.confirmedSource?{confirmedSource:value.confirmedSource}:{})},{onWarning});
  // Keep the existing post-API-success callback contract; the on-disk record
  // contains only osmVersion, while the scene patcher expects entry.version.
  return {...result,entry:{...result.entry,version:result.entry.osmVersion}};

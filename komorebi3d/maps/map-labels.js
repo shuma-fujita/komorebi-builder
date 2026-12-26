@@ -19,10 +19,11 @@ export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
-import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=unified-drafts';
+import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
+import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=confirmed-source-20261226';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=optional-visible-20261226';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=confirmed-source-20261226';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -184,9 +185,23 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   if(!allowEditing()||!item.osmType||!item.osmId)return;
   if(!closeEditor())return;
   const newNode=item.draftNode===true;
-  let baseTags=newNode?{}:{...(getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
-  let productionVersion=item.osmVersion??null;
+  const resolveEditSource=()=>{
+   const raw=getProductionOsmSource?.(item)??null;
+   if(newNode||mapSource!=='new')return raw;
+   try{return resolveProductionEditSource(raw,readEditorOsmChange(item.osmType,String(item.osmId)),item.osmType,item.osmId);}
+   catch(error){console.warn('OSM確定情報の読み取り失敗',error);return null;}
+  };
+  const editingSource=newNode?null:resolveEditSource();
+  let baseTags=newNode?{}:{...(editingSource?.tags??getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
+  let productionVersion=editingSource?.version??item.osmVersion??null;
   const initial={...(item.tags??baseTags)};
+  // Confirmed records contain the exact submitted tags. Do not turn stale
+  // scene overlays into additional, unintended changes.
+  if(!newNode&&mapSource==='new'&&editingSource){
+   try{const saved=readEditorOsmChange(item.osmType,String(item.osmId));
+    if(saved?.osmVersion!=null&&Number(editingSource.version)>=saved.osmVersion){for(const key of Object.keys(initial))delete initial[key];Object.assign(initial,baseTags);}
+   }catch(error){console.warn('OSM確定情報の読み取り失敗',error);}
+  }
   const editTarget={osmType:item.osmType,osmId:item.osmId};
   // The selected building is stable for this editing session, even when
   // the camera focus changes before OAuth navigation.
@@ -517,7 +532,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    productionReviewNotice.textContent=newNode?xmlReviewNotice:'地図内の元OSM情報から送信内容を作成しています…';
    syncProductionAuth();
    try{
-    const preview=newNode?{payload:reviewed.payload}:readOsmUpdatePreview(reviewed,getProductionOsmSource?.(item));
+    const preview=newNode?{payload:reviewed.payload}:readOsmUpdatePreview(reviewed,resolveEditSource());
     if(pending!==reviewed||editor!==mask||review.hidden)return;
     json.textContent=formatOsmReviewJson(preview.payload);
     if(!newNode)reviewed.updateSnapshot=preview.prepared;
