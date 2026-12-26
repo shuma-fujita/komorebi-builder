@@ -26,7 +26,7 @@ import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js?v=g
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/controller/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=tenant-modes-mock-20261217';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
-import {mountLocalStorageManager} from './local-storage-panel.js?v=v3-editor-only-20261227';
+import {mountLocalStorageManager} from './local-storage-panel.js?v=v3-panel-only-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};

@@ -236,22 +236,16 @@ assert.equal(readOsmChange('node',gu.id).position.lat,35.784);
 console.log('Consecutive successful PUT persistence and newer source replacement PASS');
 
 
- // Explicit removal of migrated legacy creation receipts only.
- const {deleteLocalStorageKey}=await import('../komorebi3d/local-storage-panel.js');
- const legacyKey='komorebi:floor-node-drafts:v1:new:way:123';
- const legacyReceipt={draftNode:true,osmType:'node',createAttempt:{officialId:gu.id}};
- const legacyValue=JSON.stringify([legacyReceipt]);
- localStorage.setItem(legacyKey,legacyValue);
- const currentGu=localStorage.getItem(guStorageKey);
- assert(currentGu);
- localStorage.removeItem(guStorageKey);
- assert.throws(()=>deleteLocalStorageKey(legacyKey,legacyValue),/v3/);
- localStorage.setItem(guStorageKey,currentGu);
- const mixed=JSON.stringify([legacyReceipt,{draftNode:true,osmType:'node',osmId:'draft/1'}]);
- localStorage.setItem(legacyKey,mixed);
- assert.throws(()=>deleteLocalStorageKey(legacyKey,mixed),/v3/);
- localStorage.setItem(legacyKey,legacyValue);
- assert.equal(deleteLocalStorageKey(legacyKey,legacyValue).key,legacyKey);
- assert.equal(localStorage.getItem(legacyKey),null);
- assert.equal(localStorage.getItem(guStorageKey),currentGu);
- console.log('Migrated legacy receipt explicit removal PASS');
+
+// Management panel protects confirmed v3 records and permits explicit removal of unsent reviews.
+const {deleteLocalStorageKey}=await import('../komorebi3d/local-storage-panel.js');
+const currentGu=localStorage.getItem(guStorageKey);
+assert(currentGu);
+assert.throws(()=>deleteLocalStorageKey(guStorageKey,currentGu),/本番送信済み/);
+assert.equal(localStorage.getItem(guStorageKey),currentGu);
+const reviewKey='komorebi3d:osm-changes:v3:way/987';
+const reviewValue=JSON.stringify({type:'way',id:'987',operation:'modify',osmVersion:null,changes:{name:'Draft'},baseTags:{name:'Old'}});
+localStorage.setItem(reviewKey,reviewValue);
+assert.deepEqual(deleteLocalStorageKey(reviewKey,reviewValue),{key:reviewKey,osm:{type:'way',id:'987'}});
+assert.equal(localStorage.getItem(reviewKey),null);
+console.log('v3 management panel protection PASS');

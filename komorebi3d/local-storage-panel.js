@@ -1,9 +1,6 @@
 // Same-origin localStorage inventory for the fifth Komorebi panel.
 // No migration, bulk deletion, OSM API calls, or silent key removal.
-const DRAFT_PREFIX='komorebi:floor-node-drafts:v1:';
-const PREFIX='komorebi3d:osm-tag-changes:v2:';
 const V3_PREFIX='komorebi3d:osm-changes:v3:';
-const RE_SHARED=/^(node|way|relation)\/([1-9]\d*)$/;
 const sensitiveKey=key=>/(?:token|oauth|secret|password|passwd|credential|auth|session|bearer|jwt|cookie|api[_:-]?key|private[_:-]?key)/i.test(key);
 const sensitiveValue=value=>/(?:access_token|refresh_token|client_secret|authorization|bearer\s+[a-z0-9._~-]|["'](?:token|secret|password|api[_-]?key|session)["']\s*:)/i.test(value);
 export function keyDescription(key){
@@ -13,17 +10,13 @@ export function keyDescription(key){
  if(key==='komorebi-builder-map-sources-v1')return 'BuilderのA/B地図世代選択';
  if(key==='komorebi3d-render-mode-dev')return '前回選択した描画モード（A / B / 比較）';
  if(key==='komorebi3d-osm-test-links-v1')return '本番OSM要素とテストOSMのコピー先IDの対応';
- if(key.startsWith(DRAFT_PREFIX))return '平面図から追加したnode（OSM未送信）';
  if(key.startsWith(V3_PREFIX))return '共通OSM変更（作成・更新／位置・タグ・送信状態）';
- if(key.startsWith(PREFIX))return '共通OSMタグ変更（osmVersion:null＝動作確認／整数＝本番送信成功）';
- if(key.startsWith('komorebi3d:osm-production-pending:v1:'))return '旧形式：本番OSM送信済みの変更記録（自動移行なし）';
- if(key.startsWith('komorebi3d:osm-review-storage-check:v1:'))return '旧形式：動作確認のタグ変更記録（自動移行なし）';
  return 'サイト内の保存データ（用途はキー名・内容で確認）';
 }
 // Use only the saved diff and baseline to display an OSM name; no remote lookup.
 // Obsolete full-tag snapshots are deliberately ignored.
 export function storedOsmName(key,value){
- if(!(key.startsWith(PREFIX)||key.startsWith(V3_PREFIX))||typeof value!=='string'||sensitiveKey(key)||sensitiveValue(value))return '';
+ if(!key.startsWith(V3_PREFIX)||typeof value!=='string'||sensitiveKey(key)||sensitiveValue(value))return '';
  try{
   const record=JSON.parse(value);
   if(!record||typeof record!=='object'||Array.isArray(record))return '';
@@ -47,26 +40,11 @@ export function listLocalStorage(storage=localStorage){
  keys.sort((a,b)=>a.localeCompare(b));
  return keys.map(key=>({key,value:storage.getItem(key)}));
 }
-function canReleaseLegacyCreation(record,storage){
- const id=String(record?.createAttempt?.officialId??'');
- if(!/^[1-9]\d*$/.test(id)||record?.osmType!=='node'||record.draftNode!==true)return false;
- try{
-  const saved=JSON.parse(storage.getItem('komorebi3d:osm-changes:v3:node/'+id));
-  const source=saved?.confirmedSource;
-  if(saved?.type!=='node'||String(saved.id)!==id||saved.operation!=='create'||!Number.isSafeInteger(saved.osmVersion)||saved.osmVersion<1||source?.type!=='node'||String(source.id)!==id||source.version!==saved.osmVersion||source.visible!==undefined&&source.visible!==true)return false;
-  if(!Number.isFinite(source.lat)||!Number.isFinite(source.lon)||Math.abs(source.lat)>90||Math.abs(source.lon)>180||saved.position?.lat!==source.lat||saved.position?.lon!==source.lon)return false;
-  if(!saved.baseTags||!saved.changes||!source.tags||Array.isArray(saved.baseTags)||Array.isArray(saved.changes)||Array.isArray(source.tags)||typeof saved.baseTags!=='object'||typeof saved.changes!=='object'||typeof source.tags!=='object')return false;
-  const tags=Object.assign(Object.create(null),saved.baseTags);
-  for(const [k,v] of Object.entries(saved.changes)){if(v===null)delete tags[k];else tags[k]=v;}
-  return Object.keys(tags).length===Object.keys(source.tags).length&&Object.entries(tags).every(([k,v])=>typeof v==='string'&&Object.hasOwn(source.tags,k)&&source.tags[k]===v);
- }catch{return false;}
-}
 export function deleteLocalStorageKey(key,expectedValue,storage=localStorage){
  if(typeof key!=='string'||!key)throw Error('削除対象キーがありません。');
  const existing=storage.getItem(key);
  if(existing===null)throw Error('このキーは既に削除されています。');
  if(existing!==expectedValue)throw Error('確認後に保存内容が変更されました。一覧を更新してから再確認してください。');
- if(key.startsWith(DRAFT_PREFIX)){let records;try{records=JSON.parse(existing);}catch{throw Error('仮nodeの保存内容が不正です。');}if(!Array.isArray(records)||records.some(d=>!canReleaseLegacyCreation(d,storage)))throw Error('v3の確定情報で保護されていない旧nodeを含むため削除できません。');}
  if(key.startsWith(V3_PREFIX)){
   let record;try{record=JSON.parse(existing);}catch{throw Error('OSM変更の保存内容が不正です。');}
   if(!record||record.createAttempt||record.osmVersion!==null)throw Error('本番送信済みまたは登録結果の確認が必要な記録は削除できません。');
@@ -76,11 +54,9 @@ export function deleteLocalStorageKey(key,expectedValue,storage=localStorage){
   if(storage.getItem(key)!==null)throw Error('削除を確認できませんでした。');
   return {key,osm:{type:match[1],id:match[2]}};
  }
- const suffix=key.startsWith(PREFIX)?key.slice(PREFIX.length):null;
- const match=suffix?.match(RE_SHARED);
  storage.removeItem(key);
  if(storage.getItem(key)!==null)throw Error('削除を確認できませんでした。');
- return {key,osm:match?{type:match[1],id:match[2]}:null};
+ return {key,osm:null};
 }
 const text=(tag,value,className)=>{
  const el=document.createElement(tag);
@@ -111,10 +87,7 @@ export function mountLocalStorageManager(doc=document,{readOnly=false}={}){
    return;
   }
   const q=filter.value.trim().toLocaleLowerCase();
-  const draftRecords=item=>{if(!item.key.startsWith(DRAFT_PREFIX)||sensitiveValue(item.value||''))return [];try{const records=JSON.parse(item.value);return Array.isArray(records)?records.filter(d=>d?.draftNode===true&&typeof d.osmId==='string'):[];}catch{return [];}};
-  const draftLabel=d=>d.createAttempt?.officialId?'OSM node/'+d.createAttempt.officialId+' ／ version: 1':'OSM node/'+d.osmId+' ／ 未登録';
-  const draftText=item=>draftRecords(item).map(d=>draftLabel(d)+' '+(d.name||'')).join(' ');
-  const visible=rows.filter(item=>item.key.toLocaleLowerCase().includes(q)||storedOsmName(item.key,item.value).toLocaleLowerCase().includes(q)||draftText(item).toLocaleLowerCase().includes(q));
+  const visible=rows.filter(item=>item.key.toLocaleLowerCase().includes(q)||storedOsmName(item.key,item.value).toLocaleLowerCase().includes(q));
   count.textContent='保存済み '+rows.length+'件 / 表示 '+visible.length+'件';
   if(!visible.length){
    entries.appendChild(text('p',rows.length?'一致するキーはありません。':'localStorageにはまだ保存がありません。','storage-entry-empty'));
@@ -147,7 +120,6 @@ export function mountLocalStorageManager(doc=document,{readOnly=false}={}){
     meta.appendChild(nameLabel);
    }
    row.appendChild(meta);
-   for(const draft of draftRecords(item)){const line=text('p',draftLabel(draft),'storage-entry-about');const name=text('span',draft.name||'名称なし','storage-entry-name');line.style.cssText='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap';line.appendChild(name);if(!draft.createAttempt?.officialId){line.style.background='rgba(255,176,68,.16)';line.style.borderLeft='3px solid #ffbd62';line.style.padding='7px 6px';const status=text('span','⚠ OSM未送信');status.style.cssText='flex-basis:100%;color:#ffd08a;font:600 10px/1.5 system-ui,-apple-system,sans-serif';line.appendChild(status);}row.appendChild(line);}
    const details=doc.createElement('details');
    const toggle=text('summary','保存内容を確認');
    const pre=text('pre','');
