@@ -1,8 +1,8 @@
-import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-oauth-20261227';
+import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-put-20261227';
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/map-coordinates.js';
 import {makeNodeCreatePayload,formatOsmReviewJson,normalizeReviewedNodePosition} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=node-oauth-20261227';
+import {mountFloorEditor} from './floor-editor.js?v=node-put-20261227';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -14,18 +14,18 @@ import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-202
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
 import {listOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState,captureOsmNodePositionResume,restoreOsmNodePositionResume} from './osm-login-resume.js?v=node-oauth-20261227';
+import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState,captureOsmNodePositionResume,restoreOsmNodePositionResume} from './osm-login-resume.js?v=node-put-20261227';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTrace?.(oauthLoginResume?'resume-found':'resume-missing');
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
-import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-oauth-20261227';
-import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
-import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-oauth-20261227';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-oauth-20261227';
+import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-put-20261227';
+import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=node-put-20261227';
+import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-put-20261227';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-put-20261227';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-oauth-20261227';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-put-20261227';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -345,7 +345,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
    const hasChanges=hasOsmReviewChanges(pending);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
-   productionSend.disabled=Boolean(pending?.position)||(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&(!validVersion||!pending?.updateSnapshot))||typeof onConfirmedOsmTagSave!=='function';
+   productionSend.disabled=(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&(!validVersion||!pending?.updateSnapshot))||typeof onConfirmedOsmTagSave!=='function';
    productionSend.textContent=productionBusy?'送信中…':productionSent?'送信済み':'本番OSMへ送信';
    productionSend.style.opacity=productionSend.disabled?'.5':'1';
    back.disabled=productionBusy;
@@ -358,7 +358,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    catch(e){productionAuthStatus.textContent='認証開始エラー: '+e.message;productionLogin.disabled=false;}finally{loginBusy=false;}
   });
   productionSend.addEventListener('click',async()=>{
-   if(pending?.position||productionSend.disabled||activeSource!=='production'||!pending||(newNode&&(!ENABLE_NODE_CREATE_SEND||item.createAttempt)))return;
+   if(productionSend.disabled||activeSource!=='production'||!pending||(newNode&&(!ENABLE_NODE_CREATE_SEND||item.createAttempt)))return;
    const submitted=pending;
    productionBusy=true;productionStatus.textContent='本番OSMへ送信中…';syncProductionAuth();
    try{
@@ -386,7 +386,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      const saved=unifiedSaved||await onConfirmedOsmTagSave(result);
      if(unifiedSaved)window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));
      if(!saved?.persisted)throw Error('端末保存に失敗しました。');
-     else productionStatus.append(document.createTextNode('\nGeofabrik反映待ちデータを保存しました。'));
+     else {
+      if(result.position){resumedPosition=null;draftBuildings.get(originalOwnerKey)?.nodeEdits?.delete('node/'+String(item.osmId));delete item.floorPositionEdit;}
+      productionStatus.append(document.createTextNode('\nGeofabrik反映待ちデータを保存しました。'));
+     }
     }catch(error){
      productionStatus.append(document.createTextNode('\n本番登録後の保存エラー: '+String(error.message||error)+'。OSMへの登録自体は成功しています。地図にはGeofabrik更新まで反映されない場合があります。'));
     }
@@ -565,7 +568,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     json.textContent=formatOsmReviewJson(preview.payload);
     if(!newNode)reviewed.updateSnapshot=preview.prepared;
     json.hidden=false;copyJson.disabled=false;
-    productionReviewNotice.textContent=reviewed.position?'座標変更の確認JSONです。本番送信はまだ利用できません。':xmlReviewNotice;
+    productionReviewNotice.textContent=xmlReviewNotice;
    }catch(error){
     if(pending!==reviewed||editor!==mask||review.hidden)return;
     productionReviewNotice.textContent='送信内容を確認できません。'+String(error.message||error)+' 戻って確認し直してください。';
@@ -605,7 +608,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     {
      productionSent=false;
      productionReviewNotice.textContent='確認した変更内容を本番OSMに送信できます。まだ送信していません。';
-     productionStatus.textContent=pending.position?'座標変更はローカル確認専用です。本番送信は準備中です。':!hasOsmReviewChanges(pending)?'変更がありません。':!newNode&&!(/^[1-9]\d*$/.test(String(pending.osm.version??'')))?'OSM versionが取得できていません。':'';
+     productionStatus.textContent=!hasOsmReviewChanges(pending)?'変更がありません。':!newNode&&!(/^[1-9]\d*$/.test(String(pending.osm.version??'')))?'OSM versionが取得できていません。':'';
      syncProductionAuth();
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }

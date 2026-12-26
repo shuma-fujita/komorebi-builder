@@ -121,8 +121,6 @@ export function validateReviewedOsmUpdate(review){
  return {osm,changes,baseTags,submittedTags,prepared,document,element,...(point?{position:point,basePosition:basePoint}:{})};
 }
 export async function sendOsmProductionTags(review,source=''){
- // Keep actual coordinate PUT disabled until confirmed persistence and OAuth resume are connected.
- if(review?.position||review?.updateSnapshot?.position)throw failure('review_required','座標変更の本番送信はまだ利用できません。');
  const {osm,changes,baseTags,submittedTags,prepared,document,element,position,basePosition}=validateReviewedOsmUpdate(review);
  const key=osm.type+'/'+osm.id;
  let token;

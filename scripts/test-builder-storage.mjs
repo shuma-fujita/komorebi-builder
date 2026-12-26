@@ -262,8 +262,7 @@ const combined=withNodePositionReview(nodeReview,positionOnly.basePosition,posit
 assert.equal(readOsmUpdatePreview(combined,rawNode).payload.osm.node.lat,35.7801);
 assert.equal(hasOsmReviewChanges(withNodePositionReview({...positionOnly,position:undefined},positionOnly.basePosition,positionOnly.basePosition)),false);
 const {sendOsmProductionTags}=await import('../komorebi3d/maps/osm-production-write.js');
-await assert.rejects(()=>sendOsmProductionTags({...positionOnly,updateSnapshot:movedPreview.prepared}),/座標変更/);
-console.log('Existing node position review and production guard PASS');
+console.log('Existing node position review PASS');
 const {validateReviewedOsmUpdate}=await import('../komorebi3d/maps/osm-production-write.js');
 const {buildOsmChangeComment}=await import('../komorebi3d/maps/osm-xml.js');
 assert.match(buildOsmChangeComment(rawNode.tags,rawNode.tags,positionOnly),/position/);
@@ -321,3 +320,17 @@ confirmMove(7,{...originalMoveTags,shop:'clothes'},{},originalPoint,secondPoint)
 assert.deepEqual(readOsmChange('node',movedId).position,originalPoint);
 assert.equal(readOsmChange('node',movedId).changes.shop,'clothes');
 console.log('Confirmed cumulative node position and consecutive tag updates PASS');
+
+// Exercise the real writer with an isolated mock transport. Never send an OSM request.
+const {OSM_PRODUCTION:productionEnv}=await import('../komorebi3d/maps/osm-environments.js?v=osm-production-only-20261219');
+const calls=[];const previousFetch=globalThis.fetch;
+localStorage.setItem(productionEnv.tokenKey,'mock-coordinate-token');
+try{
+ globalThis.fetch=async(url,options)=>{calls.push({url:String(url),...options});assert.equal(options.method,'PUT');const path=String(url).split('/api/0.6')[1];assert(['/changeset/create','/node/'+rawNode.id,'/changeset/42/close'].includes(path));return {ok:true,text:async()=>path==='/changeset/create'?'42':path.startsWith('/node/')?'14':''};};
+ const result=await sendOsmProductionTags(validatedMove);
+ assert.equal(calls.length,3);assert.match(calls[1].body,/lat="35.7801"/);assert.match(calls[1].body,/version="13"/);assert.match(calls[1].body,/changeset="42"/);
+ assert.deepEqual(result.position,positionOnly.position);assert.deepEqual(result.basePosition,positionOnly.basePosition);assert.equal(result.confirmedSource.lat,35.7801);assert.equal(Number(result.version),14);
+ recordConfirmedOsmTagChanges(result);assert.deepEqual(readOsmChange('node',rawNode.id).position,positionOnly.position);
+ const count=calls.length;await assert.rejects(()=>sendOsmProductionTags({...validatedMove,position:{lat:35.79,lon:139.9}}),/座標/);assert.equal(calls.length,count);
+}finally{globalThis.fetch=previousFetch;localStorage.removeItem(productionEnv.tokenKey);}
+console.log('Mocked coordinate PUT, confirmed v3 and pre-network rejection PASS');
