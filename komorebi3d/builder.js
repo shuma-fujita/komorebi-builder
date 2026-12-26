@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
-import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=node-review-20261227';
+import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=node-storage-20261227';
 import {loadLogoRegistryCatalog} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
@@ -26,7 +26,7 @@ import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js?v=g
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/controller/input/InputManager.js';
 import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=tenant-modes-mock-20261217';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
-import {mountLocalStorageManager} from './local-storage-panel.js?v=node-review-20261227';
+import {mountLocalStorageManager} from './local-storage-panel.js?v=node-storage-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};
@@ -121,7 +121,7 @@ const deferredReviewKeys=new Map();
 function getElementState(type,id){
  const element=world?.sourceMap.elements.find(e=>e.type===type&&String(e.id)===String(id));
  if(!element)return null;
- return {tags:{...element.tags},baseTags:{...(world.sourceMap.reviewStorageOriginalTags?.get(type+'/'+id)??element.tags)},version:element.version??null,osmSource:getOsmSourceElement(world.sourceMap,type,id)};
+ return {tags:{...element.tags},baseTags:{...(world.sourceMap.reviewStorageOriginalTags?.get(type+'/'+id)??element.tags)},version:element.version??null,...(type==='node'?{position:{lat:element.lat,lon:element.lon}}:{}),osmSource:getOsmSourceElement(world.sourceMap,type,id)};
 }
 function applyChange(request){
  if((request.source!=null&&activeSource!==request.source)||(request.tileId!=null&&activeTile!==request.tileId))return {applied:false,reason:'地図が異なります'};
@@ -130,7 +130,7 @@ function applyChange(request){
  if(!current)return {applied:false,reason:'対象要素が地図にありません'};
  const next=request.resolve(current);
  if('applied' in next)return next;
- const result=updateMapElement(world,{type,id,version:next.version,tags:next.tags},createMeshGeometry);
+ const result=updateMapElement(world,{type,id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})},createMeshGeometry);
  if(result.applied){
   const originals=world.sourceMap.reviewStorageOriginalTags;
   if(originals&&!originals.has(key))originals.set(key,current.baseTags);

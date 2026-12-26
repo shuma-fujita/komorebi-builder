@@ -1,12 +1,12 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
-import {mountEditorHost} from './maps/builder-editor-host.js?v=node-review-20261227';
-import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=node-review-20261227';
+import {mountEditorHost} from './maps/builder-editor-host.js?v=node-storage-20261227';
+import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=node-storage-20261227';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=logo-name-fallback-pinfix-20261220';
 export {oauthLoginResume,osmProductionOAuthReturn};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=preview-resume-20261226';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
 import {recordConfirmedOsmTagChanges} from './maps/osm-edit-storage.js?v=confirmed-source-20261226';
-import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=persistent-storage-only-20261219';
+import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=node-storage-20261227';
 import {createEditorPreviewRenderer} from './maps/editor-preview-renderer.js?v=isolated-preview-20261226';
 export function mount(host){
  const rendering=host.independentPreview?createEditorPreviewRenderer({view:host.view,onError:(side,error)=>host.onPreviewError?.(side,error),onFrame:host.onPreviewFrame}):null;

@@ -10,3 +10,9 @@ assert.deepEqual(bridge.notify({type:'node',id:123}),{applied:true});assert.equa
 console.log('Saved overlay bridge checks PASS');
 
 assert.deepEqual(resolveSavedOverlay(state,{osmVersion:4,changes:{name:'新'},confirmedSource:{tags:{name:'確定',shop:'clothes'}}}),{tags:{name:'確定',shop:'clothes'},version:4});
+
+const at={lat:35,lon:139},to={lat:35.0001,lon:139};
+const pointState={...state,position:at,osmSource:at};
+assert.deepEqual(resolveSavedOverlay(pointState,{osmVersion:null,changes:{},position:to}),{tags:base,version:3,position:to});
+assert.deepEqual(resolveSavedOverlay({...pointState,position:to},null),{tags:base,version:3,position:at});
+assert.deepEqual(resolveSavedOverlay({...pointState,position:to},{osmVersion:null,changes:{},position:to}),{applied:true,noop:true});

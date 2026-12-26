@@ -3,7 +3,7 @@
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmChangeStorageKey,listOsmChanges}
  from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
+import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=node-storage-20261227';
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 const reviewKey=review=>osmChangeStorageKey(review?.osm?.type,review?.osm?.id);
 function testPayload(review){
@@ -34,7 +34,6 @@ export function getAllOsmReviewStorageChecks({onWarning}={}){
 }
 export function saveOsmReviewStorageCheck(review){
  const {record,key}=testPayload(review);
- if(record.position)throw Error('座標保存はWorld固定参照更新後に利用できます。');
  const result=saveEditorOsmChange(record);
  if(record.position&&(!result.entry?.position||result.entry.position.lat!==record.position.lat||result.entry.position.lon!==record.position.lon))throw Error('座標保存の対応版Worldが必要です。');
  if(!result.persisted)throw Error('保存内容を読み取れません。');

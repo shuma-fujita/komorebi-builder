@@ -264,3 +264,12 @@ assert.equal(hasOsmReviewChanges(withNodePositionReview({...positionOnly,positio
 const {sendOsmProductionTags}=await import('../komorebi3d/maps/osm-production-write.js');
 await assert.rejects(()=>sendOsmProductionTags({...positionOnly,updateSnapshot:movedPreview.prepared}),/座標変更/);
 console.log('Existing node position review and production guard PASS');
+
+const {saveOsmReviewStorageCheck,releaseOsmReviewStorageCheck}=await import('../komorebi3d/maps/osm-review-storage-check.js');
+const localMove={...positionOnly,updateSnapshot:movedPreview.prepared};
+saveOsmReviewStorageCheck(localMove);
+assert.deepEqual(readEditorOsmChange('node',localMove.osm.id).position,localMove.position);
+assert.deepEqual({...readEditorOsmChange('node',localMove.osm.id).changes},{});
+releaseOsmReviewStorageCheck(localMove);
+assert.equal(readEditorOsmChange('node',localMove.osm.id),null);
+console.log('Position-only v3 save and release PASS');

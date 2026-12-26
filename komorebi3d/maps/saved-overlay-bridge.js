@@ -6,7 +6,10 @@ export function resolveSavedOverlay(state,saved){
  const tags=saved?.confirmedSource?{...saved.confirmedSource.tags}:saved?applyOsmTagChanges(state.baseTags,saved.changes):{...state.baseTags};
  const version=saved?.osmVersion??state.version;
  const same=Object.keys(tags).length===Object.keys(state.tags).length&&Object.entries(tags).every(([k,v])=>Object.hasOwn(state.tags,k)&&state.tags[k]===v);
- return same&&version===state.version?{applied:true,noop:true}:{tags,version};
+ const position=state.position&&(saved?.position??state.osmSource);
+ const point=position&&Number.isFinite(position.lat)&&Number.isFinite(position.lon)?{lat:position.lat,lon:position.lon}:null;
+ const samePosition=!point||point.lat===state.position.lat&&point.lon===state.position.lon;
+ return same&&samePosition&&version===state.version?{applied:true,noop:true}:{tags,version,...(point?{position:point}:{})};
 }
 export function createSavedOverlayBridge(host){
  return {notify(osm){

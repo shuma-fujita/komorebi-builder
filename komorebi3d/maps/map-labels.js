@@ -1,8 +1,8 @@
-import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-review-20261227';
+import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-storage-20261227';
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/map-coordinates.js';
 import {makeNodeCreatePayload,formatOsmReviewJson,normalizeReviewedNodePosition} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=node-review-20261227';
+import {mountFloorEditor} from './floor-editor.js?v=node-storage-20261227';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -20,12 +20,12 @@ export const oauthLoginResume=consumeOsmLoginResume(location.search);
 if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTrace?.(oauthLoginResume?'resume-found':'resume-missing');
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
-import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-review-20261227';
+import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-storage-20261227';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
-import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-review-20261227';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-review-20261227';
+import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-storage-20261227';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-storage-20261227';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-review-20261227';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-storage-20261227';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -573,6 +573,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    // Keep the opening comparison (A) and the camera gesture unchanged.
    if(activeSource==='production'){
     const tags=change.kind==='release'?change.review.originalTags:change.review.tags;
+    if(change.review.position){const state=draftBuildings.get(originalOwnerKey);state?.nodeEdits?.delete('node/'+String(item.osmId));delete item.floorPositionEdit;}
     productionDraft={...tags};
     renderTags(productionDraft,true);
     add.hidden=true; // The review sheet is still open.
@@ -581,6 +582,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     syncProductionAuth();
     emitPreviewDraft({allowReview:true});
    }
+   if(change.review.position)window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));
    return onReviewStorageChange?.(change);
   }});
   reviewStorageCheck.section.hidden=true;

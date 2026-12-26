@@ -25,7 +25,7 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
    Object.entries(priorTags).every(([k,v])=>Object.hasOwn(value.baseTags,k)&&value.baseTags[k]===v));
   const operation=previous?.operation??value.operation??'modify';
   const position=operation==='create'&&value.confirmedSource?.type==='node'?
-   {lat:value.confirmedSource.lat,lon:value.confirmedSource.lon}:value.position??previous?.position;
+   {lat:value.confirmedSource.lat,lon:value.confirmedSource.lon}:value.position??(operation==='create'?previous?.position:undefined);
   const entry=writeOsmChange({
    ...value,operation,
    ...(position?{position}:{}),
