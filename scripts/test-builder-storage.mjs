@@ -236,31 +236,23 @@ assert.equal(readOsmChange('node',gu.id).confirmedSource.tags.name,'GU Matsudo')
 assert.equal(readOsmChange('node',gu.id).position.lat,35.784);
 console.log('Consecutive successful PUT persistence and newer source replacement PASS');
 
- // Temporary GU recovery: exact official receipt, no invented geometry.
- const {buildGuRecovery}=await import('../komorebi3d/maps/temporary-gu-v3-recovery.js');
- const recoveryLegacy={type:'node',id:gu.id,osmVersion:1,baseTags:{},changes:gu.changes};
- const recoveryReceipts=[{draftNode:true,osmType:'node',tags:gu.changes,createAttempt:{officialId:gu.id,changesetId:'193781396'}}];
- const recoveryOfficial={type:'node',id:Number(gu.id),version:1,changeset:193781396,visible:true,lat:35.78,lon:139.9,tags:gu.changes};
- const recoveryRecord=buildGuRecovery(recoveryOfficial,recoveryLegacy,recoveryReceipts);
- assert.deepEqual(recoveryRecord.position,{lat:35.78,lon:139.9});
- assert.equal(recoveryRecord.confirmedSource.version,1);
- assert.throws(()=>buildGuRecovery({...recoveryOfficial,version:2},recoveryLegacy,recoveryReceipts));
- assert.throws(()=>buildGuRecovery(recoveryOfficial,recoveryLegacy,[]));
- assert.throws(()=>buildGuRecovery({...recoveryOfficial,lat:undefined},recoveryLegacy,recoveryReceipts));
- assert.throws(()=>buildGuRecovery(recoveryOfficial,{...recoveryLegacy,changes:{}},recoveryReceipts));
- assert.throws(()=>buildGuRecovery({...recoveryOfficial,visible:false},recoveryLegacy,recoveryReceipts),/visible/);
- const {visible:omittedVisible,...recoveryOfficialWithoutVisible}=recoveryOfficial;
- const recoveredWithoutVisible=buildGuRecovery(recoveryOfficialWithoutVisible,recoveryLegacy,recoveryReceipts);
- assert.equal(Object.hasOwn(recoveredWithoutVisible.confirmedSource,'visible'),false);
- assert.deepEqual(recoveredWithoutVisible.position,recoveryRecord.position);
- assert.throws(()=>buildGuRecovery({...recoveryOfficial,visible:'true'},recoveryLegacy,recoveryReceipts),/visible/);
- assert.throws(()=>buildGuRecovery({...recoveryOfficial,changeset:1},recoveryLegacy,recoveryReceipts),/changeset/);
- assert.throws(()=>buildGuRecovery({...recoveryOfficial,tags:{name:'GU'}},recoveryLegacy,recoveryReceipts),/タグ/);
- const recoveryStore=new Map();
- const recoveryStorage={getItem:k=>recoveryStore.get(k)??null,setItem:(k,v)=>recoveryStore.set(k,String(v)),removeItem:k=>recoveryStore.delete(k)};
- const recoverySaved=saveUnifiedOsmEdit(recoveryRecord,{storage:recoveryStorage});
- assert.equal(recoverySaved.key,guStorageKey);
- const recoveredSource=resolveProductionEditSource(null,readOsmChange('node',gu.id,recoveryStorage),'node',gu.id);
- assert.equal(recoveredSource.lat,recoveryOfficial.lat);
- assert.equal(readOsmUpdatePreview({...guReview,originalTags:recoveredSource.tags},recoveredSource).payload.osm.node.version,1);
- console.log('Temporary GU recovery and v3 readback PASS');
+
+ // Explicit removal of migrated legacy creation receipts only.
+ const {deleteLocalStorageKey}=await import('../komorebi3d/local-storage-panel.js');
+ const legacyKey='komorebi:floor-node-drafts:v1:new:way:123';
+ const legacyReceipt={draftNode:true,osmType:'node',createAttempt:{officialId:gu.id}};
+ const legacyValue=JSON.stringify([legacyReceipt]);
+ localStorage.setItem(legacyKey,legacyValue);
+ const currentGu=localStorage.getItem(guStorageKey);
+ assert(currentGu);
+ localStorage.removeItem(guStorageKey);
+ assert.throws(()=>deleteLocalStorageKey(legacyKey,legacyValue),/v3/);
+ localStorage.setItem(guStorageKey,currentGu);
+ const mixed=JSON.stringify([legacyReceipt,{draftNode:true,osmType:'node',osmId:'draft/1'}]);
+ localStorage.setItem(legacyKey,mixed);
+ assert.throws(()=>deleteLocalStorageKey(legacyKey,mixed),/v3/);
+ localStorage.setItem(legacyKey,legacyValue);
+ assert.equal(deleteLocalStorageKey(legacyKey,legacyValue).key,legacyKey);
+ assert.equal(localStorage.getItem(legacyKey),null);
+ assert.equal(localStorage.getItem(guStorageKey),currentGu);
+ console.log('Migrated legacy receipt explicit removal PASS');

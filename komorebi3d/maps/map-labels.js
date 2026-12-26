@@ -21,8 +21,6 @@ import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './o
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
-import {buildGuRecovery} from './temporary-gu-v3-recovery.js?v=gu-v3-visible-20261226';
-import {saveUnifiedOsmEdit} from './osm-edit-storage.js?v=confirmed-source-20261226';
 import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=confirmed-reedit-20261226';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
@@ -622,36 +620,6 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   metadata.style.margin='5px 0 10px';
   const tagContent=document.createElement('div');
   tagContent.append(osmPageLink,osmChangesetLink,sourceStatus,metadata,tagsHeader,rows,add,review,error,controls);
-  // Temporary GU-only recovery. No OSM write and no removal of legacy records.
-  if(!newNode&&mapSource==='new'&&item.osmType==='node'&&String(item.osmId)==='14520886401'){
-   const recoveryKey='komorebi3d:osm-changes:v3:node/14520886401';
-   if(localStorage.getItem(recoveryKey)===null){
-    const recovery=document.createElement('section');
-    recovery.style.cssText='padding:10px;margin:8px 0;border:1px solid #91aca0;border-radius:8px;';
-    const explanation=document.createElement('p');
-    explanation.textContent='GU専用・一時救済：本番OSM原本を一度だけ読み取り、v3に保存します。OSMへの送信・旧データ削除は行いません。';
-    const save=makeButton('GUをv3へ保存（OSM原本確認）',true);
-    const status=document.createElement('p');status.setAttribute('role','status');
-    recovery.append(explanation,save,status);tagContent.prepend(recovery);
-    save.addEventListener('click',async()=>{
-     if(save.disabled)return;
-     save.disabled=true;status.textContent='OSM原本を確認中…';
-     try{
-      if(localStorage.getItem(recoveryKey)!==null)throw Error('既にv3が存在します。上書きしません。');
-      const response=await fetch('https://api.openstreetmap.org/api/0.6/node/14520886401.json',{credentials:'omit',cache:'no-store'});
-      if(!response.ok)throw Error('OSM原本取得失敗: HTTP '+response.status);
-      const body=await response.json();
-      if(!Array.isArray(body.elements)||body.elements.length!==1)throw Error('OSM原本の形式が不正です。');
-      const legacy=readEditorOsmChange('node','14520886401');
-      const record=buildGuRecovery(body.elements[0],legacy,readDrafts(originalOwnerKey));
-      if(localStorage.getItem(recoveryKey)!==null)throw Error('既にv3が存在します。上書きしません。');
-      const saved=saveUnifiedOsmEdit(record);
-      if(!saved.persisted||saved.key!==recoveryKey)throw Error('v3保存確認に失敗しました。');
-      status.textContent='v3保存成功。編集画面を閉じ、ページを再読み込みしてください。旧データはまだ削除していません。';
-     }catch(error){status.textContent='保存中止：'+String(error?.message||error);save.disabled=false;}
-    });
-   }
-  }
   form.append(header,tagContent);
   // Independent of OSM draft, review and production submission.
   const logoContent=document.createElement('div');logoContent.hidden=true;form.append(logoContent);

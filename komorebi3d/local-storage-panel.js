@@ -48,12 +48,26 @@ export function listLocalStorage(storage=localStorage){
  keys.sort((a,b)=>a.localeCompare(b));
  return keys.map(key=>({key,value:storage.getItem(key)}));
 }
+function canReleaseLegacyCreation(record,storage){
+ const id=String(record?.createAttempt?.officialId??'');
+ if(!/^[1-9]\d*$/.test(id)||record?.osmType!=='node'||record.draftNode!==true)return false;
+ try{
+  const saved=JSON.parse(storage.getItem('komorebi3d:osm-changes:v3:node/'+id));
+  const source=saved?.confirmedSource;
+  if(saved?.type!=='node'||String(saved.id)!==id||saved.operation!=='create'||!Number.isSafeInteger(saved.osmVersion)||saved.osmVersion<1||source?.type!=='node'||String(source.id)!==id||source.version!==saved.osmVersion||source.visible!==undefined&&source.visible!==true)return false;
+  if(!Number.isFinite(source.lat)||!Number.isFinite(source.lon)||Math.abs(source.lat)>90||Math.abs(source.lon)>180||saved.position?.lat!==source.lat||saved.position?.lon!==source.lon)return false;
+  if(!saved.baseTags||!saved.changes||!source.tags||Array.isArray(saved.baseTags)||Array.isArray(saved.changes)||Array.isArray(source.tags)||typeof saved.baseTags!=='object'||typeof saved.changes!=='object'||typeof source.tags!=='object')return false;
+  const tags=Object.assign(Object.create(null),saved.baseTags);
+  for(const [k,v] of Object.entries(saved.changes)){if(v===null)delete tags[k];else tags[k]=v;}
+  return Object.keys(tags).length===Object.keys(source.tags).length&&Object.entries(tags).every(([k,v])=>typeof v==='string'&&Object.hasOwn(source.tags,k)&&source.tags[k]===v);
+ }catch{return false;}
+}
 export function deleteLocalStorageKey(key,expectedValue,storage=localStorage,{release=releaseStoredOsmTagChange}={}){
  if(typeof key!=='string'||!key)throw Error('削除対象キーがありません。');
  const existing=storage.getItem(key);
  if(existing===null)throw Error('このキーは既に削除されています。');
  if(existing!==expectedValue)throw Error('確認後に保存内容が変更されました。一覧を更新してから再確認してください。');
- if(key.startsWith(DRAFT_PREFIX)){let records;try{records=JSON.parse(existing);}catch{throw Error('仮nodeの保存内容が不正です。');}if(Array.isArray(records)&&records.some(d=>d?.createAttempt))throw Error('登録結果の確認が必要なnodeを含むため削除できません。');}
+ if(key.startsWith(DRAFT_PREFIX)){let records;try{records=JSON.parse(existing);}catch{throw Error('仮nodeの保存内容が不正です。');}if(!Array.isArray(records)||records.some(d=>!canReleaseLegacyCreation(d,storage)))throw Error('v3の確定情報で保護されていない旧nodeを含むため削除できません。');}
  if(key.startsWith(V3_PREFIX)){
   let record;try{record=JSON.parse(existing);}catch{throw Error('OSM変更の保存内容が不正です。');}
   if(!record||record.createAttempt||record.osmVersion!==null)throw Error('本番送信済みまたは登録結果の確認が必要な記録は削除できません。');
