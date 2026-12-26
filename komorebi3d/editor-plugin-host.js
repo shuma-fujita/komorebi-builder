@@ -1,9 +1,9 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
-import {mountEditorHost} from './maps/builder-editor-host.js?v=ito-fix-20261220';
-import {createMapLabels,oauthLoginResume} from './maps/map-labels.js?v=oauth-trace-20261226';
+import {mountEditorHost} from './maps/builder-editor-host.js?v=preview-resume-20261226';
+import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=preview-resume-20261226';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=logo-name-fallback-pinfix-20261220';
-export {oauthLoginResume};
-import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=draft-oauth-resume-20261225';
+export {oauthLoginResume,osmProductionOAuthReturn};
+import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=preview-resume-20261226';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
 import {recordConfirmedOsmTagChanges} from './maps/osm-edit-storage.js?v=confirmed-source-20261226';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=persistent-storage-only-20261219';
@@ -20,7 +20,7 @@ export function mount(host){
   getFloorTenants:host.getBuildingOccupants??host.getFloorTenants,
   buildTenantLayout:host.worldPreview.buildTenantLayout??host.buildTenantLayout,
   onOsmLoginRedirect:(value,editing,gesture)=>{
-   const game=host.captureGameState?.(editing?.side);
+   const game=host.captureGameState?.(editing?.side)??oauthLoginResume?.game;
    if(!game||!editing?.details)return false;
    const preview=captureOsmEditorPreviewSource(editing.details);
    const ownerKey=editing.details.building?.osmType+':'+editing.details.building?.osmId;
@@ -52,7 +52,8 @@ export function mount(host){
  // Builder owns the comparison camera; the host receives only a generic scene.
  let diagnosticAt=-Infinity,diagnosticText='';
  const frame=connection.frame.bind(connection);
- return Object.assign(connection,{notifySavedChange(osm){const result=overlay.notify(osm);connection.refresh();return result;},frame(){
+ const restore=connection.restore.bind(connection);
+ return Object.assign(connection,{restoreDetached(side,snapshot,gesture){if(!isOsmEditorPreviewSource(snapshot?.preview,snapshot?.ownerKey)||snapshot.screen!==side)return false;return restore(side,snapshot,gesture,true);},notifySavedChange(osm){const result=overlay.notify(osm);connection.refresh();return result;},frame(){
   frame();
   if(!connection.editing){diagnosticText='';diagnosticAt=-Infinity;return;}
   const now=performance.now();

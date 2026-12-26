@@ -10,7 +10,9 @@ export function saveOsmLoginResume({environment,state,game,editor},now=Date.now(
   typeof state!=='string'||!/^[a-zA-Z0-9_-]{16,}$/.test(state)||
   !game||!editor)return false;
  try{
-  storage.setItem(KEY,JSON.stringify({version:1,environment,state,createdAt:now,game,editor}));
+  const serialized=JSON.stringify({version:1,environment,state,createdAt:now,game,editor});
+  if(serialized.length>512*1024)return false;
+  storage.setItem(KEY,serialized);
   return true;
  }catch(_){return false;}
 }
@@ -63,8 +65,11 @@ export function captureOsmEditorPreviewSource(details){
  const snapshot={building:{type:'building',osmType:feature.osmType,
   osmId:feature.osmId,osmVersion:feature.osmVersion??null,
   bounds:[...feature.bounds],height:feature.height,previewTile,
+  ...(Array.isArray(feature.points)&&feature.points.length<=3000?{points:feature.points,tags:{...feature.tags}}:{}),
   previewSource:{type:source.type,id:source.id,version:source.version??null,
-   tags:{...source.tags},geometry}},shops};
+   tags:{...source.tags},geometry}},shops,
+  floorTenants:Array.isArray(details.floorTenants)?details.floorTenants:null,
+  editorFacadeDecision:details.editorFacadeDecision??null};
  // Bound the storage footprint even if an unusual OSM object has huge tags.
  try{return JSON.stringify(snapshot).length<=256*1024?snapshot:null;}catch(_){return null;}
 }

@@ -25,9 +25,9 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
    setBuildingTagHidden(value){hidden=value;for(const side of ['A','B'])layer(side)?.setTagHidden(value);},
    clearTappedBuildings(){for(const side of ['A','B'])screens[side].clearTappedBuilding();}},
   canDetach});
- function sync(side){
+ function sync(side,resume=null){
   if(disposed||editing)return;
-  const snapshot=isVisible(side)?getViewport(side):null;
+  const snapshot=resume?{identity:resume,source:resume.mapSource,tileId:resume.preview?.building?.previewTile?.id,ready:true,canvas:side==='A'?view.canvasA:view.canvasB}:isVisible(side)?getViewport(side):null;
   if(!snapshot?.ready){
    if(!waiting[side])report({event:'viewport',side,ready:false});waiting[side]=true;
    connection.layers[side].detach();records[side]=null;return;
@@ -40,7 +40,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
     getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
     buildTenantLayout,editorContext:getEditorContext?.(side),onDiagnostic:report,onFloorTenants:tenants=>connection.preview.setFloorTenants(tenants),
     onEditorStateChange(open,details){
-     if(open){details.editorFacadeDecision=getBuildingFacadeDecision?.(side,details.building)??null;editing={side,details};connection.clearTap();connection.preview.open(details);}
+     if(open){details.editorFacadeDecision=details.editorFacadeDecision??getBuildingFacadeDecision?.(side,details.building)??null;editing={side,details};connection.clearTap();connection.preview.open(details);}
      else if(editing?.side===side){editing=null;connection.preview.close();}
      for(const key of ['A','B'])layer(key)?.setPreviewActive(Boolean(editing));
      onEditing?.(open,details,side);
@@ -60,6 +60,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   if(record.canvas!==snapshot.canvas){current.replaceCanvas(side,snapshot.canvas);record.canvas=snapshot.canvas;}
   if(getDebugAnchors)current.setDebugAnchors?.(getDebugAnchors());
   current.setViewportVisible(true);
+  if(resume)return;
   const stats=current.update(snapshot.camera,snapshot.focus);
   if(onDiagnostic)report({event:'draw',side,stats,hidden});
  }
@@ -70,7 +71,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   clearSelection(){if(disposed)return;hidden=true;for(const side of ['A','B']){layer(side)?.clearTappedBuilding();layer(side)?.setTagHidden(true);}},
   refresh(){if(disposed)return;for(const side of ['A','B']){layer(side)?.refreshPendingTags();layer(side)?.refreshPendingTenants();sync(side);}},
   scrollPaneAt(x,y){if(disposed||editing)return null;for(const side of ['A','B'])if(isVisible(side)){const pane=screens[side].pane(x,y);if(pane)return pane;}return null;},
-  restore(side,snapshot,gesture){if(disposed||editing||!allowEditing()||!['A','B'].includes(side))return false;sync(side);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
+  restore(side,snapshot,gesture,detached=false){if(disposed||editing||!allowEditing()||!['A','B'].includes(side))return false;sync(side,detached?snapshot:null);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
   dispose(){if(disposed)return true;if(!connection.dispose())return false;disposed=true;records.A=records.B=null;return true;}
  };
 }

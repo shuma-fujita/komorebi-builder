@@ -13,7 +13,7 @@ import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-202
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
 import {getAllSavedOsmTagChanges,listOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState} from './osm-login-resume.js?v=draft-oauth-resume-20261225';
+import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState} from './osm-login-resume.js?v=preview-resume-20261226';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTrace?.(oauthLoginResume?'resume-found':'resume-missing');
@@ -28,7 +28,7 @@ import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from '
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
-const osmProductionOAuthReturn=finishOsmProductionLogin();
+export const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
@@ -187,7 +187,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   if(!closeEditor())return;
   const newNode=item.draftNode===true;
   const resolveEditSource=()=>{
-   const raw=getProductionOsmSource?.(item)??null;
+   const raw=getProductionOsmSource?.(item)??restore?.originalOsmSource??null;
    if(newNode||mapSource!=='new')return raw;
    try{return resolveProductionEditSource(raw,readEditorOsmChange(item.osmType,String(item.osmId)),item.osmType,item.osmId);}
    catch(error){console.warn('OSM確定情報の読み取り失敗',error);return null;}
@@ -454,6 +454,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     item:newNode?draftItem:{kind:item.kind,osmType:item.osmType,osmId:item.osmId,
      osmVersion:productionVersion,name:item.name||'',tags:{...(item.tags||{})},
      originalTags:{...baseTags}},
+    originalOsmSource:newNode?null:resolveEditSource(),
     ownerKey:originalOwnerKey??displayedSelection().key,
     screen,mapSource,activeSource,view:review.hidden?'edit':'review',
     rows:captureRows(),productionDraft:captureDraft(),
@@ -634,7 +635,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    selectedFeature?shopsForFocus(selectedKey):[];
   const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
   let floorTenants=null;
-  const details={building:selectedFeature,shops:selectedShops,screen,floorTenants:null};
+  const details={building:selectedFeature,shops:selectedShops,screen,floorTenants:null,editorFacadeDecision:useCached?cachedPreview.editorFacadeDecision:null};
   function reportFloor(error,stage){
    const message=String(error?.message||error);
    console.warn('Floor editor '+stage,message);
@@ -643,6 +644,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   }
   // Preserve authoritative tenant geometry for the initial 3D comparison.
   function readFloorTenants(){
+   if(useCached&&Array.isArray(cachedPreview.floorTenants))return cachedPreview.floorTenants;
    if(typeof getFloorTenants!=='function')throw Error('店舗情報の接続がありません');
    const value=getFloorTenants(selectedFeature);
    if(!Array.isArray(value))throw Error('平面図データ未準備');
@@ -1083,7 +1085,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const id=String(snapshot.osmId??'');
   const draft=snapshot.kind==='poi'&&snapshot.osmType==='node'&&
    snapshot.item?.draftNode===true&&snapshot.item.osmType==='node'&&
-   String(snapshot.item.osmId)===id&&/^draft\/[1-9]\d*$/.test(id);
+   String(snapshot.item.osmId)===id&&/^draft\/[1-9]\d*(?:-[A-Z]+)?$/.test(id);
   if(!draft&&!/^[1-9]\d*$/.test(id))return false;
   let item=null;
   if(draft){

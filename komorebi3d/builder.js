@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
-import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=isolated-preview-20261226';
+import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=preview-resume-20261226';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/logo-work-queue.js';
@@ -247,7 +247,7 @@ function sync(){
  view.setMapVisible(state.mapVisible);
  paintVisibleMaps();
  for(const screen of ['A','B'])screens[screen].setVisible(isVisible(screen));
- if(editorScreen)return;
+ if(editorScreen||resume)return;
  for(const target of Object.values(screens))target.cancelStaleLoad();
  for(const screen of ['A','B']){
   if(!isVisible(screen))continue;
@@ -265,10 +265,11 @@ mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelec
 function clearTappedBuildings(){editorConnection.clearSelection();}
 let last=performance.now(),lastStatus=0,firstFrameLogged=false;
 function tick(now){if(!firstFrameLogged){firstFrameLogged=true;globalThis.komorebiOAuthTrace?.('first-frame');}requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,.05);last=now;
- if(!editorScreen){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;moveWorldPose(commands,dt);}
+ if(!editorScreen&&!resume){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;moveWorldPose(commands,dt);}
  if(editorScreen)try{editorConnection.frame();}catch(error){console.warn('Editor logo update failed',error);}
  if(!editorScreen)for(const screen of ['A','B'])if(isVisible(screen)){screens[screen].render(now);if(state.mapVisible&&now-lastStatus>250)screens[screen].paint();}
- if(!editorScreen){try{editorConnection.frame();if(resume)screens[resume.game.screen||'A']?.restoreLogin();}catch(error){console.warn('Editor connection failed',error);}}
+ if(!editorScreen&&!resume){try{editorConnection.frame();}catch(error){console.warn('Editor connection failed',error);}}
  if(now-lastStatus>250){lastStatus=now;publish('pos','X '+poseState.x.toFixed(1)+' / Z '+poseState.z.toFixed(1));publish('map-source-status','🗺️ '+(state.worldId==='free'?'フリー（上野）':'松戸'));}
 }
-publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL');document.addEventListener('visibilitychange',()=>{for(const screen of ['A','B'])screens[screen].resetFrameRate();});globalThis.komorebiOAuthTrace?.('game-scheduled');requestAnimationFrame(tick);void sync();
+publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL');document.addEventListener('visibilitychange',()=>{for(const screen of ['A','B'])screens[screen].resetFrameRate();});globalThis.komorebiOAuthTrace?.('game-scheduled');requestAnimationFrame(tick);
+if(resume){const saved=resume;void osmProductionOAuthReturn.then(()=>{try{globalThis.komorebiOAuthTrace?.('restore-start');if(editorConnection.restoreDetached(saved.game.screen,saved.editor,saved.game.gesture)){editorModeBefore=saved.game.renderMode;globalThis.komorebiOAuthTrace?.('restore-ok');}else globalThis.komorebiOAuthTrace?.('restore-failed');}finally{resume=null;if(!editorScreen)sync();}}).catch(()=>{resume=null;sync();});}else void sync();
