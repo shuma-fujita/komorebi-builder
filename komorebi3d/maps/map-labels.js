@@ -1,7 +1,8 @@
+import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-session-20261227';
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@82026096d8132cb7b8732f7e1b12c34a5b7b92c9/komorebi3d/maps/map-coordinates.js';
 import {makeNodeCreatePayload,formatOsmReviewJson} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=product-draft-node-20261220';
+import {mountFloorEditor} from './floor-editor.js?v=node-session-20261227';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -72,7 +73,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  refreshPendingTenants();
  const tenantIsPending=item=>mapSource==='new'&&
   (pendingTenantKeys.get(item.osmType+'/'+item.osmId)||'');
- function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]),...draftShops(key)]:[];}
+ function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)]:[];}
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  function saveUnifiedReview(item,value){
   if(!/^draft\/[1-9]\d*-[A-Z]+$/.test(item.osmId))throw Error('仮nodeの識別子が不正です。');
@@ -694,14 +695,15 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      const levels=String(t.level??'').split(';').map(v=>v.trim()).filter(Boolean);
      return {id:t.key,l:levels.join(';'),levels,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};
     });
-    const sample=[...originalSample,...(state.floor||[]).filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/'))];
+    const {baseline,current:sample}=restoreNodeFloor(state,originalSample);
     const tags=selectedFeature.tags||{},count=Number(tags['building:levels']),below=Number(tags['building:levels:underground']);
-    const levels=new Set(sample.flatMap(t=>t.levels));
+    const levels=new Set(sample.flatMap(t=>t.levels||[t.l]).filter(Boolean));
     for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
     for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
     floorRoot.replaceChildren();
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=>allocateBuildingDraftId(selectedFeature.osmType+':'+selectedFeature.osmId,state),draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?(state.items.find(x=>x.osmId===d.id)?.name||draftName(state,d.id)):d.n,onDraftChange:value=>{floorDraft=value;state.floor=value;const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],draftName:draftName(state,id),name:previous.get(id)?.name||draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,baseline,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=>allocateBuildingDraftId(selectedFeature.osmType+':'+selectedFeature.osmId,state),draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?(state.items.find(x=>x.osmId===d.id)?.name||draftName(state,d.id)):d.n,onDraftChange:value=>{floorDraft=value;rememberNodeFloor(state,baseline,value);const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],draftName:draftName(state,id),name:previous.get(id)?.name||draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.l)}};});emitPreviewDraft({allowReview:true});}});
     if(!floorTenants){floorTenants=tenants;details.floorTenants=tenants;onFloorTenants?.(tenants);}
+    floorDraft=sample;emitPreviewDraft({allowReview:true});
    }catch(error){floorEditor?.destroy();floorEditor=null;floorStatus('平面図編集を開始できません：'+reportFloor(error,'initialize'),true,error?.floorDiagnostic??{operation,cause:String(error?.message||error),checks:{}});}
   }
   mountEditorTabs({form,handle,header,panels:{tags:tagContent,floor:floorRoot,logo:logoContent},canSwitch:()=>!productionBusy&&!loginBusy,onSwitch:key=>{if(key==='floor')initFloor();floorEditor?.setVisible(key==='floor');if(key==='tags'&&!review.hidden)syncProductionAuth();}});

@@ -18,3 +18,22 @@ let q=[shared],n=createFloorHistory(q);q=[{...shared,p:[[1,1]]}];n.record('3',q)
 console.log('Floor discard isolation PASS');
 
 let frame=[a,b],frameHistory=createFloorHistory(frame);assert.equal(frameHistory.hasChanges(frame),false);frame=[{...a,p:[[6,6]]},b];frameHistory.record('3',frame);assert.equal(frameHistory.hasChanges(frame),true);frame=[frame[0],{...b,p:[[7,7]]}];frameHistory.record('4',frame);frame=frameHistory.undo('3',frame);assert.equal(frameHistory.hasChanges(frame),true);frame=frameHistory.discard('4',frame);assert.equal(frameHistory.hasChanges(frame),false);frame=frameHistory.redo('3',frame);assert.equal(frameHistory.hasChanges(frame),true);console.log('Building draft frame PASS');
+
+const {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit}=await import('data:text/javascript;base64,'+readFileSync('komorebi3d/maps/node-floor-state.js').toString('base64'));
+const existing={id:'node/123',t:'Node',l:'4',levels:['4'],p:[[1,2]]};
+const added={id:'draft/42-A',t:'Node',l:'4',p:[[5,6]]};
+const moved={...existing,p:[[3,4]]};
+const session={floor:[]};
+rememberNodeFloor(session,[existing],[moved,added]);
+const restored=restoreNodeFloor(session,[existing]);
+assert.deepEqual(restored.current,[moved,added]);
+assert.deepEqual(readNodeFloorEdit(session,123),{base:existing,current:moved});
+assert.deepEqual(restoreNodeFloor(session,[{...existing,p:[[8,9]]}]).current,[{...existing,p:[[8,9]]},added]);
+const resumed=createFloorHistory(restored.baseline,restored.current);
+assert.ok(resumed.dirty('4',restored.current));
+const discarded=resumed.discard('4',restored.current);
+assert.deepEqual(discarded,[existing]);
+rememberNodeFloor(session,restored.baseline,discarded);
+assert.equal(readNodeFloorEdit(session,123),null);
+assert.deepEqual(restoreNodeFloor(session,[existing]).current,[existing]);
+console.log('Session node movement, reopen and discard PASS');

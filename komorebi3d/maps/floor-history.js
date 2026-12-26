@@ -12,9 +12,9 @@ function diff(before,after){
   return same(old,next)?[]:[{id,old:copy(old),next:copy(next)}];
  });
 }
-export function createFloorHistory(initial){
+export function createFloorHistory(initial,current=initial){
  const base=copy(initial),stacks=new Map();
- let committed=copy(initial);
+ let committed=copy(current);
  const state=l=>{if(!stacks.has(l))stacks.set(l,{undo:[],redo:[]});return stacks.get(l)};
  const matches=(data,patch,side)=>{const m=index(data);return patch.every(p=>same(m.get(p.id)??null,p[side]))};
  function apply(data,patch,side){
