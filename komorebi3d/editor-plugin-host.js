@@ -7,7 +7,9 @@ import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSourc
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
 import {recordConfirmedOsmTagChanges} from './maps/osm-edit-storage.js?v=confirmed-source-20261226';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=persistent-storage-only-20261219';
+import {createEditorPreviewRenderer} from './maps/editor-preview-renderer.js?v=isolated-preview-20261226';
 export function mount(host){
+ const rendering=host.independentPreview?createEditorPreviewRenderer({view:host.view,onError:(side,error)=>host.onPreviewError?.(side,error),onFrame:host.onPreviewFrame}):null;
  const {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera}=createBuildingEditorPreviewTools(host.worldPreview);
  const subscribeLogoRegistryEntries=host.worldPreview.subscribeLogoRegistryEntries;
  if(typeof subscribeLogoRegistryEntries!=='function')throw TypeError('Missing host World Registry subscription');
@@ -35,11 +37,11 @@ export function mount(host){
   onReviewStorageChange:change=>{changed=true;const result=overlay.notify(change.review.osm);connection.refresh();return result;},
   getProductionBaseTags:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.baseTags??null,
   getProductionOsmSource:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.osmSource??null,
-  onEditing:(open,details,side)=>{if(!open&&changed){changed=false;connection.clearSelection();}host.onEditing?.(open,details,side);},
+  onEditing:(open,details,side)=>{if(!open&&changed){changed=false;connection.clearSelection();}host.onEditing?.(open,details,side);if(open)rendering?.open();else rendering?.close();},
   createLabels:createMapLabels,previewOptions:{
   createPreview:(building,shops,draft,floorTenants,editorFacadeDecision)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft,draft?.floorDraft?'all':host.getTenantFacades?.()??'off',floorTenants,editorFacadeDecision),
   applyLogos:(preview,ids)=>applyBuildingEditorPreviewLogos(preview,ids,host.createMeshGeometry),
-  preloadLogo:host.preloadLogo,subscribeRegistry:listener=>{
+  preloadLogo:rendering?id=>rendering.preloadLogo(id):host.preloadLogo,subscribeRegistry:listener=>{
    // Read-only connections do not need the editor preview's Registry subscription.
    if(host.allowEditing?.()===false)return ()=>{};
    try{return subscribeLogoRegistryEntries(listener);}
@@ -54,6 +56,7 @@ export function mount(host){
   frame();
   if(!connection.editing){diagnosticText='';diagnosticAt=-Infinity;return;}
   const now=performance.now();
+  rendering?.frame((side,width,height)=>connection.getScene(side,width,height),now);
   if(now-diagnosticAt<500)return;
   diagnosticAt=now;
   const comparison=connection.preview.comparison;
@@ -62,7 +65,7 @@ export function mount(host){
   const before=describe(comparison.before),after=describe(comparison.after);
   const ids=[...new Set([...before.candidates,...after.candidates])];
   const map=host.getLogoDiagnostics?.(connection.editing.side,before.key,ids)??null;
-  const resources=host.getLogoResourceDiagnostics?.(ids)??null;
+  const resources=rendering?rendering.getResourceDiagnostics(ids):host.getLogoResourceDiagnostics?.(ids)??null;
   const data={map,before,after,resources};
   const signature=JSON.stringify(data);
   if(signature!==diagnosticText){diagnosticText=signature;host.onDiagnostic({event:'preview-logos',...data});}

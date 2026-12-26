@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
-import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=oauth-trace-20261226';
+import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=isolated-preview-20261226';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/logo-work-queue.js';
@@ -68,7 +68,7 @@ function notify(){for(const fn of subscribers)fn({type:'state'});}
 function isVisible(screen){return state.renderMode==='compare'||state.renderMode===screen;}
 const screens={};
 const editorConnection=mountEditor({
- surface:host,view,createMeshGeometry,worldPreview,isVisible,getCameraPointerCount:()=>adapter.cameraPointers.size,
+ surface:host,view,createMeshGeometry,worldPreview,isVisible,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
  getViewport:side=>screens[side]?.getViewport(),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
  getBuildingOccupants:(side,feature)=>screens[side]?.getBuildingOccupants(feature),
@@ -76,13 +76,12 @@ const editorConnection=mountEditor({
  getElementState:(side,type,id)=>screens[side]?.getElementState(type,id),
  applyElementChange,
  captureGameState:side=>screens[side]?.captureGameState(),
- preloadLogo:id=>['A','B'].map(side=>screens[side].preloadEditorLogo(id)).every(Boolean),
+
  getDebugAnchors:()=>state.labelDebugVisible,
  getTenantFacades:()=>state.tenantFacades,
  onEditing:(open,details,side)=>onEdit(side,open),
  canDetach:()=>Object.values(screens).every(s=>!s.busy)
 });
-const editorPreview=editorConnection.preview;
 function onEdit(screen,open){
  if(open){
   if(editorScreen)return;
@@ -98,7 +97,7 @@ const panel=$('panel-'+screen.toLowerCase());
 const filenameIndicator=createMapFilenameIndicator(panel);
 const frameRate=createFrameRateMeter(createFrameRateIndicator(panel).setFps);
 let canvas=screen==='A'?view.canvasA:view.canvasB,renderer,facades,frame=0,ready=false,busy=false;
-let activeSource=null,activeTile=null,activeBackend=null,activeTenantFacades=null,previewInitializing=null;
+let activeSource=null,activeTile=null,activeBackend=null,activeTenantFacades=null;
 let loadFailed=false,loadController=null;
 function desiredConfig(){return {map:state.screens[screen].map,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID,tenantFacades:state.tenantFacades};}
 function isCurrentMap(){const c=desiredConfig();return activeSource===c.map&&activeTile===c.tile&&activeTenantFacades===c.tenantFacades;}
@@ -142,7 +141,6 @@ function getViewport(){
  return {identity:world,source:activeSource,tileId:activeTile,ready:true,canvas,camera:lastMapPose,focus:{x:poseState.x,y:poseState.altitude,z:poseState.z}};
 }
 let world=null,lastMapPose=null;
-const currentPreview=()=>editorPreview.comparison?.[screen==='A'?'before':'after']||null;
 const boundsCache=new WeakMap();
 let uploadedCandidates=new Set();
 function visibleGeometry(pose,aspect){
@@ -157,7 +155,7 @@ function visibleGeometry(pose,aspect){
  };
 }
 function releaseRemovedGeometry(){
- const retained=new Set([world,currentPreview()].filter(Boolean).flatMap(w=>[...w.meshes,...w.liveMeshes.values()].filter(Boolean)));
+ const retained=new Set([world].filter(Boolean).flatMap(w=>[...w.meshes,...w.liveMeshes.values()].filter(Boolean)));
  for(const g of uploadedCandidates)if(!retained.has(g))renderer.releaseGeometry(g);
  uploadedCandidates=retained;
 }
@@ -167,19 +165,8 @@ const yieldFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(r
 const workQueue=createLogoWorkQueue(work=>requestAnimationFrame(()=>setTimeout(work,0)));
 const drawItem=(geometry,id)=>({id,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true});
 function camera(){const {x,z,distance,yaw,pitch,altitude}=poseState;const pose={eye:[x+Math.sin(yaw)*distance,altitude+Math.tan(pitch)*distance,z+Math.cos(yaw)*distance],target:[x,altitude,z],fovDegrees:45,far:2200};return {...pose,near:adaptiveNearPlane(pose,{referenceHeight:altitude})};}
-async function ensureEditorRenderer(){
- if(ready&&renderer&&facades){canvas.style.visibility='';return;}
- if(busy||previewInitializing)return;
- previewInitializing=(async()=>{
-  try{
-   if(!renderer){canvas=view.replaceCanvas(screen);canvas.style.visibility='';renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});await renderer.initialize({canvas});facades=createMapFacadeTextureLayer(renderer,{workQueue});}
-   canvas.style.visibility='';ready=true;
-  }catch(error){renderer?.dispose();renderer=null;facades=null;ready=false;status('編集プレビュー初期化失敗: '+error.message);}
- })();
- try{await previewInitializing;}finally{previewInitializing=null;if(!editorScreen)sync();}
-}
 async function load(config){
- if(busy||editorScreen||previewInitializing)return;busy=true;ready=false;loadFailed=false;
+ if(busy||editorScreen)return;busy=true;ready=false;loadFailed=false;
  const controller=new AbortController();loadController=controller;
  const checkCurrent=()=>{if(controller.signal.aborted||!isCurrentMap())throw new DOMException('Map request superseded','AbortError');};
  try{
@@ -224,12 +211,11 @@ function render(now){
  const sample=beginPerformanceFrame(renderer,()=>({app:'Builder',screen,ready:Boolean(world?.ready),source:activeSource,tile:activeTile,focus:{...poseState},editor:Boolean(editorScreen),pixels:[canvas.width,canvas.height]}));
  let completed=false;
  try{
-  const preview=currentPreview();
-  const pose=preview?editorConnection.getScene(screen,canvas.clientWidth,canvas.clientHeight).camera:mapCameraRenderPose(world?.coordinates,camera(),poseState.x,poseState.z);
+  const pose=mapCameraRenderPose(world?.coordinates,camera(),poseState.x,poseState.z);
   try{if(!editorScreen)logos.refresh();}catch(error){console.warn('Optional logo update failed',error);}
-  const active=preview||world;
+  const active=world;
   if(sample){sample.context.camera=pose;sample.context.lighting=renderer.getLighting();markPerformance(sample,'setupMs');}
-  const visible=preview?()=>true:visibleGeometry(pose,canvas.clientWidth/Math.max(1,canvas.clientHeight));
+  const visible=visibleGeometry(pose,canvas.clientWidth/Math.max(1,canvas.clientHeight));
   const items=active?[...active.meshes,...active.liveMeshes.values()].filter(g=>g&&visible(g)).map(g=>drawItem(g,g.id)):[];
   if(sample){sample.totalMeshes=(active?.meshes.length??0)+(active?.liveMeshes.size??0);sample.visibleMeshes=items.length;sample.excludedMeshes=sample.totalMeshes-items.length;markPerformance(sample,'visibilityMs');}
   const width=Math.round(canvas.clientWidth*(window.devicePixelRatio||1)),height=Math.round(canvas.clientHeight*(window.devicePixelRatio||1));if(width!==canvas._builderWidth||height!==canvas._builderHeight){renderer.resize();canvas._builderWidth=width;canvas._builderHeight=height;}const snapshot=createMeshRenderSnapshot({frameId:++frame,camera:pose,objects:items});if(sample)markPerformance(sample,'snapshotMs');const surfaces=facades.prepare(active?.texturedFaces||[]);if(sample)markPerformance(sample,'facadeMs');renderMeasured(renderer,snapshot,surfaces,sample);facades.releaseRetired();releaseRemovedGeometry();if(sample)markPerformance(sample,'cleanupMs');
@@ -239,7 +225,7 @@ function render(now){
  }catch(error){frameRate.reset();ready=false;loadFailed=true;status('描画失敗: '+error.message);console.error(error);}finally{finishPerformanceFrame(renderer,sample,completed);}
 }
 
-return {syncSavedDrafts,getBuildingOccupants:feature=>getBuildingOccupants(world,feature),getBuildingFacadeDecision:feature=>getBuildingFacadeDecision(world,feature),load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),ensureEditorRenderer,preloadEditorLogo(id){return ready&&logos.preload(id);},get busy(){return busy||Boolean(previewInitializing);},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+return {syncSavedDrafts,getBuildingOccupants:feature=>getBuildingOccupants(world,feature),getBuildingFacadeDecision:feature=>getBuildingFacadeDecision(world,feature),load,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,restoreLogin,pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height),previewFrame:now=>frameRate.frame(now),get busy(){return busy;},matches(c){return (ready||busy||loadFailed)&&activeSource===c.map&&activeTile===c.tile&&activeBackend==='A'&&activeTenantFacades===c.tenantFacades;},setVisible(value){if(!value)frameRate.reset();},paint(){const tile=state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID;const source=state.screens[screen].map;const features=activeTile===tile&&activeSource===source?world?.mapFeatures:null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
 observeSavedDrafts(()=>{for(const screen of Object.values(screens))screen.syncSavedDrafts();});
@@ -261,7 +247,7 @@ function sync(){
  view.setMapVisible(state.mapVisible);
  paintVisibleMaps();
  for(const screen of ['A','B'])screens[screen].setVisible(isVisible(screen));
- if(editorScreen){for(const screen of ['A','B'])void screens[screen].ensureEditorRenderer();return;}
+ if(editorScreen)return;
  for(const target of Object.values(screens))target.cancelStaleLoad();
  for(const screen of ['A','B']){
   if(!isVisible(screen))continue;
@@ -281,7 +267,7 @@ let last=performance.now(),lastStatus=0,firstFrameLogged=false;
 function tick(now){if(!firstFrameLogged){firstFrameLogged=true;globalThis.komorebiOAuthTrace?.('first-frame');}requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,.05);last=now;
  if(!editorScreen){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;moveWorldPose(commands,dt);}
  if(editorScreen)try{editorConnection.frame();}catch(error){console.warn('Editor logo update failed',error);}
- for(const screen of ['A','B'])if(isVisible(screen)){screens[screen].render(now);if(state.mapVisible&&now-lastStatus>250)screens[screen].paint();}
+ if(!editorScreen)for(const screen of ['A','B'])if(isVisible(screen)){screens[screen].render(now);if(state.mapVisible&&now-lastStatus>250)screens[screen].paint();}
  if(!editorScreen){try{editorConnection.frame();if(resume)screens[resume.game.screen||'A']?.restoreLogin();}catch(error){console.warn('Editor connection failed',error);}}
  if(now-lastStatus>250){lastStatus=now;publish('pos','X '+poseState.x.toFixed(1)+' / Z '+poseState.z.toFixed(1));publish('map-source-status','🗺️ '+(state.worldId==='free'?'フリー（上野）':'松戸'));}
 }
