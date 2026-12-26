@@ -8,6 +8,9 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
  getProductionBaseTags,getProductionOsmSource,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getBuildingFacadeDecision,getFloorTenants,buildTenantLayout,getEditorContext=null,getDebugAnchors=null}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
+ // Unsaved floor drafts belong to the host session, not disposable viewport DOM.
+ const draftSessions=new Map();
+ function draftsFor(snapshot){const key=JSON.stringify([snapshot.source,snapshot.tileId]);if(!draftSessions.has(key))draftSessions.set(key,new Map());return draftSessions.get(key);}
  let editing=null,hidden=false,disposed=false;
  const report=event=>onDiagnostic?.(event);
  const layer=side=>connection.layers[side].current;
@@ -35,7 +38,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   waiting[side]=false;
   let record=records[side];
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
-   const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,
+   const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,draftBuildings:draftsFor(snapshot),
     pickBuilding:(...args)=>pickBuilding(side,...args),allowEditing,
     getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
     buildTenantLayout,editorContext:getEditorContext?.(side),onDiagnostic:report,onFloorTenants:tenants=>connection.preview.setFloorTenants(tenants),
@@ -73,6 +76,6 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   refresh(){if(disposed)return;for(const side of ['A','B']){layer(side)?.refreshPendingTags();layer(side)?.refreshPendingTenants();sync(side);}},
   scrollPaneAt(x,y){if(disposed||editing)return null;for(const side of ['A','B'])if(isVisible(side)){const pane=screens[side].pane(x,y);if(pane)return pane;}return null;},
   restore(side,snapshot,gesture,detached=false){if(disposed||editing||!allowEditing()||!['A','B'].includes(side))return false;sync(side,detached?snapshot:null);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
-  dispose(){if(disposed)return true;if(!connection.dispose())return false;disposed=true;records.A=records.B=null;return true;}
+  dispose(){if(disposed)return true;if(!connection.dispose())return false;disposed=true;draftSessions.clear();records.A=records.B=null;return true;}
  };
 }

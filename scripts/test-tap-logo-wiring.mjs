@@ -127,11 +127,17 @@ const host=mountEditorHost({surface:{},view:viewHost,getViewport:()=>snap,isVisi
  previewOptions:{createPreview:()=>null,applyLogos(){},preloadLogo:()=>false,subscribeRegistry:()=>()=>{},requestFrame:()=>1,cancelFrame(){}},onEditing:open=>{hostOpen=open;}});
 host.frame();host.frame();assert.equal(mounted,1);assert.equal(updates,2);assert.equal(reconciles,0);
 snap.revision++;host.frame();assert.equal(reconciles,0);
+const retainedDrafts=activeOptions.draftBuildings;
+retainedDrafts.set('way:123',{items:[{osmId:'draft/123-A'}]});
 assert(host.restore('B',{},{}));assert(hostOpen);assert.equal(host.dispose(),false);
 host.frame();assert.equal(updates,4);
 activeOptions.onEditorStateChange(false);assert(!hostOpen);
 snap.identity={};host.frame();assert.equal(mounted,2);assert.equal(removed,1);
-assert(host.dispose());assert(host.dispose());host.frame();assert.equal(removed,2);
+assert.strictEqual(activeOptions.draftBuildings,retainedDrafts);
+assert.equal(activeOptions.draftBuildings.get('way:123').items[0].osmId,'draft/123-A');
+snap.tileId='1_0';host.frame();assert.notStrictEqual(activeOptions.draftBuildings,retainedDrafts);assert.equal(activeOptions.draftBuildings.size,0);
+snap.tileId='0_0';host.frame();assert.strictEqual(activeOptions.draftBuildings,retainedDrafts);
+assert(host.dispose());assert(host.dispose());host.frame();assert.equal(removed,4);
 console.log('Optional host editor viewport lifecycle PASS');
 
 const diag=[];const diagnosticZone=new EventTarget();const diagnosticTap=mountBuilderTap({view:{movePad:diagnosticZone,cameraPad:new EventTarget()},screens:{A:{hit:()=>null,pane:()=>false,select:()=>true,isTagHidden:()=>false},B:{clearTappedBuilding(){}}},isVisible:s=>s==='A',isEditorOpen:()=>false,getCameraPointerCount:()=>0,setBuildingTagHidden(){},clearTappedBuildings(){},onDiagnostic:e=>diag.push(e)});
