@@ -9,7 +9,7 @@ assert(b.includes('mountGameScrollGuard(view)'));
 assert(l.includes('!viewportVisible'));assert(l.includes("host.querySelector('#panel-'+side.toLowerCase()+' > canvas')"));
 console.log('Builder viewport wiring regression check PASS');
 
-assert(b.includes("renderMode:'B'"));assert(b.includes("state.renderMode='compare'"));assert(!b.includes('ensureEditorRenderer'));assert(b.includes('independentPreview:true'));assert(sync.includes('if(editorScreen)return;'));assert(b.includes("state.renderMode=editorModeBefore||'B'"));assert(!b.includes('createRenderer(activeBackend'));
+assert(b.includes("renderMode:'B'"));assert(b.includes("state.renderMode='compare'"));assert(!b.includes('ensureEditorRenderer'));assert(b.includes('independentPreview:true'));assert(sync.includes('if(editorScreen||resume)return;'));assert(b.includes('editorConnection.restoreDetached('));assert(b.includes('osmProductionOAuthReturn.then('));assert(b.includes("state.renderMode=editorModeBefore||'B'"));assert(!b.includes('createRenderer(activeBackend'));
 
 // Minimap must paint during generation, not only when world.ready becomes true.
 const paint=b.slice(b.indexOf('paint(){'),b.indexOf('function applyElementChange'));
