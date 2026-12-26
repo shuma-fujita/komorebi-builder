@@ -251,7 +251,6 @@ console.log('Consecutive successful PUT persistence and newer source replacement
  assert.throws(()=>buildGuRecovery({...recoveryOfficial,visible:false},recoveryLegacy,recoveryReceipts));
  const recoveryStore=new Map();
  const recoveryStorage={getItem:k=>recoveryStore.get(k)??null,setItem:(k,v)=>recoveryStore.set(k,String(v)),removeItem:k=>recoveryStore.delete(k)};
- const {saveUnifiedOsmEdit}=await import('../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219');
  const recoverySaved=saveUnifiedOsmEdit(recoveryRecord,{storage:recoveryStorage});
  assert.equal(recoverySaved.key,guStorageKey);
  const recoveredSource=resolveProductionEditSource(null,readOsmChange('node',gu.id,recoveryStorage),'node',gu.id);
