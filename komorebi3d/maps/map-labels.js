@@ -16,14 +16,15 @@ import {getAllSavedOsmTagChanges,listOsmChanges} from 'https://cdn.jsdelivr.net/
 import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState} from './osm-login-resume.js?v=draft-oauth-resume-20261225';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
+if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTrace?.(oauthLoginResume?'resume-found':'resume-missing');
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
 import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=confirmed-source-20261226';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
-import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=confirmed-source-20261226';
+import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=oauth-trace-20261226';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -704,6 +705,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   if(restore){
    // Apply the original row list as-is, including incomplete new tag names
    // and empty values. Never auto-confirm or send the restored draft.
+   globalThis.komorebiOAuthTrace?.('editor-form-start');
    void (async()=>{
     const source='production';
     await setSource(source);
@@ -720,7 +722,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     }
     if(restore.view==='review'&&canEdit)confirm.click();
     if(Number.isFinite(restore.scrollTop))form.scrollTop=restore.scrollTop;
-   })().catch(error=>console.warn('OAuth編集画面復元失敗',error));
+    globalThis.komorebiOAuthTrace?.('editor-form-ok');
+   })().catch(error=>{globalThis.komorebiOAuthTrace?.('editor-form-failed');console.warn('OAuth編集画面復元失敗',error);});
   }else setSource('production');
  }
  // Add only newly completed feature labels; preserve the existing HTML

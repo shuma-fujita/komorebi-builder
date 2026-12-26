@@ -1,7 +1,7 @@
 // Production writer. Only the confirmed tag changes are applied to the OSM element.
 import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-20261219';
 import {createOsmApi} from './osm-api.js?v=xml-review-20261225';
-import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=osm-persistent-login-20261219';
+import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=oauth-trace-20261226';
 import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,makeElementUpdatePreview} from './osm-xml.js?v=xml-review-20261225';
 import {prepareOsmTagWrite} from './osm-tag-writer.js?v=xml-review-20261225';
 const api=createOsmApi(OSM_PRODUCTION,{enableProductionWrites:true});

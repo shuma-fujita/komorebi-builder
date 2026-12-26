@@ -12,7 +12,7 @@ import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-filename-indicator.js';
 import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-builder.js?v=editor-tabs-20261219';
-import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=confirmed-source-20261226';
+import {mount as mountEditor,oauthLoginResume} from './editor-plugin-host.js?v=oauth-trace-20261226';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/logo-work-queue.js';
@@ -29,6 +29,7 @@ import {mountLocalStorageManager} from './local-storage-panel.js?v=logo-name-fal
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};
+globalThis.komorebiOAuthTrace?.('game-start');
 let state=restoreBuilderSettings(defaults),resume=oauthLoginResume,editorScreen=null;
 let editorModeBefore=null;
 const defaultPose={x:0,z:0,distance:160,yaw:0,pitch:Math.atan(.65),altitude:0};
@@ -106,10 +107,12 @@ function cancelStaleLoad(){if(!isCurrentMap()){loadController?.abort();canvas.st
 function captureGameState(){
  return {world:'builder',screen,source:activeSource,tile:activeTile,backend:'A',renderMode:editorModeBefore||state.renderMode,...poseState};
 }
+let restoreLogged=false;
 function restoreLogin(){
  if(!resume||resume.game?.world!=='builder'||(resume.game.screen||'A')!==screen||resume.editor?.mapSource!==activeSource||!lastMapPose)return;
  const saved=resume;
- if(editorConnection.restore(screen,saved.editor,saved.game.gesture)){if(['A','B','compare'].includes(saved.game.renderMode))editorModeBefore=saved.game.renderMode;resume=null;status('OSMログイン前の編集状態を復元しました');}
+ if(!restoreLogged){restoreLogged=true;globalThis.komorebiOAuthTrace?.('restore-start');}
+ if(editorConnection.restore(screen,saved.editor,saved.game.gesture)){if(['A','B','compare'].includes(saved.game.renderMode))editorModeBefore=saved.game.renderMode;resume=null;globalThis.komorebiOAuthTrace?.('restore-ok');status('OSMログイン前の編集状態を復元しました');}
 }
 const deferredReviewKeys=new Map();
 function getElementState(type,id){
@@ -187,7 +190,7 @@ async function load(config){
   logos.start();
   renderer=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
   await renderer.initialize({canvas});checkCurrent();facades=createMapFacadeTextureLayer(renderer,{workQueue});
-  ready=true;checkCurrent();
+  ready=true;checkCurrent();globalThis.komorebiOAuthTrace?.('renderer-ready');
   const map=await loadMap({source,tileId:activeTile,onLog:status,signal:controller.signal});checkCurrent();
   applyFreeOpening(map);
   canvas.style.visibility='';
@@ -199,7 +202,7 @@ async function load(config){
   for(;;){
    checkCurrent();
    const result=steps.next(control);control=undefined;
-   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;for(const request of deferredReviewKeys.values()){try{applyChange(request);}catch(error){console.warn('Deferred element update failed',error);}}deferredReviewKeys.clear();syncSavedDrafts();status('地図生成完了: '+result.value.counts.buildings+' 建物');break;}
+   if(result.done){world.ready=true;logos.invalidate();world.mapFeatures=result.value.mapFeatures;world.labels=result.value.labels;for(const request of deferredReviewKeys.values()){try{applyChange(request);}catch(error){console.warn('Deferred element update failed',error);}}deferredReviewKeys.clear();syncSavedDrafts();status('地図生成完了: '+result.value.counts.buildings+' 建物');globalThis.komorebiOAuthTrace?.('map-ready');break;}
    const step=result.value;
    if(step.type==='batch'){
     const offset=world.meshes.length;
@@ -274,12 +277,12 @@ resetMapMotion();
 mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelector('[data-panel-id="runtime"]'),api);mountLocalStorageManager(document);mountDefaultPanelLayoutEditor(document);
 // Preserve upstream building selection, shared suppression and label editing.
 function clearTappedBuildings(){editorConnection.clearSelection();}
-let last=performance.now(),lastStatus=0;
-function tick(now){requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,.05);last=now;
+let last=performance.now(),lastStatus=0,firstFrameLogged=false;
+function tick(now){if(!firstFrameLogged){firstFrameLogged=true;globalThis.komorebiOAuthTrace?.('first-frame');}requestAnimationFrame(tick);const dt=clamp((now-last)/1000,0,.05);last=now;
  if(!editorScreen){const commands=input.poll(),drag=adapter.takeCameraDrag();poseState.yaw+=drag.x*.0055;poseState.pitch=clamp(poseState.pitch+drag.y*.0055,-.8,1.35);poseState.distance=160*adapter.zoomFactor;moveWorldPose(commands,dt);}
  if(editorScreen)try{editorConnection.frame();}catch(error){console.warn('Editor logo update failed',error);}
  for(const screen of ['A','B'])if(isVisible(screen)){screens[screen].render(now);if(state.mapVisible&&now-lastStatus>250)screens[screen].paint();}
  if(!editorScreen){try{editorConnection.frame();if(resume)screens[resume.game.screen||'A']?.restoreLogin();}catch(error){console.warn('Editor connection failed',error);}}
  if(now-lastStatus>250){lastStatus=now;publish('pos','X '+poseState.x.toFixed(1)+' / Z '+poseState.z.toFixed(1));publish('map-source-status','🗺️ '+(state.worldId==='free'?'フリー（上野）':'松戸'));}
 }
-publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL');document.addEventListener('visibilitychange',()=>{for(const screen of ['A','B'])screens[screen].resetFrameRate();});requestAnimationFrame(tick);void sync();
+publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL');document.addEventListener('visibilitychange',()=>{for(const screen of ['A','B'])screens[screen].resetFrameRate();});globalThis.komorebiOAuthTrace?.('game-scheduled');requestAnimationFrame(tick);void sync();
