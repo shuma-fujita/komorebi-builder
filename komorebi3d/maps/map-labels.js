@@ -1,8 +1,8 @@
-import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-session-20261227';
+import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-review-20261227';
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@82026096d8132cb7b8732f7e1b12c34a5b7b92c9/komorebi3d/maps/map-coordinates.js';
-import {makeNodeCreatePayload,formatOsmReviewJson} from './osm-xml.js?v=xml-review-20261225';
+import {makeNodeCreatePayload,formatOsmReviewJson,normalizeReviewedNodePosition} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=node-session-20261227';
+import {mountFloorEditor} from './floor-editor.js?v=node-review-20261227';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -20,12 +20,12 @@ export const oauthLoginResume=consumeOsmLoginResume(location.search);
 if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTrace?.(oauthLoginResume?'resume-found':'resume-missing');
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
-import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
+import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-review-20261227';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
-import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=confirmed-reedit-20261226';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
+import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-review-20261227';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-review-20261227';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=confirmed-reedit-20261226';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-review-20261227';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -341,9 +341,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    productionLogin.textContent=hasOsmProductionToken()?'本番OSMに再ログイン':'本番OSMにログイン';
    productionLogin.disabled=productionBusy||(newNode&&Boolean(item.createAttempt));
    productionAuthStatus.textContent=hasOsmProductionToken()?'本番OSM認証済み':'本番OSM未認証（ログインしてください）';
-   const hasChanges=Boolean(pending&&Object.keys(pending.changes).length);
+   const hasChanges=hasOsmReviewChanges(pending);
    const validVersion=/^[1-9]\d*$/.test(String(pending?.osm?.version??''));
-   productionSend.disabled=(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&(!validVersion||!pending?.updateSnapshot))||typeof onConfirmedOsmTagSave!=='function';
+   productionSend.disabled=Boolean(pending?.position)||(newNode&&(!ENABLE_NODE_CREATE_SEND||Boolean(item.createAttempt)))||productionBusy||productionSent||!hasOsmProductionToken()||!hasChanges||(!newNode&&(!validVersion||!pending?.updateSnapshot))||typeof onConfirmedOsmTagSave!=='function';
    productionSend.textContent=productionBusy?'送信中…':productionSent?'送信済み':'本番OSMへ送信';
    productionSend.style.opacity=productionSend.disabled?'.5':'1';
    back.disabled=productionBusy;
@@ -356,7 +356,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    catch(e){productionAuthStatus.textContent='認証開始エラー: '+e.message;productionLogin.disabled=false;}finally{loginBusy=false;}
   });
   productionSend.addEventListener('click',async()=>{
-   if(productionSend.disabled||activeSource!=='production'||!pending||(newNode&&(!ENABLE_NODE_CREATE_SEND||item.createAttempt)))return;
+   if(pending?.position||productionSend.disabled||activeSource!=='production'||!pending||(newNode&&(!ENABLE_NODE_CREATE_SEND||item.createAttempt)))return;
    const submitted=pending;
    productionBusy=true;productionStatus.textContent='本番OSMへ送信中…';syncProductionAuth();
    try{
@@ -521,10 +521,26 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    if(newNode){const tags=Object.create(null);for(const {key,value} of captureRows()){const k=key.trim();if(!k&&!value)continue;if(!k||!value.trim()||Object.hasOwn(tags,k))throw Error('タグ名・値の未入力または重複があります。');tags[k]=value;}const owner=buildings.find(b=>b.osmType+':'+b.osmId===originalOwnerKey)||(isOsmEditorPreviewSource(restore?.preview,originalOwnerKey)?restore.preview.building:null);if(!owner?.previewTile||!Array.isArray(item.draftPoint)||!item.draftPoint.every(Number.isFinite))throw Error('仮nodeの座標変換情報がありません。');const payload=makeNodeCreatePayload(createMapCoordinates(owner.previewTile).osmAt(...item.draftPoint),tags);return {osm:{type:'node',operation:'create'},payload,changes:{...tags},tags,originalTags:{}};}
    const osm={type:item.osmType,id:item.osmId,version:productionVersion};
    const originalTags={...baseTags};
-   return {...buildOsmTagReview({
+   const result={...buildOsmTagReview({
     osm,originalTags,
     rows:[...rows.children].map(row=>({key:row.children[0].value,value:row.children[1].value}))
    }),originalTags};
+   if(item.osmType==='node'){
+    const edit=item.floorPositionEdit;
+    const saved=mapSource==='new'?readEditorOsmChange('node',String(item.osmId)):null;
+    if(edit||saved?.osmVersion===null&&saved.position){
+     const source=resolveEditSource();
+     if(!source||!Number.isFinite(source.lat)||!Number.isFinite(source.lon))throw Error('元nodeの座標がありません。');
+     let position=saved?.position;
+     if(edit){
+      const owner=buildings.find(b=>b.osmType+':'+b.osmId===originalOwnerKey);
+      if(!owner?.previewTile)throw Error('nodeの座標変換情報がありません。');
+      position=normalizeReviewedNodePosition(createMapCoordinates(owner.previewTile).osmAt(...edit.current.p[0]));
+     }
+     return withNodePositionReview(result,{lat:source.lat,lon:source.lon},position);
+    }
+   }
+   return result;
   }
   let pending=null;
   const xmlReviewNotice='送信内容をJSON形式で表示しています。実際の送信にはXML形式を使用し、changesetは送信時に確定します。';
@@ -541,7 +557,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     json.textContent=formatOsmReviewJson(preview.payload);
     if(!newNode)reviewed.updateSnapshot=preview.prepared;
     json.hidden=false;copyJson.disabled=false;
-    productionReviewNotice.textContent=xmlReviewNotice;
+    productionReviewNotice.textContent=reviewed.position?'座標変更の確認JSONです。本番送信はまだ利用できません。':xmlReviewNotice;
    }catch(error){
     if(pending!==reviewed||editor!==mask||review.hidden)return;
     productionReviewNotice.textContent='送信内容を確認できません。'+String(error.message||error)+' 戻って確認し直してください。';
@@ -579,7 +595,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     {
      productionSent=false;
      productionReviewNotice.textContent='確認した変更内容を本番OSMに送信できます。まだ送信していません。';
-     productionStatus.textContent=!Object.keys(pending.changes).length?'変更されたタグがありません。':!newNode&&!(/^[1-9]\d*$/.test(String(pending.osm.version??'')))?'OSM versionが取得できていません。':'';
+     productionStatus.textContent=pending.position?'座標変更はローカル確認専用です。本番送信は準備中です。':!hasOsmReviewChanges(pending)?'変更がありません。':!newNode&&!(/^[1-9]\d*$/.test(String(pending.osm.version??'')))?'OSM versionが取得できていません。':'';
      syncProductionAuth();
      osmProductionOAuthReturn.then(()=>{syncProductionAuth();const authError=consumeOsmProductionAuthError();if(authError)productionAuthStatus.textContent='認証失敗: '+authError;});
     }

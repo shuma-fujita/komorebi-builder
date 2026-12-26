@@ -20,9 +20,11 @@ function testPayload(review){
  const changes={};
  for(const tag of new Set([...Object.keys(baseTags),...Object.keys(tags)]))
   if(baseTags[tag]!==tags[tag])changes[tag]=own(tags,tag)?tags[tag]:null;
- if(!Object.keys(changes).length)throw Error('保存する変更がありません。');
+ const position=review.position,basePosition=review.basePosition;
+ if(position&&(!review.updateSnapshot?.position||review.updateSnapshot.position.lat!==position.lat||review.updateSnapshot.position.lon!==position.lon))throw Error('座標変更の確認をやり直してください。');
+ if(!Object.keys(changes).length&&!position)throw Error('保存する変更がありません。');
  return {key,record:{type:review.osm.type,id:String(review.osm.id),
-  osmVersion:null,changes,baseTags}};
+  osmVersion:null,changes,baseTags,...(position?{position,basePosition}:{})}};
 }
 export function getOsmReviewStorageCheck(type,id){
  return readEditorOsmChange(type,id);
@@ -32,7 +34,9 @@ export function getAllOsmReviewStorageChecks({onWarning}={}){
 }
 export function saveOsmReviewStorageCheck(review){
  const {record,key}=testPayload(review);
+ if(record.position)throw Error('座標保存はWorld固定参照更新後に利用できます。');
  const result=saveEditorOsmChange(record);
+ if(record.position&&(!result.entry?.position||result.entry.position.lat!==record.position.lat||result.entry.position.lon!==record.position.lon))throw Error('座標保存の対応版Worldが必要です。');
  if(!result.persisted)throw Error('保存内容を読み取れません。');
  return result.key;
 }

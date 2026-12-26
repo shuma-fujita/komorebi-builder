@@ -249,3 +249,18 @@ localStorage.setItem(reviewKey,reviewValue);
 assert.deepEqual(deleteLocalStorageKey(reviewKey,reviewValue),{key:reviewKey,osm:{type:'way',id:'987'}});
 assert.equal(localStorage.getItem(reviewKey),null);
 console.log('v3 management panel protection PASS');
+
+const {hasOsmReviewChanges,withNodePositionReview}=await import('../komorebi3d/maps/osm-tag-review.js');
+const positionOnly=withNodePositionReview({...nodeReview,changes:{},tags:rawNode.tags},{lat:rawNode.lat,lon:rawNode.lon},{lat:35.7801,lon:139.9002});
+assert.equal(hasOsmReviewChanges(positionOnly),true);
+const movedPreview=readOsmUpdatePreview(positionOnly,rawNode);
+assert.equal(movedPreview.payload.osm.node.lat,35.7801);
+assert.equal(movedPreview.payload.osm.node.lon,139.9002);
+assert.match(movedPreview.xml,/lat="35.7801"/);
+assert.throws(()=>readOsmUpdatePreview(positionOnly,{...rawNode,lat:35.79}),/座標/);
+const combined=withNodePositionReview(nodeReview,positionOnly.basePosition,positionOnly.position);
+assert.equal(readOsmUpdatePreview(combined,rawNode).payload.osm.node.lat,35.7801);
+assert.equal(hasOsmReviewChanges(withNodePositionReview({...positionOnly,position:undefined},positionOnly.basePosition,positionOnly.basePosition)),false);
+const {sendOsmProductionTags}=await import('../komorebi3d/maps/osm-production-write.js');
+await assert.rejects(()=>sendOsmProductionTags({...positionOnly,updateSnapshot:movedPreview.prepared}),/座標変更/);
+console.log('Existing node position review and production guard PASS');

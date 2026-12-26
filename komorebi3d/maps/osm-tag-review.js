@@ -25,3 +25,16 @@ export function buildOsmTagReview({osm,originalTags={},rows}={}){
  }
  return {osm:{type:osm.type,id:String(osm.id),version:osm.version??null},tags,changes};
 }
+
+ // A coordinate-only review is a real edit even when the tag diff is empty.
+ export function hasOsmReviewChanges(review){
+  return Boolean(review&&(Object.keys(review.changes||{}).length||review.position));
+ }
+ export function withNodePositionReview(review,basePosition,position){
+  if(review.osm.type!=='node'||!basePosition||!position||
+     ![basePosition.lat,basePosition.lon,position.lat,position.lon].every(Number.isFinite)||
+     Math.abs(basePosition.lat)>90||Math.abs(position.lat)>90||Math.abs(basePosition.lon)>180||Math.abs(position.lon)>180)
+   throw Error('OSM node座標が不正です。');
+  if(basePosition.lat===position.lat&&basePosition.lon===position.lon)return review;
+  return {...review,basePosition:{lat:basePosition.lat,lon:basePosition.lon},position:{lat:position.lat,lon:position.lon}};
+ }

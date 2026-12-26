@@ -2,7 +2,7 @@
 import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-20261219';
 import {createOsmApi} from './osm-api.js?v=xml-review-20261225';
 import {readOsmProductionToken,forgetOsmProductionToken} from './osm-production-auth.js?v=oauth-trace-20261226';
-import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,makeElementUpdatePreview} from './osm-xml.js?v=xml-review-20261225';
+import {makeNodeCreatePayload,makeNodeCreateXml,buildOsmChangeComment,makeElementUpdatePreview,normalizeReviewedNodePosition} from './osm-xml.js?v=xml-review-20261225';
 import {prepareOsmTagWrite} from './osm-tag-writer.js?v=xml-review-20261225';
 const api=createOsmApi(OSM_PRODUCTION,{enableProductionWrites:true});
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -65,9 +65,16 @@ export function readOsmUpdatePreview(review,source){
  if(!same(current.tags,base))throw failure('review_required','編集元タグと元OSMタグが一致しません。再確認してください。');
  const tags=copyTags(current.tags);
  for(const [name,value] of Object.entries(changes)){if(value===null)delete tags[name];else tags[name]=value;}
+ if(review.position){
+  if(osm.type!=='node'||!review.basePosition||review.basePosition.lat!==source.lat||review.basePosition.lon!==source.lon)
+   throw failure('review_required','編集元座標と元OSM座標が一致しません。');
+  const point=normalizeReviewedNodePosition(review.position);
+  if(point.lat!==review.position.lat||point.lon!==review.position.lon)throw failure('review_required','確認済み座標が不正です。');
+  current.element.setAttribute('lat',String(point.lat));current.element.setAttribute('lon',String(point.lon));
+ }
  const preview=makeElementUpdatePreview(current,tags);
  const prepared=Object.freeze({type:osm.type,id:osm.id,version:osm.version,xml:preview.xml,
-  baseTags:Object.freeze(copyTags(current.tags)),tags:Object.freeze(tags),changes:Object.freeze(changes)});
+  baseTags:Object.freeze(copyTags(current.tags)),tags:Object.freeze(tags),changes:Object.freeze(changes),...(review.position?{position:Object.freeze({...review.position})}:{})});
  return {...preview,prepared};
 }
 // Capture the exact geometry from the reviewed XML after a successful PUT.
@@ -81,6 +88,7 @@ function confirmedUpdateSource(element,osm,newVersion,tags){
 }
 // review.originalTags must be the exact snapshot that the user reviewed, not a refreshed baseline.
 export async function sendOsmProductionTags(review,source=''){
+ if(review?.position||review?.updateSnapshot?.position)throw failure('review_required','座標変更の本番送信はまだ利用できません。');
  const osm=reviewedUpdateTarget(review);
  const key=osm.type+'/'+osm.id;
  const originalTags=copyTags(review.originalTags),tags=copyTags(review.tags);
