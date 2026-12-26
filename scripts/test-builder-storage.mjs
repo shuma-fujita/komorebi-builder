@@ -264,6 +264,34 @@ assert.equal(hasOsmReviewChanges(withNodePositionReview({...positionOnly,positio
 const {sendOsmProductionTags}=await import('../komorebi3d/maps/osm-production-write.js');
 await assert.rejects(()=>sendOsmProductionTags({...positionOnly,updateSnapshot:movedPreview.prepared}),/座標変更/);
 console.log('Existing node position review and production guard PASS');
+const {validateReviewedOsmUpdate}=await import('../komorebi3d/maps/osm-production-write.js');
+const {buildOsmChangeComment}=await import('../komorebi3d/maps/osm-xml.js');
+assert.match(buildOsmChangeComment(rawNode.tags,rawNode.tags,positionOnly),/position/);
+assert.match(buildOsmChangeComment(rawNode.tags,combined.tags,combined),/level/);
+assert.throws(()=>buildOsmChangeComment(rawNode.tags,rawNode.tags),/変更/);
+assert(Object.isFrozen(movedPreview.prepared.basePosition));
+// Minimal parser for known generated XML fixture: no HTTP or OAuth.
+PreviewElement.prototype.hasAttribute=function(k){return this.attrs.has(k);};
+globalThis.DOMParser=class{parseFromString(xml){
+ const root=new PreviewElement('osm');
+ const match=xml.match(/<(node|way|relation)\b([^>]*)>([\s\S]*?)<\/\1>/);
+ if(!match)return {documentElement:root,querySelector:()=>true};
+ const el=new PreviewElement(match[1]);root.appendChild(el);
+ const attrs=(e,s)=>{for(const a of s.matchAll(/([\w:]+)="([^"]*)"/g))e.setAttribute(a[1],a[2]);};
+ attrs(el,match[2]);
+ for(const t of match[3].matchAll(/<tag\b([^>]*)>/g)){const child=new PreviewElement('tag');attrs(child,t[1]);el.appendChild(child);}
+ return {documentElement:root,querySelector:()=>null};
+}};
+const validatedMove={...positionOnly,updateSnapshot:movedPreview.prepared};
+assert.deepEqual(validateReviewedOsmUpdate(validatedMove).position,positionOnly.position);
+assert.match(validateReviewedOsmUpdate(validatedMove).prepared.comment,/position/);
+assert.throws(()=>validateReviewedOsmUpdate({...validatedMove,position:{lat:35.79,lon:139.9}}),/座標/);
+assert.throws(()=>validateReviewedOsmUpdate({...validatedMove,basePosition:{lat:35.79,lon:139.9}}),/座標/);
+assert.throws(()=>validateReviewedOsmUpdate({...validatedMove,updateSnapshot:{...movedPreview.prepared,xml:movedPreview.xml.replace('35.7801','35.79')}}),/座標/);
+assert.throws(()=>validateReviewedOsmUpdate({...validatedMove,tags:{shop:'clothes'}}),/タグ/);
+assert.throws(()=>validateReviewedOsmUpdate({...validatedMove,updateSnapshot:{...movedPreview.prepared,xml:movedPreview.xml.replace('convenience','clothes')}}),/タグ/);
+assert.match(validateReviewedOsmUpdate({...nodeReview,updateSnapshot:nodePreview.prepared}).prepared.comment,/level/);
+console.log('Reviewed update validation: coordinate-only, tag-only, mismatch rejection PASS');
 
 const {saveOsmReviewStorageCheck,releaseOsmReviewStorageCheck}=await import('../komorebi3d/maps/osm-review-storage-check.js');
 const localMove={...positionOnly,updateSnapshot:movedPreview.prepared};

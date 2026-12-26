@@ -12,7 +12,7 @@ export function prepareOsmTagWrite(item,review){
   if(!key||/[\u0000-\u001f=]/.test(key)||typeof value!=='string')throw Error('タグ名または値が不正です。');
   tags[key]=value;
  }
- return {target,tags,comment:buildOsmChangeComment(item.tags,tags)};
+ return {target,tags,comment:buildOsmChangeComment(item.tags,tags,{basePosition:review.basePosition,position:review.position})};
 }
 export async function writeReviewedOsmTags({api,origin,item,prepared,source='',token,onCloseError,onUpdateStart}){
  const {target,tags,comment}=prepared;

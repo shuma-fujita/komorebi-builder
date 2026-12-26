@@ -12,7 +12,7 @@ export function parseOsmElement(xml,type,id,label='OSM'){
  return {type,id:String(id),version,tags,element};
 }
 // Generate a changeset comment from actual tag differences; no user-facing comment UI.
-export function buildOsmChangeComment(before,after){
+export function buildOsmChangeComment(before,after,{basePosition,position}={}){
  const oldTags=before||{},newTags=after||{};
  const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
  const actions=[];
@@ -22,6 +22,11 @@ export function buildOsmChangeComment(before,after){
   if(!was&&now)actions.push({verb:'add',detail:key+' : '+String(newTags[key])});
   else if(was&&!now)actions.push({verb:'delete',detail:key});
   else if(was&&now)actions.push({verb:'update',detail:key+' : '+String(oldTags[key])+' → '+String(newTags[key])});
+ }
+ if(position){
+  const next=normalizeReviewedNodePosition(position);
+  if(!basePosition||![basePosition.lat,basePosition.lon].every(Number.isFinite)||Math.abs(basePosition.lat)>90||Math.abs(basePosition.lon)>180||next.lat!==position.lat||next.lon!==position.lon)throw Error('座標差分が不正です。');
+  if(basePosition.lat!==next.lat||basePosition.lon!==next.lon)actions.push({verb:'update',detail:'position : '+basePosition.lat+','+basePosition.lon+' → '+next.lat+','+next.lon});
  }
  if(!actions.length)throw Error('変更されたOSMタグがありません。');
  const width=actions.length===1?0:Math.max(...actions.map(a=>a.verb.length));
