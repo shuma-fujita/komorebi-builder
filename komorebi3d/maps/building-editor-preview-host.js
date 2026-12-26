@@ -3,6 +3,15 @@
 // the original map meshes. No animation dependencies.
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;
+// Temporary identities belong to this preview only; never serialize them to OSM.
+export function createPreviewIdentityResolver(){
+ const ids=new Map();
+ return (type,key)=>{
+  const identity=type+'/'+String(key);
+  if(!ids.has(identity))ids.set(identity,-(ids.size+1));
+  return ids.get(identity);
+ };
+}
 // The editor receives operations from its running host, never a second Registry.
 export function createBuildingEditorPreviewTools(world){
  if(!world)throw TypeError('Missing host World preview operations');
@@ -18,10 +27,11 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  if(![minX,maxX,minZ,maxZ,feature.height].every(Number.isFinite))return null;
  const tile=feature.previewTile;
  const coordinates=createMapCoordinates(tile);
+ const temporaryId=createPreviewIdentityResolver();
  // Supply nearby store nodes so the existing facade/tenant matching logic runs.
  let tenantNodes=(shops||[]).filter(s=>s.kind==='poi'&&s.osmType==='node'&&
   (s.draftNode?Array.isArray(s.draftPoint)&&s.draftPoint.every(Number.isFinite):Number.isFinite(s.x)&&Number.isFinite(s.z))).map(s=>({
-   type:'node',id:s.draftNode?-Number(String(s.osmId).split('/').at(-1)):s.osmId,version:s.osmVersion??null,
+   type:'node',id:s.draftNode?temporaryId('node',s.osmId):s.osmId,version:s.osmVersion??null,
    ...coordinates.osmAt(...(s.draftNode?s.draftPoint:[s.x,s.z])),
    tags:{...(s.tags||{})}
  }));
@@ -37,7 +47,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
    const base=byKey.get(entry.id),type=entry.t==='Way'?'way':'node';
    if(!Array.isArray(entry.p)||!entry.p.every(q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite))||!entry.p.length||type==='way'&&(!entry.closed||entry.p.length<3))continue;
    // Converted Nodes need a distinct temporary Way ID, not an existing Way's OSM ID.
-   const id=base&&base.type!==type?-(1000000000000+Number(base.id)):base?.id??-Number(String(entry.id).split('/').at(-1));
+   const id=base&&base.type===type?base.id:temporaryId(type,entry.id);
    if(!Number.isFinite(Number(id)))continue;
    const tags=base?{...(draft?.tags&&draft.osmType===base.type&&String(draft.osmId)===String(base.id)?draft.tags:base.tags)}:{...(draftShops.get(entry.id)?.tags||{}),...(entry.tags||{}),level:String(entry.l??'')};
    const pts=entry.p.map(q=>coordinates.osmAt(...q));
@@ -49,7 +59,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  // Match by original OSM ID, never by a copied development-server ID.
  let tenantLevelChanged=false;
  if(draft?.tags){
-  const target=tenantNodes.find(n=>draft.osmType==='node'&&String(n.id)===String(String(draft.osmId).startsWith('draft/')?-Number(String(draft.osmId).split('/').at(-1)):draft.osmId));
+  const target=tenantNodes.find(n=>draft.osmType==='node'&&String(n.id)===String(String(draft.osmId).startsWith('draft/')?temporaryId('node',draft.osmId):draft.osmId));
   if(target){
    tenantLevelChanged=String(target.tags.level??'')!==String(draft.tags.level??'');
    target.tags={...draft.tags};

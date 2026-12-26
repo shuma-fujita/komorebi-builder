@@ -179,3 +179,19 @@ assert(!/localStorage|sessionStorage/.test(logoEditor));
 assert.equal((logoEditor.match(/type='password'/g)||[]).length,1);
 assert(!/attachEmissionEditor|saveLogoEmission|emissionToken/.test(logoEditor));
 console.log('Single PAT field, AutoFill attributes and credential clearing PASS');
+
+// Preview-only numeric IDs must be stable within a render and never collide with official positive IDs.
+const previewSource=read('maps/building-editor-preview-host.js');
+const resolverSource=previewSource.slice(previewSource.indexOf('export function createPreviewIdentityResolver'),previewSource.indexOf('// The editor receives operations'));
+const {createPreviewIdentityResolver}=await import('data:text/javascript;base64,'+Buffer.from(resolverSource).toString('base64'));
+const previewId=createPreviewIdentityResolver();
+const aId=previewId('node','draft/123-A'),bId=previewId('node','draft/123-B');
+assert(Number.isSafeInteger(aId)&&aId<0);assert.notEqual(aId,bId);
+assert.equal(previewId('node','draft/123-A'),aId);
+assert.notEqual(previewId('way','draft/123-A'),aId);
+assert.notEqual(previewId('node','draft/456-A'),aId);
+assert(!previewSource.includes("-Number(String("));
+assert(previewSource.includes("temporaryId('node',s.osmId)"));
+assert(previewSource.includes("temporaryId(type,entry.id)"));
+assert(previewSource.includes("temporaryId('node',draft.osmId)"));
+console.log('Preview-only draft identity consistency PASS');
