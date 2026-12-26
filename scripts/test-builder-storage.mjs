@@ -248,7 +248,14 @@ console.log('Consecutive successful PUT persistence and newer source replacement
  assert.throws(()=>buildGuRecovery(recoveryOfficial,recoveryLegacy,[]));
  assert.throws(()=>buildGuRecovery({...recoveryOfficial,lat:undefined},recoveryLegacy,recoveryReceipts));
  assert.throws(()=>buildGuRecovery(recoveryOfficial,{...recoveryLegacy,changes:{}},recoveryReceipts));
- assert.throws(()=>buildGuRecovery({...recoveryOfficial,visible:false},recoveryLegacy,recoveryReceipts));
+ assert.throws(()=>buildGuRecovery({...recoveryOfficial,visible:false},recoveryLegacy,recoveryReceipts),/visible/);
+ const {visible:omittedVisible,...recoveryOfficialWithoutVisible}=recoveryOfficial;
+ const recoveredWithoutVisible=buildGuRecovery(recoveryOfficialWithoutVisible,recoveryLegacy,recoveryReceipts);
+ assert.equal(Object.hasOwn(recoveredWithoutVisible.confirmedSource,'visible'),false);
+ assert.deepEqual(recoveredWithoutVisible.position,recoveryRecord.position);
+ assert.throws(()=>buildGuRecovery({...recoveryOfficial,visible:'true'},recoveryLegacy,recoveryReceipts),/visible/);
+ assert.throws(()=>buildGuRecovery({...recoveryOfficial,changeset:1},recoveryLegacy,recoveryReceipts),/changeset/);
+ assert.throws(()=>buildGuRecovery({...recoveryOfficial,tags:{name:'GU'}},recoveryLegacy,recoveryReceipts),/タグ/);
  const recoveryStore=new Map();
  const recoveryStorage={getItem:k=>recoveryStore.get(k)??null,setItem:(k,v)=>recoveryStore.set(k,String(v)),removeItem:k=>recoveryStore.delete(k)};
  const recoverySaved=saveUnifiedOsmEdit(recoveryRecord,{storage:recoveryStorage});

@@ -21,7 +21,7 @@ import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './o
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-source-20261226';
-import {buildGuRecovery} from './temporary-gu-v3-recovery.js?v=gu-v3-rescue-20261226';
+import {buildGuRecovery} from './temporary-gu-v3-recovery.js?v=gu-v3-visible-20261226';
 import {saveUnifiedOsmEdit} from './osm-edit-storage.js?v=confirmed-source-20261226';
 import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=confirmed-reedit-20261226';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
