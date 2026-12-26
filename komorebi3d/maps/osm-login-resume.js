@@ -123,7 +123,7 @@ export function restoreOsmDraftNodeState(state,snapshot){
 export function captureOsmNodePositionResume(review){
  const {osm,basePosition,position}=review||{};
  const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
- if(osm?.type!=='node'||!/^[1-9]\\d*$/.test(String(osm.id))||!/^[1-9]\\d*$/.test(String(osm.version))||!valid(basePosition)||!valid(position)||basePosition.lat===position.lat&&basePosition.lon===position.lon)return null;
+ if(osm?.type!=='node'||!/^[1-9]\d*$/.test(String(osm.id))||!/^[1-9]\d*$/.test(String(osm.version))||!valid(basePosition)||!valid(position)||basePosition.lat===position.lat&&basePosition.lon===position.lon)return null;
  return {id:String(osm.id),version:String(osm.version),basePosition:{lat:basePosition.lat,lon:basePosition.lon},position:{lat:position.lat,lon:position.lon}};
 }
 export function restoreOsmNodePositionResume(snapshot,source){
