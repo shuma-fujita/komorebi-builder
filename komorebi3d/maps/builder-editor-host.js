@@ -44,6 +44,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
      else if(editing?.side===side){editing=null;connection.preview.close();}
      for(const key of ['A','B'])layer(key)?.setPreviewActive(Boolean(editing));
      onEditing?.(open,details,side);
+     if(open){for(const key of ['A','B']){if(records[key])records[key].identity=null;if(key!==side){connection.layers[key].detach();records[key]=null;}}}
     },
     onEditorPreviewGesture:value=>connection.preview.mergeGesture(value),
     onEditorDraftChange:value=>connection.preview.changeDraft(value),

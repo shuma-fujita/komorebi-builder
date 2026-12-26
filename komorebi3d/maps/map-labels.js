@@ -186,8 +186,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   if(!allowEditing()||!item.osmType||!item.osmId)return;
   if(!closeEditor())return;
   const newNode=item.draftNode===true;
+  const originalOsmSource=newNode?null:structuredClone(getProductionOsmSource?.(item)??restore?.originalOsmSource??null);
+  let sessionOsmSource=originalOsmSource;
   const resolveEditSource=()=>{
-   const raw=getProductionOsmSource?.(item)??restore?.originalOsmSource??null;
+   const raw=sessionOsmSource;
    if(newNode||mapSource!=='new')return raw;
    try{return resolveProductionEditSource(raw,readEditorOsmChange(item.osmType,String(item.osmId)),item.osmType,item.osmId);}
    catch(error){console.warn('OSM確定情報の読み取り失敗',error);return null;}
@@ -363,6 +365,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     productionSent=true;
     confirmedChangesetId=result.changesetId;
     if(newNode)item.createAttempt={...item.createAttempt,changesetId:result.changesetId,officialId:result.id};
+    if(!newNode)sessionOsmSource=result.confirmedSource??sessionOsmSource;
     productionVersion=result.version;
     baseTags={...result.tags};productionDraft={...baseTags};
     productionReviewNotice.textContent='本番OSMへ登録しました。';
@@ -1082,6 +1085,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function restoreEditor(snapshot){
   if(editor||!snapshot||!['node','way','relation'].includes(snapshot.osmType)||
    snapshot.mapSource!==mapSource)return false;
+  if(isOsmEditorPreviewSource(snapshot.preview,snapshot.ownerKey))setBuildingFeatures([snapshot.preview.building]);
   const id=String(snapshot.osmId??'');
   const draft=snapshot.kind==='poi'&&snapshot.osmType==='node'&&
    snapshot.item?.draftNode===true&&snapshot.item.osmType==='node'&&
