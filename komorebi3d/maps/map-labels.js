@@ -22,7 +22,7 @@ import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-int
 import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=unified-drafts';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=draft-storage-20261220';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=osm-persistent-login-20261219';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=local-osm-review-20261225';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=optional-visible-20261226';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.

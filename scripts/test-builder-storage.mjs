@@ -127,3 +127,39 @@ syncPendingTagRows({children:[row]},{entry:{osmVersion:null,changes:{level:'0'}}
 syncPendingTagRows({children:[row]},{entry:{osmVersion:14,changes:{level:'0'}}});assert.equal(note.textContent,PENDING_GEOFABRIK_LABEL);
 syncPendingTagRows({children:[row]},{entry:null});assert.equal(note,null);
 console.log('OSM pending labels and tag diff PASS');
+
+// Exercise actual preview/serialization with a minimal in-memory DOM, no OSM network.
+const {readOsmUpdatePreview}=await import('../komorebi3d/maps/osm-production-write.js?v=optional-visible-20261226');
+class PreviewElement {
+ constructor(tagName){this.tagName=tagName;this.attrs=new Map();this.children=[];}
+ setAttribute(k,v){this.attrs.set(k,String(v));}
+ getAttribute(k){return this.attrs.get(k)??null;}
+ get attributes(){return [...this.attrs].map(([name,value])=>({name,value}));}
+ get firstElementChild(){return this.children[0]??null;}
+ appendChild(e){this.children.push(e);return e;}
+}
+const previewDoc=()=>({documentElement:new PreviewElement('osm'),createElement:n=>new PreviewElement(n),importNode(e){const copy=new PreviewElement(e.tagName);for(const [k,v] of e.attrs)copy.setAttribute(k,v);return copy;}});
+globalThis.document={createElement:n=>new PreviewElement(n),implementation:{createDocument:previewDoc}};
+const serialize=e=>'<'+e.tagName+[...e.attrs].map(([k,v])=>' '+k+'="'+v+'"').join('')+'>'+e.children.map(serialize).join('')+'</'+e.tagName+'>';
+globalThis.XMLSerializer=class{serializeToString(d){return serialize(d.documentElement);}};
+const rawNode={type:'node',id:821386703,version:13,lat:35.78,lon:139.90,tags:{shop:'convenience'}};
+const nodeReview={osm:{type:'node',id:'821386703',version:13},originalTags:rawNode.tags,changes:{level:'0'},tags:{...rawNode.tags,level:'0'}};
+const nodePreview=readOsmUpdatePreview(nodeReview,rawNode);
+assert.equal(nodePreview.payload.osm.node.version,13);
+assert.equal(Object.hasOwn(nodePreview.payload.osm.node,'visible'),false);
+assert.match(nodePreview.xml,/<tag k="level" v="0">/);
+assert.equal(readOsmUpdatePreview(nodeReview,{...rawNode,visible:true}).payload.osm.node.visible,true);
+assert.throws(()=>readOsmUpdatePreview(nodeReview,{...rawNode,visible:false}),/削除済み/);
+assert.throws(()=>readOsmUpdatePreview(nodeReview,{...rawNode,visible:'true'}),/visible/);
+assert.throws(()=>readOsmUpdatePreview(nodeReview,{...rawNode,version:14}),/version/);
+assert.throws(()=>readOsmUpdatePreview(nodeReview,{...rawNode,lat:undefined}),/座標/);
+for(const type of ['way','relation']){
+ const src={type,id:123,version:2,tags:{name:'old'}};
+ const rev={osm:{type,id:'123',version:2},originalTags:src.tags,changes:{name:'new'},tags:{name:'new'}};
+ assert.throws(()=>readOsmUpdatePreview(rev,src),/構成node|member/);
+ const valid=type==='way'?{...src,nodes:[1,2]}:{...src,members:[{type:'node',ref:1,role:''}]};
+ const result=readOsmUpdatePreview(rev,valid);
+ assert.equal(Object.hasOwn(result.payload.osm[type],'visible'),false);
+ assert.equal(result.payload.osm[type][type==='way'?'nd':'member'].length,type==='way'?2:1);
+}
+console.log('Optional visible / deleted element / source metadata regression PASS');

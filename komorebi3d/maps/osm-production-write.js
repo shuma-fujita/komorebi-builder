@@ -31,10 +31,14 @@ function reviewedChanges(review){
 // Build a faithful update from original map metadata; never request the OSM API.
 function sourceElement(osm,source){
  if(!source||source.type!==osm.type||String(source.id)!==osm.id||
-    String(source.version)!==osm.version||typeof source.visible!=='boolean')
+    String(source.version)!==osm.version)
   throw failure('review_required','地図の元OSM情報またはversionがありません。地図の更新が必要です。');
+ // Current extracts may omit visible; an explicit deletion is never editable.
+ if(source.visible===false)throw failure('review_required','削除済みのOSM要素は編集できません。');
+ if(source.visible!==undefined&&source.visible!==true)throw failure('review_required','元OSM要素のvisibleが不正です。');
  const original=copyTags(source.tags),element=document.createElement(osm.type);
- element.setAttribute('id',osm.id);element.setAttribute('visible',String(source.visible));
+ element.setAttribute('id',osm.id);
+ if(source.visible===true)element.setAttribute('visible','true');
  if(osm.type==='node'){
   if(!Number.isFinite(source.lat)||!Number.isFinite(source.lon)||Math.abs(source.lat)>90||Math.abs(source.lon)>180)
    throw failure('review_required','元nodeの座標がありません。');
