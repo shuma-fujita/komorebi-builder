@@ -1,12 +1,12 @@
 // Builder owns the editor's persistent writes and manual release.
-import {readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges,normalizeNodePosition,sameNodePosition} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  const version=Number(value?.version);
  if(!Number.isSafeInteger(version)||version<1)throw Error('OSM versionが不正です。');
  if(!value?.baseTags||typeof value.baseTags!=='object'||Array.isArray(value.baseTags))
   throw Error('本番OSM送信前のタグ一覧がありません。');
  const result=saveEditorOsmChange({type:value.type,id:value.id,osmVersion:version,
-  changes:value.changes,baseTags:value.baseTags,...(value.confirmedSource?{confirmedSource:value.confirmedSource}:{})},{onWarning});
+  changes:value.changes,baseTags:value.baseTags,...(value.position?{position:value.position,basePosition:value.basePosition}:{}),...(value.confirmedSource?{confirmedSource:value.confirmedSource}:{})},{onWarning});
  // Keep the existing post-API-success callback contract; the on-disk record
  // contains only osmVersion, while the scene patcher expects entry.version.
  return {...result,entry:{...result.entry,version:result.entry.osmVersion}};
@@ -24,13 +24,39 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
    Object.keys(priorTags).length===Object.keys(value.baseTags).length&&
    Object.entries(priorTags).every(([k,v])=>Object.hasOwn(value.baseTags,k)&&value.baseTags[k]===v));
   const operation=previous?.operation??value.operation??'modify';
-  const position=operation==='create'&&value.confirmedSource?.type==='node'?
-   {lat:value.confirmedSource.lat,lon:value.confirmedSource.lon}:value.position??(operation==='create'?previous?.position:undefined);
+  const {position:requested,basePosition:requestedBase,...rest}=value;
+  let position,basePosition;
+  if(operation==='create'){
+   position=value.confirmedSource?.type==='node'?normalizeNodePosition(value.confirmedSource):requested??previous?.position;
+  }else if(requested!==undefined||requestedBase!==undefined){
+   if(value.type!=='node')throw Error('Only nodes may have a position change');
+   position=normalizeNodePosition(requested);basePosition=normalizeNodePosition(requestedBase);
+   if(carry&&previous.position){
+    if(!sameNodePosition(previous.position,basePosition))throw Error('Confirmed node baseline position mismatch');
+    basePosition=previous.basePosition;
+   }
+  }else if(carry&&previous.position){
+   if(!sameNodePosition(previous.position,value.confirmedSource))throw Error('Confirmed node position missing or changed');
+   position=previous.position;basePosition=previous.basePosition;
+  }
+  // Recompute the cumulative tag diff rather than retaining reverted changes.
+  const baseTags=carry?previous.baseTags:value.baseTags;
+  const finalTags=applyOsmTagChanges(value.baseTags,value.changes);
+  const changes=Object.create(null);
+  for(const k of new Set([...Object.keys(baseTags||{}),...Object.keys(finalTags)]))
+   if(baseTags?.[k]!==finalTags[k])changes[k]=Object.hasOwn(finalTags,k)?finalTags[k]:null;
+  // Keep a confirmed version marker even after all accumulated edits were reverted.
+  // World currently requires a nonempty delta, so retain the explicit latest PUT
+  // delta with its own baseline when the cumulative delta is empty.
+  let storedBaseTags=baseTags,storedChanges=changes;
+  if(operation==='modify'&&!Object.keys(changes).length&&(!position||sameNodePosition(position,basePosition))&&carry){
+   storedBaseTags=value.baseTags;storedChanges=value.changes;
+   if(requested){position=requested;basePosition=requestedBase;}
+  }
   const entry=writeOsmChange({
-   ...value,operation,
-   ...(position?{position}:{}),
-   changes:{...(carry?previous.changes:{}),...value.changes},
-   baseTags:carry?previous.baseTags:value.baseTags
+   ...rest,operation,
+   ...(position?{position,...(operation==='modify'?{basePosition}:{})}:{}),
+   changes:storedChanges,baseTags:storedBaseTags
   },storage);
   return {entry,key:osmChangeStorageKey(entry.type,entry.id),persisted:true};
  }

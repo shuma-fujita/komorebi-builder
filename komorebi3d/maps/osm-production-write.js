@@ -123,7 +123,7 @@ export function validateReviewedOsmUpdate(review){
 export async function sendOsmProductionTags(review,source=''){
  // Keep actual coordinate PUT disabled until confirmed persistence and OAuth resume are connected.
  if(review?.position||review?.updateSnapshot?.position)throw failure('review_required','座標変更の本番送信はまだ利用できません。');
- const {osm,changes,baseTags,submittedTags,prepared,document,element}=validateReviewedOsmUpdate(review);
+ const {osm,changes,baseTags,submittedTags,prepared,document,element,position,basePosition}=validateReviewedOsmUpdate(review);
  const key=osm.type+'/'+osm.id;
  let token;
  try{token=readOsmProductionToken();}catch(_){throw failure('auth_required','本番OSMでOAuth認証してください。');}
@@ -139,7 +139,7 @@ export async function sendOsmProductionTags(review,source=''){
    return {changesetId,newVersion,elementUrl:OSM_PRODUCTION.origin+'/'+key};
   });
   return {...result,type:osm.type,id:osm.id,version:result.newVersion,changes,
-  baseTags,tags:submittedTags,confirmedSource:confirmedUpdateSource(element,osm,result.newVersion,submittedTags),closeWarning};
+  baseTags,tags:submittedTags,...(position?{position,basePosition}:{}),confirmedSource:confirmedUpdateSource(element,osm,result.newVersion,submittedTags),closeWarning};
  }catch(error){
   const status=error.status;
   if(status===401){forgetOsmProductionToken(token);throw failure('auth_required','本番OSMの認証が切れました。再認証してください。',{status});}

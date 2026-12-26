@@ -301,3 +301,23 @@ assert.deepEqual({...readEditorOsmChange('node',localMove.osm.id).changes},{});
 releaseOsmReviewStorageCheck(localMove);
 assert.equal(readEditorOsmChange('node',localMove.osm.id),null);
 console.log('Position-only v3 save and release PASS');
+
+// Confirmed position changes survive subsequent tag-only and coordinate-only PUTs.
+const movedId='993',originalPoint={lat:35.78,lon:139.9},firstPoint={lat:35.7801,lon:139.9002},secondPoint={lat:35.7802,lon:139.9003};
+const originalMoveTags={name:'Shop'};
+const confirmMove=(version,baseTags,changes,point,basePosition)=>recordConfirmedOsmTagChanges({type:'node',id:movedId,version,baseTags,changes,...(basePosition?{position:point,basePosition}:{}),confirmedSource:{type:'node',id:movedId,version,...point,tags:{...baseTags,...changes}}});
+confirmMove(4,originalMoveTags,{},firstPoint,originalPoint);
+let storedMove=readOsmChange('node',movedId);
+assert.deepEqual(storedMove.basePosition,originalPoint);assert.deepEqual(storedMove.position,firstPoint);
+confirmMove(5,originalMoveTags,{shop:'clothes'},firstPoint);
+storedMove=readOsmChange('node',movedId);
+assert.deepEqual(storedMove.basePosition,originalPoint);assert.deepEqual(storedMove.position,firstPoint);assert.equal(storedMove.changes.shop,'clothes');
+confirmMove(6,{...originalMoveTags,shop:'clothes'},{},secondPoint,firstPoint);
+storedMove=readOsmChange('node',movedId);
+assert.deepEqual(storedMove.basePosition,originalPoint);assert.deepEqual(storedMove.position,secondPoint);assert.equal(storedMove.osmVersion,6);
+assert.throws(()=>confirmMove(7,{...originalMoveTags,shop:'clothes'},{},firstPoint,originalPoint),/baseline position mismatch/);
+assert.equal(readOsmChange('node',movedId).osmVersion,6);
+confirmMove(7,{...originalMoveTags,shop:'clothes'},{},originalPoint,secondPoint);
+assert.deepEqual(readOsmChange('node',movedId).position,originalPoint);
+assert.equal(readOsmChange('node',movedId).changes.shop,'clothes');
+console.log('Confirmed cumulative node position and consecutive tag updates PASS');
