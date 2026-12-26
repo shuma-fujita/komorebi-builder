@@ -1,12 +1,11 @@
 // Shared localStorage smoke-check controls; test and confirmed OSM edits
 // now use the SAME key, release function and tag-change storage module.
 // osmVersion=null is an unsent local review; this module does not send to OSM.
-import {osmTagChangeStorageKey,getSavedOsmTagChange,getAllSavedOsmTagChanges,
- applySavedOsmTagChangesToMap}
+import {osmChangeStorageKey,listOsmChanges}
  from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
-const reviewKey=review=>osmTagChangeStorageKey(review?.osm?.type,review?.osm?.id);
+const reviewKey=review=>osmChangeStorageKey(review?.osm?.type,review?.osm?.id);
 function testPayload(review){
  const key=reviewKey(review);
  const previous=getOsmReviewStorageCheck(review.osm.type,review.osm.id);
@@ -29,11 +28,8 @@ export function getOsmReviewStorageCheck(type,id){
  return readEditorOsmChange(type,id);
 }
 export function getAllOsmReviewStorageChecks({onWarning}={}){
- return getAllSavedOsmTagChanges({onWarning});
+ return listOsmChanges({onWarning});
 }
-// Compatibility for older callers. Loader now applies the single shared
-// overlay itself, not a second separate test overlay.
-export const applyOsmReviewStorageChecksToMap=applySavedOsmTagChangesToMap;
 export function saveOsmReviewStorageCheck(review){
  const {record,key}=testPayload(review);
  const result=saveEditorOsmChange(record);

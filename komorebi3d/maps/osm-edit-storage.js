@@ -1,31 +1,5 @@
 // Builder owns the editor's persistent writes and manual release.
-import {normalizeOsmTagChangeRecord,osmTagChangeStorageKey,getSavedOsmTagChange,readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-export function saveStoredOsmTagChange(value,{onWarning}={}){
- const incoming=normalizeOsmTagChangeRecord(value);
- const key=osmTagChangeStorageKey(incoming.type,incoming.id);
- const previous=getSavedOsmTagChange(incoming.type,incoming.id,{onWarning});
- if(incoming.osmVersion===null&&previous?.osmVersion!==null&&previous?.osmVersion!==undefined)
-  throw Error('同じOSM要素に本番送信済みの反映待ち記録があります。動作確認で上書きできません。');
- if(incoming.osmVersion!==null&&previous?.osmVersion!==null&&previous?.osmVersion!==undefined&&
-  incoming.osmVersion<previous.osmVersion)
-  throw Error('新しい差分より古いOSM versionは登録できません。');
- const previousConfirmed=previous?.osmVersion!==null&&previous?.osmVersion!==undefined;
- const record=normalizeOsmTagChangeRecord(incoming.osmVersion!==null?{
-  ...incoming,
-  changes:{...(previousConfirmed?previous.changes:{}),...incoming.changes},
-  baseTags:previousConfirmed&&previous.baseTags!==null?previous.baseTags:incoming.baseTags
- }:incoming);
- const payload=JSON.stringify(record);
- localStorage.setItem(key,payload);
- if(localStorage.getItem(key)!==payload)throw Error('保存内容の確認に失敗しました。');
- return {entry:record,key,persisted:true};
-}
-export function releaseStoredOsmTagChange(type,id){
- const key=osmTagChangeStorageKey(type,id);
- localStorage.removeItem(key);
- if(localStorage.getItem(key)!==null)throw Error('保存データを開放できません: '+key);
- return {key,removedKeys:[key]};
-}
+import {readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  const version=Number(value?.version);
  if(!Number.isSafeInteger(version)||version<1)throw Error('OSM versionが不正です。');
@@ -38,8 +12,7 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  return {...result,entry:{...result.entry,version:result.entry.osmVersion}};
 }
 
- // Unified storage adapter. Existing v2 callers remain unchanged until the
- // editor and overlay bridge can switch together.
+ // Unified v3 storage adapter.
  export function saveUnifiedOsmEdit(value,{storage=globalThis.localStorage}={}){
   const previous=readOsmChange(value.type,value.id,storage);
   const confirmed=previous?.osmVersion!=null;
@@ -93,17 +66,16 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
   return {key,removedKeys:[key]};
  }
 
- // Existing legacy records retain their original lifecycle until absorbed.
+ // All editor reads and writes use v3 only.
  export function readEditorOsmChange(type,id){
-  return readOsmChange(type,id)||getSavedOsmTagChange(type,id);
+  return readOsmChange(type,id);
  }
  export function saveEditorOsmChange(value){
-  if(!readOsmChange(value.type,value.id)&&getSavedOsmTagChange(value.type,value.id))return saveStoredOsmTagChange(value);
   return saveUnifiedOsmEdit(value);
  }
  export function releaseEditorOsmChange(type,id){
   const entry=readOsmChange(type,id);
-  if(!entry)return releaseStoredOsmTagChange(type,id);
+  if(!entry)throw Error('開放対象のOSM変更がありません。');
   if(entry.operation==='create'||entry.createAttempt||entry.osmVersion!==null)throw Error('本番登録済みまたは登録結果未確認の記録は開放できません。');
   const key=osmChangeStorageKey(type,id);
   localStorage.removeItem(key);

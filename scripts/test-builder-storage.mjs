@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {restoreBuilderSettings,saveBuilderSettings} from '../komorebi3d/builder-settings.js?v=unified-test-settings-20261210';
-import {getSavedOsmTagChange,applySavedOsmTagChangesToMap,reconcilePendingOsmTagChanges,readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {recordConfirmedOsmTagChanges,saveStoredOsmTagChange,releaseStoredOsmTagChange,saveEditorOsmChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
+import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@9e6046e39dc4defa8d6d45f4901e01d7e29fec4b/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {recordConfirmedOsmTagChanges,readEditorOsmChange,releaseEditorOsmChange,saveEditorOsmChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};
@@ -14,31 +14,30 @@ localStorage.setItem('komorebi3d-render-mode-dev','compare');assert.equal(restor
 localStorage.removeItem('komorebi-builder-test-settings-v1');assert.deepEqual(restoreBuilderSettings(defaults),defaults);
 assert.equal(localStorage.getItem('komorebi3d-render-mode-dev'),'compare');
 const record=recordConfirmedOsmTagChanges({type:'way',id:'123',version:7,changes:{name:'new'},baseTags:{name:'old'}});
-assert(record.persisted);assert.equal(readOsmChange('way','123').osmVersion,7);assert.equal(getSavedOsmTagChange('way','123'),null);
+assert(record.persisted);assert.equal(readOsmChange('way','123').osmVersion,7);assert.equal(localStorage.getItem('komorebi3d:osm-tag-changes:v2:way/123'),null);
 assert.throws(()=>saveEditorOsmChange({type:'way',id:'123',osmVersion:null,changes:{name:'draft'},baseTags:{name:'old'}}));
 const v3plan=planOsmChanges([{type:'way',id:123,version:6,tags:{name:'old'}}],[readOsmChange('way','123')],{source:'new',containsPosition:()=>false});
 assert.equal(v3plan.elements[0].tags.name,'new');
 const absorbed=planOsmChanges([{type:'way',id:123,version:7,tags:{name:'new'}}],[readOsmChange('way','123')],{source:'new',containsPosition:()=>false});
 assert.deepEqual(absorbed.absorbed,[record.key]);
-// Simulate World releasing an absorbed record before testing legacy compatibility.
+// Legacy keys do not participate in editor reads or writes.
 localStorage.removeItem(record.key);
-saveStoredOsmTagChange({type:'way',id:'123',osmVersion:7,changes:{name:'new'},baseTags:{name:'old'}});
-assert.throws(()=>saveStoredOsmTagChange({type:'way',id:'123',osmVersion:null,changes:{name:'draft'},baseTags:{name:'old'}}));
-const map={elements:[{type:'way',id:123,version:6,tags:{name:'old'}}]};
-assert.equal(applySavedOsmTagChangesToMap(map,{source:'new'}),1);assert.equal(map.elements[0].tags.name,'new');
-assert.equal(map.reviewStorageOriginalTags.get('way/123').name,'old');
-const next={elements:[{type:'way',id:123,version:7,tags:{name:'new'}}]};
-assert.equal(reconcilePendingOsmTagChanges(next,{source:'new'}),1);assert.equal(getSavedOsmTagChange('way','123'),null);
-saveStoredOsmTagChange({type:'way',id:'123',osmVersion:null,changes:{name:'draft'},baseTags:{name:'new'}});
-assert.equal(getSavedOsmTagChange('way','123').changes.name,'draft');
-releaseStoredOsmTagChange('way','123');assert.equal(getSavedOsmTagChange('way','123'),null);
-saveStoredOsmTagChange({type:'way',id:'123',osmVersion:null,changes:{name:'again'},baseTags:{name:'new'}});
-assert.equal(getSavedOsmTagChange('way','123').changes.name,'again');
+const oldKey='komorebi3d:osm-tag-changes:v2:way/123';
+const oldValue=JSON.stringify({type:'way',id:'123',osmVersion:7,changes:{name:'legacy'},baseTags:{name:'old'}});
+localStorage.setItem(oldKey,oldValue);
+assert.equal(readEditorOsmChange('way','123'),null);
+saveEditorOsmChange({type:'way',id:'123',osmVersion:null,changes:{name:'draft'},baseTags:{name:'new'}});
+assert.equal(readEditorOsmChange('way','123').changes.name,'draft');
+assert.equal(localStorage.getItem(oldKey),oldValue);
+releaseEditorOsmChange('way','123');
+assert.equal(readEditorOsmChange('way','123'),null);
+assert.equal(localStorage.getItem(oldKey),oldValue);
+localStorage.removeItem(oldKey);
 // A failed confirmed write must not create an in-memory overlay.
 const setItem=localStorage.setItem;
 localStorage.setItem=()=>{throw Error('quota');};
 assert.throws(()=>recordConfirmedOsmTagChanges({type:'node',id:'456',version:2,changes:{name:'new'},baseTags:{name:'old'}}),/quota/);
-assert.equal(getSavedOsmTagChange('node','456'),null);assert.equal(readOsmChange('node','456'),null);
+assert.equal(readOsmChange('node','456'),null);
 localStorage.setItem=setItem;
 const b=readFileSync('komorebi3d/builder.js','utf8');
 assert(b.includes('const editorConnection=mountEditor({'));const plugin=readFileSync('komorebi3d/editor-plugin-host.js','utf8');assert(plugin.includes('onConfirmedOsmTagSave:value=>'));assert(plugin.includes('onReviewStorageChange:change=>'));assert(b.includes('komorebi:local-storage-deleted'));assert(b.includes('saveBuilderSettings(state)'));
@@ -109,7 +108,7 @@ assert.equal(modified.entry.operation,'create');
 assert.deepEqual(modified.entry.position,position);
 assert.equal(modified.entry.changes.level,'4');
 assert.throws(()=>saveUnifiedOsmEdit({type:'node',id:'98765',osmVersion:null,changes:{name:'Draft'},baseTags:{}}));
-assert.equal(getSavedOsmTagChange('node','98765'),null);
+assert.equal(localStorage.getItem('komorebi3d:osm-tag-changes:v2:node/98765'),null);
 console.log('Builder unified storage adapter PASS');
 
 // Saved status and tag-diff regressions: unsent is never confirmed.

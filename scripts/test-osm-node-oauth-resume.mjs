@@ -73,7 +73,8 @@ assert.deepEqual(osmSuccessPageLinks('old',created),{elementUrl:null,changesetUr
 assert.equal(osmSuccessPageLinks('production',{osmType:'way',osmId:'678'},'456').changesetUrl,'https://www.openstreetmap.org/changeset/456');
 assert.equal(osmElementPageUrl('production',{type:'node',id:'draft/7'}),null);
 // Builder persists the official identity; World owns display records.
-assert.match(labels,/writeDrafts\(key,readDrafts\(key\)\.map\(d=>d\.osmId===id\?\{\.\.\.d,createAttempt:\{changesetId:result\.changesetId,officialId:result\.id\}\}:d\)\)/);
+assert.match(labels,/finishUnifiedNodeSend\(item\.osmId,result\.id,result\.version\)/);
+assert.doesNotMatch(labels,/writeDrafts|readDrafts|usesUnifiedDraft/);
 assert.doesNotMatch(labels,/state\.confirmed/);
 assert.match(labels,/if\(newNode\)item.createAttempt=\{\.\.\.item.createAttempt,changesetId:result.changesetId,officialId:result.id\}/);
 assert.match(labels,/const ENABLE_NODE_CREATE_SEND=true;/);

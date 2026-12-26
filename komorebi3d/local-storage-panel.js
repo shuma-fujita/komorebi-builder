@@ -1,6 +1,5 @@
 // Same-origin localStorage inventory for the fifth Komorebi panel.
 // No migration, bulk deletion, OSM API calls, or silent key removal.
-import {releaseStoredOsmTagChange} from './maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const DRAFT_PREFIX='komorebi:floor-node-drafts:v1:';
 const PREFIX='komorebi3d:osm-tag-changes:v2:';
 const V3_PREFIX='komorebi3d:osm-changes:v3:';
@@ -62,7 +61,7 @@ function canReleaseLegacyCreation(record,storage){
   return Object.keys(tags).length===Object.keys(source.tags).length&&Object.entries(tags).every(([k,v])=>typeof v==='string'&&Object.hasOwn(source.tags,k)&&source.tags[k]===v);
  }catch{return false;}
 }
-export function deleteLocalStorageKey(key,expectedValue,storage=localStorage,{release=releaseStoredOsmTagChange}={}){
+export function deleteLocalStorageKey(key,expectedValue,storage=localStorage){
  if(typeof key!=='string'||!key)throw Error('削除対象キーがありません。');
  const existing=storage.getItem(key);
  if(existing===null)throw Error('このキーは既に削除されています。');
@@ -79,8 +78,7 @@ export function deleteLocalStorageKey(key,expectedValue,storage=localStorage,{re
  }
  const suffix=key.startsWith(PREFIX)?key.slice(PREFIX.length):null;
  const match=suffix?.match(RE_SHARED);
- if(match&&storage===localStorage)release(match[1],match[2]);
- else storage.removeItem(key);
+ storage.removeItem(key);
  if(storage.getItem(key)!==null)throw Error('削除を確認できませんでした。');
  return {key,osm:match?{type:match[1],id:match[2]}:null};
 }
