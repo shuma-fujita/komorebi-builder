@@ -2,7 +2,7 @@
 // now use the SAME key, release function and tag-change storage module.
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmChangeStorageKey,listOsmChanges}
- from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@82026096d8132cb7b8732f7e1b12c34a5b7b92c9/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+ from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@2b0730d7fc5482a38b1b93b0e7d391bdc55243b5/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=persistent-storage-only-20261219';
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 const reviewKey=review=>osmChangeStorageKey(review?.osm?.type,review?.osm?.id);
