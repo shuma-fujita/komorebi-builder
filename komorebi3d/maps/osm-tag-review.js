@@ -2,9 +2,15 @@
 // Never performs HTTP requests, writes to OSM, persists to storage, or claims a save.
 const own=(value,key)=>Object.prototype.hasOwnProperty.call(value,key);
 
+export function diffOsmTags(originalTags={},draftTags={}){
+ const changes=Object.create(null);
+ for(const key of new Set([...Object.keys(originalTags),...Object.keys(draftTags)])){
+  if(own(originalTags,key)!==own(draftTags,key)||originalTags[key]!==draftTags[key])changes[key]=own(draftTags,key)?draftTags[key]:null;
+ }
+ return changes;
+}
 export function hasOsmTagChanges(originalTags={},draftTags={}){
- return Object.keys(draftTags).some(key=>draftTags[key]!==originalTags[key])||
-  Object.keys(originalTags).some(key=>!own(draftTags,key));
+ return Object.keys(diffOsmTags(originalTags,draftTags)).length>0;
 }
 
 export function buildOsmTagReview({osm,originalTags={},rows}={}){
@@ -19,10 +25,7 @@ export function buildOsmTagReview({osm,originalTags={},rows}={}){
   if(/[\u0000-\u001f=]/.test(key))throw Error('タグ名に使用できない文字が含まれています');
   tags[key]=value;
  }
- const changes=Object.create(null);
- for(const key of new Set([...Object.keys(originalTags),...Object.keys(tags)])){
-  if(originalTags[key]!==tags[key])changes[key]=own(tags,key)?tags[key]:null;
- }
+ const changes=diffOsmTags(originalTags,tags);
  return {osm:{type:osm.type,id:String(osm.id),version:osm.version??null},tags,changes};
 }
 

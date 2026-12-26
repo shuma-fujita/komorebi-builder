@@ -1,10 +1,11 @@
+import {diffOsmTags} from './osm-tag-review.js?v=node-cleanup-20261227';
 // Shared localStorage smoke-check controls; test and confirmed OSM edits
 // now use the SAME key, release function and tag-change storage module.
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmChangeStorageKey,listOsmChanges}
  from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=node-put-20261227';
-const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
+import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=node-cleanup-20261227';
+const samePoint=(a,b)=>Boolean(a&&b&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)&&a.lat===b.lat&&a.lon===b.lon);
 const reviewKey=review=>osmChangeStorageKey(review?.osm?.type,review?.osm?.id);
 function testPayload(review){
  const key=reviewKey(review);
@@ -17,11 +18,9 @@ function testPayload(review){
  const baseTags=previous?.baseTags||review.originalTags||null;
  const tags=review.tags;
  if(!baseTags||!tags)throw Error('編集前後のタグ一覧がありません。');
- const changes={};
- for(const tag of new Set([...Object.keys(baseTags),...Object.keys(tags)]))
-  if(baseTags[tag]!==tags[tag])changes[tag]=own(tags,tag)?tags[tag]:null;
+ const changes=diffOsmTags(baseTags,tags);
  const position=review.position,basePosition=review.basePosition;
- if(position&&(!review.updateSnapshot?.position||review.updateSnapshot.position.lat!==position.lat||review.updateSnapshot.position.lon!==position.lon))throw Error('座標変更の確認をやり直してください。');
+ if((position||basePosition)&&(!samePoint(position,review.updateSnapshot?.position)||!samePoint(basePosition,review.updateSnapshot?.basePosition)||samePoint(position,basePosition)||(previous?.basePosition&&!samePoint(previous.basePosition,basePosition))))throw Error('座標変更の確認をやり直してください。');
  if(!Object.keys(changes).length&&!position)throw Error('保存する変更がありません。');
  return {key,record:{type:review.osm.type,id:String(review.osm.id),
   osmVersion:null,changes,baseTags,...(position?{position,basePosition}:{})}};

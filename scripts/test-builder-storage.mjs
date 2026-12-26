@@ -334,3 +334,10 @@ try{
  const count=calls.length;await assert.rejects(()=>sendOsmProductionTags({...validatedMove,position:{lat:35.79,lon:139.9}}),/座標/);assert.equal(calls.length,count);
 }finally{globalThis.fetch=previousFetch;localStorage.removeItem(productionEnv.tokenKey);}
 console.log('Mocked coordinate PUT, confirmed v3 and pre-network rejection PASS');
+
+const {diffOsmTags}=await import('../komorebi3d/maps/osm-tag-review.js');
+assert.deepEqual({...diffOsmTags({a:'old',b:'remove',c:'same'},{a:'new',c:'same',d:'add'})},{a:'new',b:null,d:'add'});
+assert.deepEqual({...diffOsmTags({name:'same'},{name:'same'})},{});
+assert.deepEqual({...diffOsmTags({},JSON.parse('{"__proto__":"tag"}'))},JSON.parse('{"__proto__":"tag"}'));
+assert.throws(()=>saveOsmReviewStorageCheck({...localMove,basePosition:{lat:35.79,lon:139.9}}),/座標/);
+console.log('Shared tag diff and local coordinate baseline rejection PASS');

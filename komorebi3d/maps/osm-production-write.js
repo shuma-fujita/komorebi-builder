@@ -1,3 +1,4 @@
+import {diffOsmTags} from './osm-tag-review.js?v=node-cleanup-20261227';
 // Production writer. Only reviewed changes are applied to the OSM element.
 import {OSM_PRODUCTION} from './osm-environments.js?v=osm-production-only-20261219';
 import {createOsmApi} from './osm-api.js?v=xml-review-20261225';
@@ -97,8 +98,7 @@ export function validateReviewedOsmUpdate(review){
   throw failure('review_required','送信内容を確認し直してください。');
  const baseTags=copyTags(snapshot.baseTags),submittedTags=copyTags(snapshot.tags);
  if(!same(baseTags,originalTags)||!same(submittedTags,tags))throw failure('review_required','確認済みタグと送信内容が一致しません。');
- const expected=Object.create(null);
- for(const k of new Set([...Object.keys(originalTags),...Object.keys(tags)]))if(originalTags[k]!==tags[k])expected[k]=own(tags,k)?tags[k]:null;
+ const expected=diffOsmTags(originalTags,tags);
  if(!same(expected,changes))throw failure('review_required','確認済みタグ差分が一致しません。');
  const point=review.position,basePoint=review.basePosition;
  const samePoint=(a,b)=>Boolean(a&&b&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)&&a.lat===b.lat&&a.lon===b.lon);

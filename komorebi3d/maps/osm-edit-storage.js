@@ -1,3 +1,4 @@
+import {diffOsmTags} from './osm-tag-review.js?v=node-cleanup-20261227';
 // Builder owns the editor's persistent writes and manual release.
 import {readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges,normalizeNodePosition,sameNodePosition} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
@@ -42,9 +43,7 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
   // Recompute the cumulative tag diff rather than retaining reverted changes.
   const baseTags=carry?previous.baseTags:value.baseTags;
   const finalTags=applyOsmTagChanges(value.baseTags,value.changes);
-  const changes=Object.create(null);
-  for(const k of new Set([...Object.keys(baseTags||{}),...Object.keys(finalTags)]))
-   if(baseTags?.[k]!==finalTags[k])changes[k]=Object.hasOwn(finalTags,k)?finalTags[k]:null;
+  const changes=diffOsmTags(baseTags||{},finalTags);
   // Keep a confirmed version marker even after all accumulated edits were reverted.
   // World currently requires a nonempty delta, so retain the explicit latest PUT
   // delta with its own baseline when the cumulative delta is empty.

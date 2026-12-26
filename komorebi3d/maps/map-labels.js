@@ -1,8 +1,8 @@
-import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-put-20261227';
+import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-cleanup-20261227';
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/map-coordinates.js';
 import {makeNodeCreatePayload,formatOsmReviewJson,normalizeReviewedNodePosition} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=node-put-20261227';
+import {mountFloorEditor} from './floor-editor.js?v=node-cleanup-20261227';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -14,18 +14,18 @@ import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-202
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
 import {listOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState,captureOsmNodePositionResume,restoreOsmNodePositionResume} from './osm-login-resume.js?v=node-put-20261227';
+import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState,captureOsmNodePositionResume,restoreOsmNodePositionResume} from './osm-login-resume.js?v=node-cleanup-20261227';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTrace?.(oauthLoginResume?'resume-found':'resume-missing');
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
-import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-put-20261227';
-import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=node-put-20261227';
-import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-put-20261227';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-put-20261227';
+import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-cleanup-20261227';
+import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=node-cleanup-20261227';
+import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-cleanup-20261227';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-cleanup-20261227';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
-import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-put-20261227';
+import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-cleanup-20261227';
 // New node submission requires authenticated production review and a one-time draft.
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
@@ -194,6 +194,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const editingSource=newNode?null:resolveEditSource();
   let resumedPosition=restore?.nodePosition??null;
   if(resumedPosition&&!restoreOsmNodePositionResume(resumedPosition,editingSource))resumedPosition={invalid:true};
+  function clearPositionDraft(){
+   resumedPosition=null;
+   draftBuildings.get(originalOwnerKey)?.nodeEdits?.delete('node/'+String(item.osmId));
+   delete item.floorPositionEdit;
+  }
   // Keep the verified baseline for this session, even if World absorbs the saved record.
   if(editingSource)sessionOsmSource=structuredClone(editingSource);
   let baseTags=newNode?{}:{...(editingSource?.tags??getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
@@ -387,7 +392,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      if(unifiedSaved)window.dispatchEvent(new CustomEvent('komorebi:local-storage-mutated'));
      if(!saved?.persisted)throw Error('端末保存に失敗しました。');
      else {
-      if(result.position){resumedPosition=null;draftBuildings.get(originalOwnerKey)?.nodeEdits?.delete('node/'+String(item.osmId));delete item.floorPositionEdit;}
+      if(result.position)clearPositionDraft();
       productionStatus.append(document.createTextNode('\nGeofabrik反映待ちデータを保存しました。'));
      }
     }catch(error){
@@ -584,7 +589,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    // Keep the opening comparison (A) and the camera gesture unchanged.
    if(activeSource==='production'){
     const tags=change.kind==='release'?change.review.originalTags:change.review.tags;
-    if(change.review.position){resumedPosition=null;const state=draftBuildings.get(originalOwnerKey);state?.nodeEdits?.delete('node/'+String(item.osmId));delete item.floorPositionEdit;}
+    if(change.review.position)clearPositionDraft();
     productionDraft={...tags};
     renderTags(productionDraft,true);
     add.hidden=true; // The review sheet is still open.
