@@ -98,7 +98,7 @@ console.log('Builder integrated editor connection checks PASS');
 const live=read('maps/map-live-osm-changes.js');
 for(const name of ['localContext','rebuildOne','removeOriginalTriangles','ownerBuildings','updatePoiLabel'])assert(!live.includes('function '+name+'('),name+' must remain World-owned');
 assert(b.includes('import {updateMapElement}'));
-assert(b.includes('updateMapElement(world,{type,id,version:next.version,tags:next.tags},createMeshGeometry)'));
+assert(b.includes('updateMapElement(world,{type,id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})},createMeshGeometry)'));
 assert(b.includes("if((request.source!=null&&activeSource!==request.source)||(request.tileId!=null&&activeTile!==request.tileId))"));
 assert(!read("maps/saved-overlay-bridge.js").includes("tileId:"));
 assert(b.includes('logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]})'));
