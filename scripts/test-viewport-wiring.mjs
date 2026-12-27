@@ -94,7 +94,8 @@ const {createBuildingEditorPreviewTools}=await import(asData(previewToolsCode.re
 for(const hostName of ['play','builder']){
  const id='registry:'+hostName+':horizontal';let built=0,applied=0,placed=0;
  const world={DEFAULT_STOREY_HEIGHT_M:3,estimateBuildingHeight:n=>n*3,validBuildingHeight:Number.isFinite,createMapCoordinates:()=>({osmAt:()=>({lat:35,lon:139})}),placeObjectPoint:(_,point)=>{placed++;return point;},buildMap(map){built++;assert.equal(map.elements[1].tags.name,'shop');return {displayBatches:[{meshes:[{positions:[0,2,0]}],buildingSlices:[],genericLogoCandidates:[{osmKey:'way/1',ids:[id]}]}],mapFeatures:[{type:'building',osmId:1,height:4}],texturedFaces:[]};},refreshRemoteLogoBuilding(preview,key,ids){applied++;assert.equal(key,'way/1');assert.deepEqual(ids,[id]);preview.genericReady.set(key,ids);return true;}};
- const tools=createBuildingEditorPreviewTools(world);
+ const {splitLevel}=await import(asData(readFileSync('.world-ci/komorebi3d/maps/osm-level-format.js','utf8')));
+ const tools=createBuildingEditorPreviewTools(world,splitLevel);
  const feature={osmType:'way',osmId:1,height:4,bounds:[0,4,0,4],previewTile:{},previewSource:{type:'way',id:1,tags:{building:'yes'}}};
  const shop={kind:'poi',osmType:'node',osmId:2,x:1,z:1,tags:{name:'shop'}};
  const preview=tools.createBuildingEditorPreview(feature,[shop],mesh=>mesh);

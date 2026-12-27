@@ -1,4 +1,3 @@
-import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
 // Isolated OSM-building view for the tenant editor.
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
@@ -14,10 +13,10 @@ export function createPreviewIdentityResolver(){
  };
 }
 // The editor receives operations from its running host, never a second Registry.
-export function createBuildingEditorPreviewTools(world){
+export function createBuildingEditorPreviewTools(world,splitLevel){
  if(!world)throw TypeError('Missing host World preview operations');
  const {placeObjectPoint,DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight,buildMap,refreshRemoteLogoBuilding,createMapCoordinates}=world;
- for(const fn of [placeObjectPoint,estimateBuildingHeight,validBuildingHeight,buildMap,refreshRemoteLogoBuilding,createMapCoordinates])if(typeof fn!=='function')throw TypeError('Missing host World preview operation');
+ for(const fn of [splitLevel,placeObjectPoint,estimateBuildingHeight,validBuildingHeight,buildMap,refreshRemoteLogoBuilding,createMapCoordinates])if(typeof fn!=='function')throw TypeError('Missing host World preview operation');
  if(!Number.isFinite(DEFAULT_STOREY_HEIGHT_M)||DEFAULT_STOREY_HEIGHT_M<=0)throw TypeError('Missing host World storey height');
 
 // Optional draft tags affect only this isolated preview, never OSM or the map.
