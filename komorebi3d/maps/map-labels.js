@@ -71,8 +71,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   pendingTenantKeys=keys;
  }
  refreshPendingTenants();
+ // A session-only position change is unsent even if a prior PUT is awaiting Geofabrik.
  const tenantIsPending=item=>mapSource==='new'&&
-  (pendingTenantKeys.get(item.osmType+'/'+item.osmId)||'');
+  (item.floorPositionEdit?pendingOsmLabel({osmVersion:null}):pendingTenantKeys.get(item.osmType+'/'+item.osmId)||'');
  function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)]:[];}
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  function saveUnifiedReview(item,value){
@@ -1039,7 +1040,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const signature=selectedKey+'|building:'+tenantIsPending(item)+'|'+
     shops.map(shop=>shop.osmType+':'+shop.osmId+':'+shop.name+':'+
      (shop.tags?.level??'')+':'+(shop.outsideFootprint?'outside':'inside')+':'+
-     tenantIsPending(shop)).join('|');
+     tenantIsPending(shop)+':'+JSON.stringify(shop.floorPositionEdit??null)).join('|');
    if(viewport.summary?.signature!==signature){
     viewport.summary?.el.remove();
     viewport.summary=createItem(item,widthLimit,heightLimit);
