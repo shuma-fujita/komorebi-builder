@@ -25,6 +25,10 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
    Object.keys(priorTags).length===Object.keys(value.baseTags).length&&
    Object.entries(priorTags).every(([k,v])=>Object.hasOwn(value.baseTags,k)&&value.baseTags[k]===v));
   const operation=previous?.operation??value.operation??'modify';
+  // A successful PUT is authoritative. Local history is only an optional
+  // baseline for cumulative differences, never a second approval of that PUT.
+  const exact=value.confirmedSource;
+  const accepted=exact&&value.osmVersion!==null;
   const {position:requested,basePosition:requestedBase,...rest}=value;
   let position,basePosition;
   if(operation==='create'){
@@ -33,23 +37,26 @@ export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
    if(value.type!=='node')throw Error('Only nodes may have a position change');
    position=normalizeNodePosition(requested);basePosition=normalizeNodePosition(requestedBase);
    if(carry&&previous.position){
-    if(!sameNodePosition(previous.position,basePosition))throw Error('Confirmed node baseline position mismatch');
-    basePosition=previous.basePosition;
+    if(accepted||sameNodePosition(previous.position,basePosition))basePosition=previous.basePosition;
+    else throw Error('Confirmed node baseline position mismatch');
    }
   }else if(carry&&previous.position){
-   if(!sameNodePosition(previous.position,value.confirmedSource))throw Error('Confirmed node position missing or changed');
-   position=previous.position;basePosition=previous.basePosition;
+   if(accepted){position=normalizeNodePosition(exact);basePosition=previous.basePosition;}
+   else {
+    if(!sameNodePosition(previous.position,value.confirmedSource))throw Error('Confirmed node position missing or changed');
+    position=previous.position;basePosition=previous.basePosition;
+   }
   }
   // Recompute the cumulative tag diff rather than retaining reverted changes.
   const baseTags=carry?previous.baseTags:value.baseTags;
-  const finalTags=applyOsmTagChanges(value.baseTags,value.changes);
+  const finalTags=accepted?exact.tags:applyOsmTagChanges(value.baseTags,value.changes);
   const changes=diffOsmTags(baseTags||{},finalTags);
   // Keep a confirmed version marker even after all accumulated edits were reverted.
   // World currently requires a nonempty delta, so retain the explicit latest PUT
   // delta with its own baseline when the cumulative delta is empty.
   let storedBaseTags=baseTags,storedChanges=changes;
   if(operation==='modify'&&!Object.keys(changes).length&&(!position||sameNodePosition(position,basePosition))&&carry){
-   storedBaseTags=value.baseTags;storedChanges=value.changes;
+   storedBaseTags=value.baseTags;storedChanges=accepted?diffOsmTags(storedBaseTags,finalTags):value.changes;
    if(requested){position=requested;basePosition=requestedBase;}
   }
   const entry=writeOsmChange({

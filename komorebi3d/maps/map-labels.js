@@ -21,9 +21,9 @@ if(new URLSearchParams(location.search).has('state'))globalThis.komorebiOAuthTra
 import {applyPendingTagVisualStyle,syncPendingTagRows,pendingOsmLabel} from './osm-pending-tag-visual.js?v=separate-send-state-20261226';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview,hasOsmReviewChanges,withNodePositionReview} from './osm-tag-review.js?v=node-cleanup-20261227';
-import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=node-cleanup-20261227';
+import {readEditorOsmChange,restoreUnifiedBuildingDrafts,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend,releaseUnifiedNodeDraft} from './osm-edit-storage.js?v=confirmed-save-20261227';
 import {resolveProductionEditSource} from './osm-confirmed-edit-source.js?v=node-cleanup-20261227';
-import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=node-cleanup-20261227';
+import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=confirmed-save-20261227';
 import {hasOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-trace-20261226';
 import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from './osm-production-write.js?v=node-cleanup-20261227';
 // New node submission requires authenticated production review and a one-time draft.

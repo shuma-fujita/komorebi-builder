@@ -315,9 +315,11 @@ assert.deepEqual(storedMove.basePosition,originalPoint);assert.deepEqual(storedM
 confirmMove(6,{...originalMoveTags,shop:'clothes'},{},secondPoint,firstPoint);
 storedMove=readOsmChange('node',movedId);
 assert.deepEqual(storedMove.basePosition,originalPoint);assert.deepEqual(storedMove.position,secondPoint);assert.equal(storedMove.osmVersion,6);
-assert.throws(()=>confirmMove(7,{...originalMoveTags,shop:'clothes'},{},firstPoint,originalPoint),/baseline position mismatch/);
-assert.equal(readOsmChange('node',movedId).osmVersion,6);
-confirmMove(7,{...originalMoveTags,shop:'clothes'},{},originalPoint,secondPoint);
+// An already accepted PUT must not be rejected by stale local coordinate history.
+confirmMove(7,{...originalMoveTags,shop:'clothes'},{},firstPoint,originalPoint);
+assert.equal(readOsmChange('node',movedId).osmVersion,7);
+assert.deepEqual(readOsmChange('node',movedId).position,firstPoint);
+confirmMove(8,{...originalMoveTags,shop:'clothes'},{},originalPoint,firstPoint);
 assert.deepEqual(readOsmChange('node',movedId).position,originalPoint);
 assert.equal(readOsmChange('node',movedId).changes.shop,'clothes');
 console.log('Confirmed cumulative node position and consecutive tag updates PASS');
@@ -342,3 +344,11 @@ assert.deepEqual({...diffOsmTags({name:'same'},{name:'same'})},{});
 assert.deepEqual({...diffOsmTags({},JSON.parse('{"__proto__":"tag"}'))},JSON.parse('{"__proto__":"tag"}'));
 assert.throws(()=>saveOsmReviewStorageCheck(localMove),/本番OSM送信済み/);
 console.log('Shared tag diff and local coordinate baseline rejection PASS');
+
+// Confirmed tags are taken from the exact submitted source, not a second local delta.
+const acceptedWay={type:'way',id:'79824366',version:8,tags:{name:'アトレ松戸','brand:wikidata':'Q11284027'},nodes:['1','2']};
+const acceptedResult=recordConfirmedOsmTagChanges({type:acceptedWay.type,id:acceptedWay.id,version:acceptedWay.version,baseTags:{name:'アトレ松戸'},changes:{},confirmedSource:acceptedWay});
+assert.equal(acceptedResult.key,'komorebi3d:osm-changes:v3:way/79824366');
+assert.equal(readOsmChange('way',acceptedWay.id).changes['brand:wikidata'],'Q11284027');
+assert.equal(readOsmChange('way',acceptedWay.id).confirmedSource.tags['brand:wikidata'],'Q11284027');
+console.log('Confirmed source authoritative v3 tag persistence PASS');

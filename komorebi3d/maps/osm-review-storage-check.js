@@ -4,7 +4,7 @@ import {diffOsmTags} from './osm-tag-review.js?v=node-cleanup-20261227';
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmChangeStorageKey,listOsmChanges}
  from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
-import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=node-cleanup-20261227';
+import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=confirmed-save-20261227';
 const samePoint=(a,b)=>Boolean(a&&b&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)&&a.lat===b.lat&&a.lon===b.lon);
 const reviewKey=review=>osmChangeStorageKey(review?.osm?.type,review?.osm?.id);
 function testPayload(review){
