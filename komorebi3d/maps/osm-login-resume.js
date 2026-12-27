@@ -109,7 +109,7 @@ export function restoreOsmDraftNodeState(state,snapshot){
  const item=existing||draft;
  if(existing)Object.assign(item,draft);
  else state.items.push(item);
- const floor={id:item.osmId,l:String(item.tags.level??''),t:'Node',
+ const floor={id:item.osmId,level:String(item.tags.level??''),t:'Node',
   p:[[...item.draftPoint]],closed:false,n:item.name,color:'#5398df'};
  const index=state.floor.findIndex(entry=>String(entry.id)===item.osmId);
  if(index>=0)state.floor[index]={...state.floor[index],...floor};

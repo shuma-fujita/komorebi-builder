@@ -1,9 +1,9 @@
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=node-cleanup-20261227';
-import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=tenant-position-state-20261227';
-import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=draft-tenant-layout-20261227';
+import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=osm-level-20261227';
+import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=osm-level-20261227';
 export {oauthLoginResume,osmProductionOAuthReturn};
-import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=preview-resume-20261226';
+import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=osm-level-20261227';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
 import {recordConfirmedOsmTagChanges} from './maps/osm-edit-storage.js?v=version-release-20261227';
 import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=version-release-20261227';

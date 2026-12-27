@@ -1,5 +1,6 @@
-import {createFloorHistory} from './floor-history.js?v=node-session-20261227';
-import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint} from './floor-node-regions.js?v=floor-label-center-20261219';
+import {splitLevel} from './floor-level.js?v=osm-level-20261227';
+import {createFloorHistory} from './floor-history.js?v=osm-level-20261227';
+import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint} from './floor-node-regions.js?v=osm-level-20261227';
 import {snapFloorPoint} from './floor-edge-snap.js?v=outline-first-20261219';
 // Shared floor plan editor; session-local geometry only.
 export function mountFloorEditor(root,{outline,sample,baseline=sample,levels:floorLevels,onExit=()=>{},onTab=()=>{},initialThree=false,embedded=false,sheetMode=false,buildTenantLayout=null,onDraftChange=()=>{},draftLabel=d=>d.n,allocateDraftId=null}){
@@ -12,7 +13,7 @@ let diagnostic=null,recording=false;
 let data=copy(sample),view='ALL',edit=null,active=null,next=Math.max(0,...sample.map(d=>/^draft\/(\d+)$/.test(String(d.id))?Number(String(d.id).split('/')[1]):0))+1,anchor=null,vertex=-1,three=initialThree,W=320,H=320,zoom=1,angle=0,pan=[0,0],guides=[];
 const history=createFloorHistory(baseline,sample),selections=new Map();
 const nodeRegions=createNodeRegionDisplay(buildTenantLayout);
-const current=()=>data.find(d=>d.id===active),visible=()=>data.filter(d=>view==='ALL'||(d.levels||[d.l]).includes(view)),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const current=()=>data.find(d=>d.id===active),visible=()=>data.filter(d=>view==='ALL'||splitLevel(d.level).includes(view)),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
 const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
 const bw=Math.max(1,Math.max(...xs)-Math.min(...xs)),bh=Math.max(1,Math.max(...ys)-Math.min(...ys));
@@ -31,7 +32,7 @@ path(outline,true);g.strokeStyle='#a4afa7';g.lineWidth=1.5;g.stroke();
 for(const d of visible()){let a=edit===view&&active===d.id;g.strokeStyle=d.color;g.fillStyle=d.color+'22';g.lineWidth=a?2:1.5;
 if(d.t==='Way'){path(d.p,d.closed);if(d.closed)g.fill();g.stroke()}
 if(a||d.t==='Node'||edit===view&&d.t==='Way'&&d.closed)d.p.forEach((p,i)=>{g.beginPath();g.arc(...screen(p),a&&i===vertex?6:4.5,0,Math.PI*2);g.fillStyle=a&&i===vertex&&(guides.length>0)?'#24ae70':d.color;g.fill();g.strokeStyle='#eee';g.stroke()});
-if(draftLabel(d)&&d.p.length){const anchor=view!=='ALL'&&d.t==='Way'&&d.closed?regionLabelPoint([d.p]):null;let p=anchor||d.p.reduce((a,b)=>[a[0]+b[0]/d.p.length,a[1]+b[1]/d.p.length],[0,0]),q=screen(p);g.save();g.font='12px system-ui';g.textAlign='center';g.fillStyle=d.color;if(anchor)g.textBaseline='middle';g.fillText(draftLabel(d),q[0],q[1]+(!anchor&&d.t==='Node'?16:0));if(view==='ALL')g.fillText('level='+d.l,q[0],q[1]+(d.t==='Node'?29:13));g.restore()}
+if(draftLabel(d)&&d.p.length){const anchor=view!=='ALL'&&d.t==='Way'&&d.closed?regionLabelPoint([d.p]):null;let p=anchor||d.p.reduce((a,b)=>[a[0]+b[0]/d.p.length,a[1]+b[1]/d.p.length],[0,0]),q=screen(p);g.save();g.font='12px system-ui';g.textAlign='center';g.fillStyle=d.color;if(anchor)g.textBaseline='middle';g.fillText(draftLabel(d),q[0],q[1]+(!anchor&&d.t==='Node'?16:0));if(view==='ALL')g.fillText('level='+d.level,q[0],q[1]+(d.t==='Node'?29:13));g.restore()}
 }
 // Draw guides above the blue edges, using the exact snapped line geometry.
 if(guides.length){g.save();g.strokeStyle='#24ae70';g.lineWidth=1.3;g.setLineDash([5,4]);const span=(W+H+Math.abs(pan[0])+Math.abs(pan[1]))/scale()+bw+bh;for(const {a,u} of guides){path([[a[0]-u[0]*span,a[1]-u[1]*span],[a[0]+u[0]*span,a[1]+u[1]*span]],false);g.stroke()}g.restore();const d=current();if(d&&vertex>=0&&d.p[vertex]){g.beginPath();g.arc(...screen(d.p[vertex]),6,0,Math.PI*2);g.fillStyle='#24ae70';g.fill();g.strokeStyle='#eee';g.stroke()}}
@@ -94,14 +95,14 @@ $('.map-controls').hidden=three;$('.map-compass').hidden=three;let allowed=!thre
 
 $('[data-hint]').textContent=three?'':view==='ALL'?'全level表示':allowed&&d?.t==='Way'&&!d.closed?'タップで頂点追加':'';
 $('[data-three]').classList.toggle('selected',three);$('[data-plan]').classList.toggle('selected',!three);draw()}
-function convertiblePolygon(){const d=current();if(view==='ALL'||d?.t!=='Node'||(d.levels||[d.l]).length!==1)return null;return regionWayPolygon(nodeRegions(outline,visible(),view).find(r=>r.key===String(d.id)))}
+function convertiblePolygon(){const d=current();if(view==='ALL'||d?.t!=='Node'||splitLevel(d.level).length!==1)return null;return regionWayPolygon(nodeRegions(outline,visible(),view).find(r=>r.key===String(d.id)))}
 function showMenu(rect,kind){
  const m=$('.popup'),bounds=$('.sheet').getBoundingClientRect(),r=root.getBoundingClientRect();
  // Overlay is a direct child of the editor root, not of the clipped canvas or scrolling tabs.
  for(const key of ['node','way'])$('[data-'+key+']').hidden=kind!=='new';
  for(const key of ['insert','delete'])$('[data-'+key+']').hidden=kind!=='vertex';
  $('[data-to-node]').hidden=kind!=='way';
- $('[data-to-node]').disabled=kind==='way'&&((current()?.levels||[current()?.l]).length!==1||typeof buildTenantLayout!=='function');
+ $('[data-to-node]').disabled=kind==='way'&&(splitLevel(current()?.level).length!==1||typeof buildTenantLayout!=='function');
  $('[data-convert]').hidden=kind!=='node';
  $('[data-convert]').disabled=kind==='node'&&!convertiblePolygon();
  $('[data-discard]').hidden=kind!=='floor';
@@ -130,7 +131,7 @@ function snap(p,exclude=-1,show=false){
  if(show)guides=hit.guides;
  return hit.point;
 }
-function add(t){if(!anchor||view==='ALL'||edit!==null&&edit!==view||current()?.t==='Way'&&!current().closed)return;let p=anchor,id=allocateDraftId?allocateDraftId():'draft/'+next++;start(id);data.push({id,l:edit,t,p:[snap(p)],closed:false,n:'',color:'#5398df'});snapshot();render()}
+function add(t){if(!anchor||view==='ALL'||edit!==null&&edit!==view||current()?.t==='Way'&&!current().closed)return;let p=anchor,id=allocateDraftId?allocateDraftId():'draft/'+next++;start(id);data.push({id,level:edit,t,p:[snap(p)],closed:false,n:'',color:'#5398df'});snapshot();render()}
 $('[data-node]').onclick=()=>add('Node');$('[data-way]').onclick=()=>add('Way');
 function inside(p,ps){let v=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){let a=ps[i],b=ps[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])v=!v}return v}
 function hitVertex(q){

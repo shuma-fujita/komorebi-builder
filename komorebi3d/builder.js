@@ -11,8 +11,8 @@ import {mapCameraRenderPose} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komo
 import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/map-motion.js';
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/map-filename-indicator.js';
-import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/map-builder.js?v=draft-tenant-layout-20261227';
-import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=draft-tenant-layout-20261227';
+import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/map-builder.js?v=osm-level-20261227';
+import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=osm-level-20261227';
 import {loadLogoRegistryCatalog} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';

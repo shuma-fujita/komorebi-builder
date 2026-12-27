@@ -1,10 +1,11 @@
+import {splitLevel} from './floor-level.js?v=osm-level-20261227';
 // Per-floor history of changed entities, never a snapshot of other floors.
 // A multi-level OSM entity has one shared geometry; reject stale undo/redo
 // rather than overwrite a newer edit to that same entity on another floor.
 const copy=x=>JSON.parse(JSON.stringify(x));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const index=items=>new Map(items.map(x=>[x.id,x]));
-const levels=x=>x?.levels||[x?.l];
+const levels=x=>splitLevel(x?.level);
 function diff(before,after){
  const a=index(before),b=index(after);
  return [...new Set([...a.keys(),...b.keys()])].flatMap(id=>{

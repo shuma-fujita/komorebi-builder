@@ -42,7 +42,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
   const keys=new Set(original.map(t=>t.key));
   const draftShops=new Map((shops||[]).filter(s=>s.draftNode).map(s=>[s.osmId,s]));
   const byKey=new Map(original.map(t=>[t.key,t]));
-  const plan=Array.isArray(draft?.floorDraft)?draft.floorDraft:original.map(t=>({id:t.key,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',l:t.level}));
+  const plan=Array.isArray(draft?.floorDraft)?draft.floorDraft:original.map(t=>({id:t.key,t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',level:t.level}));
   const elements=[];
   for(const entry of plan){
    const base=byKey.get(entry.id),type=entry.t==='Way'?'way':'node';
@@ -50,7 +50,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
    // Converted Nodes need a distinct temporary Way ID, not an existing Way's OSM ID.
    const id=base&&base.type===type?base.id:temporaryId(type,entry.id);
    if(!Number.isFinite(Number(id)))continue;
-   const tags=base?{...(draft?.tags&&draft.osmType===base.type&&String(draft.osmId)===String(base.id)?draft.tags:base.tags)}:{...(draftShops.get(entry.id)?.tags||{}),...(entry.tags||{}),level:String(entry.l??'')};
+   const tags=base?{...(draft?.tags&&draft.osmType===base.type&&String(draft.osmId)===String(base.id)?draft.tags:base.tags)}:{...(draftShops.get(entry.id)?.tags||{}),...(entry.tags||{}),level:String(entry.level??'')};
    const pts=entry.p.map(q=>coordinates.osmAt(...q));
    const draftIdentity=String(entry.id).startsWith('draft/')?{komorebiDraft:entry.id}:{};
    elements.push(type==='node'?{type,id,tags,...draftIdentity,...pts[0]}:{type,id,tags,...draftIdentity,geometry:[...pts,pts[0]]});

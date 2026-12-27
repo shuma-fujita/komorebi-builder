@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const load=async p=>import('data:text/javascript;base64,'+readFileSync(p).toString('base64'));
+const levelUrl='data:text/javascript;base64,'+readFileSync('komorebi3d/maps/floor-level.js').toString('base64');
+const load=async p=>import('data:text/javascript;base64,'+Buffer.from(readFileSync(p,'utf8').replace(/\.\/floor-level\.js\?v=[\w-]+/,levelUrl)).toString('base64'));
 const {buildTenantLayout}=await load('.world-ci/komorebi3d/objects/buildings/tenant-layout.js');
 const {regionBoundary,createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint}=await load('komorebi3d/maps/floor-node-regions.js');
 const perimeter=edges=>edges.reduce((s,[a,b])=>s+Math.hypot(a[0]-b[0],a[1]-b[1]),0);
@@ -13,7 +14,7 @@ for(const region of regions)assert.ok(Math.abs(perimeter(region.boundary)-220)<1
 assert.equal(display(outline,tenants,'ALL').length,0);
 const moved=[tenants[0],{...tenants[1],p:[[55,30]]}];
 assert.notDeepEqual(display(outline,moved,'2'),regions);
-const mixed=[{id:'w',t:'Way',closed:true,p:[[0,0],[40,0],[40,60],[0,60]]},{id:'n',t:'Node',p:[[70,30]]}];
+const mixed=[{id:'w',t:'Way',level:'2',closed:true,p:[[0,0],[40,0],[40,60],[0,60]]},{id:'n',t:'Node',p:[[70,30]]}];
 const mixedRegions=display(outline,mixed,'2');assert.equal(mixedRegions.length,1);assert.equal(mixedRegions[0].key,'n');assert.ok(Math.abs(perimeter(mixedRegions[0].boundary)-240)<1e-6);
 assert.deepEqual(display(outline,[{id:'x',t:'Node',p:[[150,30]]}],'2'),[]);
 console.log('World tenant layout / display boundary PASS');
@@ -24,14 +25,14 @@ const disconnected=[[[0,0],[1,0],[1,1],[0,1]],[[3,0],[4,0],[4,1],[3,1]]];assert.
 const hole=[[[0,0],[3,0],[3,1],[0,1]],[[0,2],[3,2],[3,3],[0,3]],[[0,1],[1,1],[1,2],[0,2]],[[2,1],[3,1],[3,2],[2,2]]];assert.equal(regionWayPolygon({boundary:regionBoundary(hole)}),null);
 console.log('Exact displayed region to Way PASS');
 
-const converted=tenants.map(t=>t.id==='a'?{...t,t:'Way',closed:true,p:[[0,0],[50,0],[50,60],[0,60]]}:t);
+const converted=tenants.map(t=>t.id==='a'?{...t,t:'Way',level:'2',closed:true,p:[[0,0],[50,0],[50,60],[0,60]]}:t);
 const restored=findWayNodePoint(buildTenantLayout,outline,converted,'a');assert.ok(restored&&restored.score>0.999999);assert.ok(Math.abs(restored.point[0]-25)<1e-5);
-const offCenter=[{id:'w',t:'Way',closed:true,p:[[0,0],[40,0],[40,60],[0,60]]},{id:'n',t:'Node',p:[[65,30]]}];const fitted=findWayNodePoint(buildTenantLayout,outline,offCenter,'w');assert.ok(fitted&&fitted.score>0.9999);assert.ok(Math.abs(fitted.point[0]-15)<.01);
-const concave=[[0,0],[60,0],[60,20],[20,20],[20,60],[0,60]];const single=findWayNodePoint(buildTenantLayout,concave,[{id:'w',t:'Way',closed:true,p:concave}],'w');assert.ok(single&&single.score>0.999999);
-assert.equal(findWayNodePoint(buildTenantLayout,outline,[{...converted[0],levels:['1','2']},converted[1]],'a'),null);
+const offCenter=[{id:'w',t:'Way',level:'2',closed:true,p:[[0,0],[40,0],[40,60],[0,60]]},{id:'n',t:'Node',p:[[65,30]]}];const fitted=findWayNodePoint(buildTenantLayout,outline,offCenter,'w');assert.ok(fitted&&fitted.score>0.9999);assert.ok(Math.abs(fitted.point[0]-15)<.01);
+const concave=[[0,0],[60,0],[60,20],[20,20],[20,60],[0,60]];const single=findWayNodePoint(buildTenantLayout,concave,[{id:'w',t:'Way',level:'2',closed:true,p:concave}],'w');assert.ok(single&&single.score>0.999999);
+assert.equal(findWayNodePoint(buildTenantLayout,outline,[{...converted[0],level:'1;2'},converted[1]],'a'),null);
 // The x coordinate determines the split, but several y coordinates give the
 // same exact region. Prefer the area center rather than the first exact fit.
-const equalFits=[{id:'w',t:'Way',closed:true,p:[[0,0],[30,0],[30,60],[0,60]]},{id:'n',t:'Node',p:[[40,15]]}];
+const equalFits=[{id:'w',t:'Way',level:'2',closed:true,p:[[0,0],[30,0],[30,60],[0,60]]},{id:'n',t:'Node',p:[[40,15]]}];
 const centered=findWayNodePoint(buildTenantLayout,outline,equalFits,'w');
 assert.ok(centered&&centered.score>1-1e-9);
 assert.ok(Math.abs(centered.point[0]-20)<1e-5);

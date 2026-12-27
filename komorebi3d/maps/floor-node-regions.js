@@ -1,3 +1,4 @@
+import {splitLevel} from './floor-level.js?v=osm-level-20261227';
 // Display adapter only: all tenant partitioning is supplied by World.
 const EPS=1e-6;
 const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
@@ -117,7 +118,7 @@ function overlap(a,b){
 export function findWayNodePoint(buildTenantLayout,outline,tenants,id){
  if(typeof buildTenantLayout!=='function')return null;
  const target=tenants.find(t=>t.id===id);
- if(target?.t!=='Way'||!target.closed||(target.levels||[target.l]).length!==1)return null;
+ if(target?.t!=='Way'||!target.closed||splitLevel(target.level).length!==1)return null;
  const input=tenants.filter(t=>t.t==='Node'||t.closed).map(t=>t.t==='Node'?{key:String(t.id),type:'node',point:t.p[0]}:{key:String(t.id),type:'way',polygon:t.p});
  const original=buildTenantLayout(outline,input);
  const key=String(id),pieces=original.ok&&original.regions.find(r=>r.key===key)?.pieces;
