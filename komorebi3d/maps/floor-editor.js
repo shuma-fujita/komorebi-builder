@@ -1,6 +1,6 @@
-import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
-import {createFloorHistory} from './floor-history.js?v=world-level-20261228';
-import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint} from './floor-node-regions.js?v=world-level-20261228';
+import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e0aeae07e825015f6664b2edc91d7ad0aa159101/komorebi3d/maps/osm-level-format.js';
+import {createFloorHistory} from './floor-history.js?v=strict-level-20261228';
+import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint} from './floor-node-regions.js?v=strict-level-20261228';
 import {snapFloorPoint} from './floor-edge-snap.js?v=outline-first-20261219';
 // Shared floor plan editor; session-local geometry only.
 export function mountFloorEditor(root,{outline,sample,baseline=sample,floorTabs,onExit=()=>{},onTab=()=>{},initialThree=false,embedded=false,sheetMode=false,buildTenantLayout=null,onDraftChange=()=>{},draftLabel=d=>d.n,allocateDraftId=null}){

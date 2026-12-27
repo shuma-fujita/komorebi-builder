@@ -1,4 +1,4 @@
-import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
+import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e0aeae07e825015f6664b2edc91d7ad0aa159101/komorebi3d/maps/osm-level-format.js';
 // Per-floor history of changed entities, never a snapshot of other floors.
 // A multi-level OSM entity has one shared geometry; reject stale undo/redo
 // rather than overwrite a newer edit to that same entity on another floor.

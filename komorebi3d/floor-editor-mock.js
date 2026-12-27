@@ -1,7 +1,7 @@
-import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
-import {buildTenantLayout} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/objects/buildings/tenant-layout.js';
+import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e0aeae07e825015f6664b2edc91d7ad0aa159101/komorebi3d/maps/osm-level-format.js';
+import {buildTenantLayout} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e0aeae07e825015f6664b2edc91d7ad0aa159101/komorebi3d/objects/buildings/tenant-layout.js';
 // Mock fixture only; editor operations are shared with the product.
-import {mountFloorEditor} from './maps/floor-editor.js?v=world-level-20261228';
+import {mountFloorEditor} from './maps/floor-editor.js?v=strict-level-20261228';
 const outline=[[0,0],[240,0],[240,55],[275,55],[275,190],[0,190]];
 const sample=[{id:1,level:'0',t:'Way',p:[[0,0],[105,0],[105,190],[0,190]],closed:true,n:'店舗A',color:'#5398df'},{id:2,level:'0',t:'Way',p:[[105,0],[240,0],[240,55],[275,55],[275,190],[105,190]],closed:true,n:'店舗B',color:'#24ae70'},{id:3,level:'1',t:'Way',p:[[0,0],[180,0],[180,115],[0,115]],closed:true,n:'店舗C',color:'#a879df'},{id:4,level:'1',t:'Node',p:[[225,145]],n:'店舗D',color:'#d99a35'},{id:5,level:'2',t:'Way',p:[[0,0],[240,0],[240,55],[0,55]],closed:true,n:'店舗E',color:'#d99a35'},{id:6,level:'-1',t:'Node',p:[[135,105]],n:'施設A',color:'#24ae70'}];
 
