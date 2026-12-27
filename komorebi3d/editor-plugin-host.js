@@ -1,8 +1,8 @@
-import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
+import {parseIntegerLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=node-cleanup-20261227';
 import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=world-level-20261228';
-import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=world-level-injection-20261228';
+import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=strict-preview-level-20261228';
 export {oauthLoginResume,osmProductionOAuthReturn};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=osm-level-20261227';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};
@@ -11,7 +11,7 @@ import {createSavedOverlayBridge} from './maps/saved-overlay-bridge.js?v=version
 import {createEditorPreviewRenderer} from './maps/editor-preview-renderer.js?v=isolated-preview-20261226';
 export function mount(host){
  const rendering=host.independentPreview?createEditorPreviewRenderer({view:host.view,onError:(side,error)=>host.onPreviewError?.(side,error),onFrame:host.onPreviewFrame}):null;
- const {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera}=createBuildingEditorPreviewTools(host.worldPreview,splitLevel);
+ const {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera}=createBuildingEditorPreviewTools(host.worldPreview,parseIntegerLevel);
  const subscribeLogoRegistryEntries=host.worldPreview.subscribeLogoRegistryEntries;
  if(typeof subscribeLogoRegistryEntries!=='function')throw TypeError('Missing host World Registry subscription');
  const overlay=createSavedOverlayBridge(host);

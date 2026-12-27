@@ -13,10 +13,10 @@ export function createPreviewIdentityResolver(){
  };
 }
 // The editor receives operations from its running host, never a second Registry.
-export function createBuildingEditorPreviewTools(world,splitLevel){
+export function createBuildingEditorPreviewTools(world,parseIntegerLevel){
  if(!world)throw TypeError('Missing host World preview operations');
  const {placeObjectPoint,DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight,buildMap,refreshRemoteLogoBuilding,createMapCoordinates}=world;
- for(const fn of [splitLevel,placeObjectPoint,estimateBuildingHeight,validBuildingHeight,buildMap,refreshRemoteLogoBuilding,createMapCoordinates])if(typeof fn!=='function')throw TypeError('Missing host World preview operation');
+ for(const fn of [parseIntegerLevel,placeObjectPoint,estimateBuildingHeight,validBuildingHeight,buildMap,refreshRemoteLogoBuilding,createMapCoordinates])if(typeof fn!=='function')throw TypeError('Missing host World preview operation');
  if(!Number.isFinite(DEFAULT_STOREY_HEIGHT_M)||DEFAULT_STOREY_HEIGHT_M<=0)throw TypeError('Missing host World storey height');
 
 // Optional draft tags affect only this isolated preview, never OSM or the map.
@@ -85,9 +85,8 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  // authoritative source geometry or write inferred levels back to OSM.
  if(tenantLevelChanged){
   const numericLevels=tenantNodes.filter(n=>n.tags?.shop==='convenience')
-   .flatMap(n=>splitLevel(n.tags.level))
-   .filter(v=>/^\d+$/.test(v)).map(Number)
-   .filter(v=>Number.isSafeInteger(v)&&v>=0&&v<45);
+   .flatMap(n=>parseIntegerLevel(n.tags.level,{unsigned:true})||[])
+   .filter(v=>v<45);
   const maxLevel=numericLevels.length?Math.max(...numericLevels):-1;
   if(maxLevel>=0){
    const explicitLevels=Number(buildingTags['building:levels']);

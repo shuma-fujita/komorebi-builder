@@ -94,8 +94,8 @@ const {createBuildingEditorPreviewTools}=await import(asData(previewToolsCode.re
 for(const hostName of ['play','builder']){
  const id='registry:'+hostName+':horizontal';let built=0,applied=0,placed=0;
  const world={DEFAULT_STOREY_HEIGHT_M:3,estimateBuildingHeight:n=>n*3,validBuildingHeight:Number.isFinite,createMapCoordinates:()=>({osmAt:()=>({lat:35,lon:139})}),placeObjectPoint:(_,point)=>{placed++;return point;},buildMap(map){built++;assert.equal(map.elements[1].tags.name,'shop');return {displayBatches:[{meshes:[{positions:[0,2,0]}],buildingSlices:[],genericLogoCandidates:[{osmKey:'way/1',ids:[id]}]}],mapFeatures:[{type:'building',osmId:1,height:4}],texturedFaces:[]};},refreshRemoteLogoBuilding(preview,key,ids){applied++;assert.equal(key,'way/1');assert.deepEqual(ids,[id]);preview.genericReady.set(key,ids);return true;}};
- const {splitLevel}=await import(asData(readFileSync('.world-ci/komorebi3d/maps/osm-level-format.js','utf8')));
- const tools=createBuildingEditorPreviewTools(world,splitLevel);
+ const {parseIntegerLevel}=await import(asData(readFileSync('.world-ci/komorebi3d/maps/osm-level-format.js','utf8')));
+ const tools=createBuildingEditorPreviewTools(world,parseIntegerLevel);
  const feature={osmType:'way',osmId:1,height:4,bounds:[0,4,0,4],previewTile:{},previewSource:{type:'way',id:1,tags:{building:'yes'}}};
  const shop={kind:'poi',osmType:'node',osmId:2,x:1,z:1,tags:{name:'shop'}};
  const preview=tools.createBuildingEditorPreview(feature,[shop],mesh=>mesh);
@@ -103,6 +103,13 @@ for(const hostName of ['play','builder']){
  assert.equal(tools.applyBuildingEditorPreviewLogos(preview,['registry:other:horizontal'],mesh=>mesh),false);assert.equal(applied,0);
  assert.equal(tools.applyBuildingEditorPreviewLogos(preview,[id],mesh=>mesh),true);assert.equal(applied,1);
  assert(tools.buildingEditorCamera(preview,1).eye.every(Number.isFinite));assert.equal(placed,1);
+ const convenience={...shop,tags:{name:'shop',shop:'convenience',level:'0'}};
+ for(const [level,count] of [['0;10','11'],['0,10',undefined],['0;;10',undefined],['10abc',undefined]]){
+  const edited=tools.createBuildingEditorPreview(feature,[convenience],mesh=>mesh,{osmType:'node',osmId:2,tags:{...convenience.tags,level}});
+  assert.equal(edited.sourceMap.elements[0].tags['building:levels'],count);
+  assert.equal(edited.sourceMap.elements[1].tags.level,level);
+  assert.equal(convenience.tags.level,'0');
+ }
 }
 assert.throws(()=>createBuildingEditorPreviewTools({}),/host World/);
 assert(b.includes('createMeshGeometry,worldPreview,isVisible'));
