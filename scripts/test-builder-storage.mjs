@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {restoreBuilderSettings,saveBuilderSettings} from '../komorebi3d/builder-settings.js?v=unified-test-settings-20261210';
-import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0c9f1a07d297cc47f10e19c452598ec7035444d/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@698fab19d8518c211940b785e8707a919ff8262d/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {recordConfirmedOsmTagChanges,readEditorOsmChange,releaseEditorOsmChange,saveEditorOsmChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};

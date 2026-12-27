@@ -32,6 +32,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  let tenantNodes=(shops||[]).filter(s=>s.kind==='poi'&&s.osmType==='node'&&
   (s.draftNode?Array.isArray(s.draftPoint)&&s.draftPoint.every(Number.isFinite):Number.isFinite(s.x)&&Number.isFinite(s.z))).map(s=>({
    type:'node',id:s.draftNode?temporaryId('node',s.osmId):s.osmId,version:s.osmVersion??null,
+   ...(s.draftNode?{komorebiDraft:s.osmId}:{}),
    ...coordinates.osmAt(...(s.draftNode?s.draftPoint:[s.x,s.z])),
    tags:{...(s.tags||{})}
  }));
@@ -51,7 +52,8 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
    if(!Number.isFinite(Number(id)))continue;
    const tags=base?{...(draft?.tags&&draft.osmType===base.type&&String(draft.osmId)===String(base.id)?draft.tags:base.tags)}:{...(draftShops.get(entry.id)?.tags||{}),...(entry.tags||{}),level:String(entry.l??'')};
    const pts=entry.p.map(q=>coordinates.osmAt(...q));
-   elements.push(type==='node'?{type,id,tags,...pts[0]}:{type,id,tags,geometry:[...pts,pts[0]]});
+   const draftIdentity=String(entry.id).startsWith('draft/')?{komorebiDraft:entry.id}:{};
+   elements.push(type==='node'?{type,id,tags,...draftIdentity,...pts[0]}:{type,id,tags,...draftIdentity,geometry:[...pts,pts[0]]});
   }
   const replaced=new Set(elements.map(n=>n.type+'/'+n.id));
   tenantNodes=[...tenantNodes.filter(n=>!keys.has(n.type+'/'+n.id)&&!replaced.has(n.type+'/'+n.id)&&!(Array.isArray(draft?.floorDraft)&&Number(n.id)<0)),...elements];
