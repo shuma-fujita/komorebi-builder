@@ -1,9 +1,9 @@
-import {splitLevel} from './floor-level.js?v=osm-level-20261227';
+import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
 import {restoreNodeFloor,rememberNodeFloor,readNodeFloorEdit} from './node-floor-state.js?v=node-cleanup-20261227';
-import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@615f287da580f3e9435d9b19e2837f0a1a870535/komorebi3d/maps/map-coordinates.js';
+import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/map-coordinates.js';
 import {makeNodeCreatePayload,formatOsmReviewJson,normalizeReviewedNodePosition} from './osm-xml.js?v=xml-review-20261225';
 import {mountEditorTabs} from './editor-tabs.js?v=available-tabs-20261219';
-import {mountFloorEditor} from './floor-editor.js?v=osm-level-20261227';
+import {mountFloorEditor} from './floor-editor.js?v=world-level-20261228';
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=floor-components-fix-20261219';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
@@ -14,7 +14,7 @@ import {BUILDING_PREVIEW_RATIO,BUILDING_SHEET_RATIO} from './building-editor-lay
 import {guardSheetScroll} from './sheet-scroll-guard.js?v=floor-scroll-guard-20261219';
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=osm-production-only-20261219';
-import {listOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@615f287da580f3e9435d9b19e2837f0a1a870535/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {listOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {consumeOsmLoginResume,isOsmEditorPreviewSource,captureOsmDraftNodeResumeItem,restoreOsmDraftNodeState,captureOsmNodePositionResume,restoreOsmNodePositionResume} from './osm-login-resume.js?v=osm-level-20261227';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
@@ -31,7 +31,7 @@ import {sendOsmProductionTags,sendOsmProductionNode,readOsmUpdatePreview} from '
 const ENABLE_NODE_CREATE_SEND=true;
 // Matching state makes each callback belong to exactly one environment.
 export const osmProductionOAuthReturn=finishOsmProductionLogin();
-import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@615f287da580f3e9435d9b19e2837f0a1a870535/komorebi3d/maps/object-placement.js';
+import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
 export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true,draftBuildings=new Map()}={}){
@@ -732,11 +732,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     });
     const {baseline,current:sample}=restoreNodeFloor(state,originalSample);
     const tags=selectedFeature.tags||{},count=Number(tags['building:levels']),below=Number(tags['building:levels:underground']);
-    const levels=new Set(sample.flatMap(t=>splitLevel(t.level)));
-    for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)levels.add(String(i));
-    for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)levels.add(String(-i));
+    const floorTabs=new Set(sample.flatMap(t=>splitLevel(t.level)));
+    for(let i=0;i<Math.min(100,Number.isFinite(count)&&count>0?Math.ceil(count):1);i++)floorTabs.add(String(i));
+    for(let i=1;i<=Math.min(100,Number.isFinite(below)?below:0);i++)floorTabs.add(String(-i));
     floorRoot.replaceChildren();
-    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,baseline,levels:['ALL',...[...levels].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=>allocateBuildingDraftId(selectedFeature.osmType+':'+selectedFeature.osmId,state),draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?(state.items.find(x=>x.osmId===d.id)?.name||draftName(state,d.id)):d.n,onDraftChange:value=>{floorDraft=value;rememberNodeFloor(state,baseline,value);const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],draftName:draftName(state,id),name:previous.get(id)?.name||draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.level)}};});emitPreviewDraft({allowReview:true});}});
+    floorEditor=mountFloorEditor(floorRoot,{outline:selectedFeature.points,sample,baseline,floorTabs:['ALL',...[...floorTabs].sort((a,b)=>Number(a)-Number(b))],sheetMode:true,buildTenantLayout,allocateDraftId:()=>allocateBuildingDraftId(selectedFeature.osmType+':'+selectedFeature.osmId,state),draftLabel:d=>d.t==='Node'&&String(d.id).startsWith('draft/')?(state.items.find(x=>x.osmId===d.id)?.name||draftName(state,d.id)):d.n,onDraftChange:value=>{floorDraft=value;rememberNodeFloor(state,baseline,value);const previous=new Map(state.items.map(x=>[x.osmId,x]));state.items=value.filter(d=>d.t==='Node'&&String(d.id).startsWith('draft/')).map(d=>{const id=String(d.id);return {...(previous.get(id)||{}),kind:'poi',osmType:'node',osmId:id,draftNode:true,draftPoint:d.p[0],draftName:draftName(state,id),name:previous.get(id)?.name||draftName(state,id),tags:{...(previous.get(id)?.tags||{}),level:String(d.level)}};});emitPreviewDraft({allowReview:true});}});
     if(!floorTenants){floorTenants=tenants;details.floorTenants=tenants;onFloorTenants?.(tenants);}
     floorDraft=sample;emitPreviewDraft({allowReview:true});
    }catch(error){floorEditor?.destroy();floorEditor=null;floorStatus('平面図編集を開始できません：'+reportFloor(error,'initialize'),true,error?.floorDiagnostic??{operation,cause:String(error?.message||error),checks:{}});}

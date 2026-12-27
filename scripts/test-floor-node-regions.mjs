@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const levelUrl='data:text/javascript;base64,'+readFileSync('komorebi3d/maps/floor-level.js').toString('base64');
-const load=async p=>import('data:text/javascript;base64,'+Buffer.from(readFileSync(p,'utf8').replace(/\.\/floor-level\.js\?v=[\w-]+/,levelUrl)).toString('base64'));
+const levelUrl='data:text/javascript;base64,'+readFileSync('.world-ci/komorebi3d/maps/osm-level-format.js').toString('base64');
+const load=async p=>import('data:text/javascript;base64,'+Buffer.from(readFileSync(p,'utf8').replace(/https:\/\/cdn\.jsdelivr\.net\/gh\/shuma-fujita\/komorebi-world@[a-f0-9]{40}\/komorebi3d\/maps\/osm-level-format\.js/,levelUrl)).toString('base64'));
 const {buildTenantLayout}=await load('.world-ci/komorebi3d/objects/buildings/tenant-layout.js');
 const {regionBoundary,createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint}=await load('komorebi3d/maps/floor-node-regions.js');
 const perimeter=edges=>edges.reduce((s,[a,b])=>s+Math.hypot(a[0]-b[0],a[1]-b[1]),0);

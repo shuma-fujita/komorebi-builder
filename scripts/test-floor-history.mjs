@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const levelUrl='data:text/javascript;base64,'+readFileSync('komorebi3d/maps/floor-level.js').toString('base64');
-const {createFloorHistory}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('komorebi3d/maps/floor-history.js','utf8').replace(/\.\/floor-level\.js\?v=[\w-]+/,levelUrl)).toString('base64'));
+const levelUrl='data:text/javascript;base64,'+readFileSync('.world-ci/komorebi3d/maps/osm-level-format.js').toString('base64');
+const {createFloorHistory}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('komorebi3d/maps/floor-history.js','utf8').replace(/https:\/\/cdn\.jsdelivr\.net\/gh\/shuma-fujita\/komorebi-world@[a-f0-9]{40}\/komorebi3d\/maps\/osm-level-format\.js/,levelUrl)).toString('base64'));
 const a={id:'node/1',level:'3',p:[[1,1]]},b={id:'node/2',level:'4',p:[[2,2]]};
 let data=[a,b];const h=createFloorHistory(data);
 data=[{...a,p:[[3,3]]},b];h.record('3',data);

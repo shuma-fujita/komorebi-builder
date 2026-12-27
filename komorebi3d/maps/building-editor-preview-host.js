@@ -1,3 +1,4 @@
+import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@966e192464b377ebd8ec96d584a5e513eb805a97/komorebi3d/maps/osm-level-format.js';
 // Isolated OSM-building view for the tenant editor.
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
@@ -85,7 +86,7 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  // authoritative source geometry or write inferred levels back to OSM.
  if(tenantLevelChanged){
   const numericLevels=tenantNodes.filter(n=>n.tags?.shop==='convenience')
-   .flatMap(n=>String(n.tags.level??'').split(';').map(v=>v.trim()))
+   .flatMap(n=>splitLevel(n.tags.level))
    .filter(v=>/^\d+$/.test(v)).map(Number)
    .filter(v=>Number.isSafeInteger(v)&&v>=0&&v<45);
   const maxLevel=numericLevels.length?Math.max(...numericLevels):-1;
