@@ -1,4 +1,4 @@
-import {updateMapElement} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/map-building-update.js';
+import {updateMapElement} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0c9f1a07d297cc47f10e19c452598ec7035444d/komorebi3d/maps/map-building-update.js';
 // Compatibility for older Builder callers. New callers supply complete tags directly.
 export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  if(!world?.ready||!world.sourceMap)return {applied:false,reason:'map-not-ready'};
@@ -9,4 +9,4 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  const result=updateMapElement(world,{type:entry.type,id:entry.id,version:entry.version,tags},createMeshGeometry);
  return result.applied?{applied:true,rebuiltBuildings:result.buildingKeys.length}:result;
 }
-export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/remote-logo-geometry.js';
+export {refreshRemoteLogoBuilding,refreshGenericWikidataBuilding} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0c9f1a07d297cc47f10e19c452598ec7035444d/komorebi3d/maps/remote-logo-geometry.js';

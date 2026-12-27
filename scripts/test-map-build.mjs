@@ -15,8 +15,8 @@ registerHooks({resolve(specifier,context,next){
  }
  return next(specifier,context);
 }});
-const {createMapBuildSteps}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/map-builder.js?v=production-share-3');
-const {createMapCoordinates}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210');
+const {createMapBuildSteps}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0c9f1a07d297cc47f10e19c452598ec7035444d/komorebi3d/maps/map-builder.js?v=production-share-3');
+const {createMapCoordinates}=await import('https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0c9f1a07d297cc47f10e19c452598ec7035444d/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210');
 const {createMeshGeometry}=await import('../.engine-ci/engine/graphics/renderer/MeshRenderSnapshot.js');
 const {uenoOpeningPose}=await import('../komorebi3d/builder-opening-view.js');
 const read=p=>JSON.parse(readFileSync(p,'utf8'));

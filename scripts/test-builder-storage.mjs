@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {restoreBuilderSettings,saveBuilderSettings} from '../komorebi3d/builder-settings.js?v=unified-test-settings-20261210';
-import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0c9f1a07d297cc47f10e19c452598ec7035444d/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {recordConfirmedOsmTagChanges,readEditorOsmChange,releaseEditorOsmChange,saveEditorOsmChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
@@ -352,3 +352,22 @@ assert.equal(acceptedResult.key,'komorebi3d:osm-changes:v3:way/79824366');
 assert.equal(readOsmChange('way',acceptedWay.id).changes['brand:wikidata'],'Q11284027');
 assert.equal(readOsmChange('way',acceptedWay.id).confirmedSource.tags['brand:wikidata'],'Q11284027');
 console.log('Confirmed source authoritative v3 tag persistence PASS');
+
+// Repeated manual saves keep the source version threshold, not an edit counter.
+const versionReview={osm:{type:'way',id:'79824367',version:7},originalTags:{name:'アトレ松戸'},changes:{'brand:wikidata':'Q11284027'},tags:{name:'アトレ松戸','brand:wikidata':'Q11284027'}};
+saveOsmReviewStorageCheck(versionReview);
+let manualVersionRecord=readEditorOsmChange('way','79824367');
+assert.equal(manualVersionRecord.osmVersion,null);
+assert.equal(manualVersionRecord.releaseVersion,8);
+saveOsmReviewStorageCheck({...versionReview,tags:{...versionReview.tags,shop:'mall'}});
+manualVersionRecord=readEditorOsmChange('way','79824367');
+assert.equal(manualVersionRecord.releaseVersion,8);
+const versionOptions={source:'new',containsPosition:()=>false};
+for(const version of [7,8,9]){
+ const remote={type:'way',id:79824367,version,tags:{name:'Other','brand:wikidata':'Q999'}};
+ const plan=planOsmChanges([remote],[manualVersionRecord],versionOptions);
+ assert.equal(plan.absorbed.length,version>=8?1:0);
+ assert.equal(plan.elements[0].tags['brand:wikidata'],version>=8?'Q999':'Q11284027');
+}
+releaseOsmReviewStorageCheck(versionReview);
+console.log('Repeated manual save and remote version release PASS');

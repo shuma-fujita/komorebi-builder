@@ -3,7 +3,7 @@ import {diffOsmTags} from './osm-tag-review.js?v=node-cleanup-20261227';
 // now use the SAME key, release function and tag-change storage module.
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmChangeStorageKey,listOsmChanges}
- from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d0a9c573837252b08bf672bebde555067bc2f4f3/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+ from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c0c9f1a07d297cc47f10e19c452598ec7035444d/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=confirmed-save-20261227';
 const samePoint=(a,b)=>Boolean(a&&b&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)&&a.lat===b.lat&&a.lon===b.lon);
 const reviewKey=review=>osmChangeStorageKey(review?.osm?.type,review?.osm?.id);
@@ -15,6 +15,9 @@ function testPayload(review){
   throw Error('保存する変更内容が不正です。');
  if(previous?.osmVersion!==null&&previous?.osmVersion!==undefined)
   throw Error('本番OSM送信済みの反映待ちデータがあるため、動作確認で上書きできません。');
+ const sourceVersion=Number(review.osm.version);
+ if(!Number.isSafeInteger(sourceVersion)||sourceVersion<1||sourceVersion>=Number.MAX_SAFE_INTEGER)throw Error('元OSM versionがありません。');
+ const releaseVersion=sourceVersion+1;
  const baseTags=previous?.baseTags||review.originalTags||null;
  const tags=review.tags;
  if(!baseTags||!tags)throw Error('編集前後のタグ一覧がありません。');
@@ -23,7 +26,7 @@ function testPayload(review){
  if((position||basePosition)&&(!samePoint(position,review.updateSnapshot?.position)||!samePoint(basePosition,review.updateSnapshot?.basePosition)||samePoint(position,basePosition)||(previous?.basePosition&&!samePoint(previous.basePosition,basePosition))))throw Error('座標変更の確認をやり直してください。');
  if(!Object.keys(changes).length&&!position)throw Error('保存する変更がありません。');
  return {key,record:{type:review.osm.type,id:String(review.osm.id),
-  osmVersion:null,changes,baseTags,...(position?{position,basePosition}:{})}};
+  osmVersion:null,releaseVersion,changes,baseTags,...(position?{position,basePosition}:{})}};
 }
 export function getOsmReviewStorageCheck(type,id){
  return readEditorOsmChange(type,id);
