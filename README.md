@@ -38,7 +38,7 @@ Builderの表示・ワールド・A/B地図選択を保存・復元。OSM本番�
 
 テスト操作パネル設定をBuilder専用1キーに統合。旧キーは読み書き・削除しない。ミニマップと接続点表示も保存。実機確認待ち。
 
-Worldの固定コミット 2e0981b277a3e85cac43f6b8900a1bb559c1d81b に接続。共通地図読込・生成・ロゴ・OSM差分・localStorage管理パネルを参照し、編集固有処理はBuilderに保持。旧コピーは実機PASSまで残す。CIは固定Worldの地図を使用。実機未確認。
+Worldの固定コミット 2e0981b277a3e85cac43f6b8900a1bb559c1d81b に接続。共通地図読込・生成・ロゴ・OSM差分・localStorage管理パネルを参照し、編集固有処理はBuilderに保持。旧コピーは移行時の実機PASSまで保持した（現在は下記のとおり撤去済み）。CIは固定Worldの地図を使用。実機未確認。
 
 World共通化後の実機報告（Registryロゴ未表示、編集Before非表示）に対応。Registryの建物差し替えはWorldのremote-logo-geometryへ統一し、生成中の再評価と編集canvasの表示復元を修正。再実機確認待ち。
 
@@ -53,3 +53,5 @@ Worldの共通ロゴ制御へ接続。地図生成・編集時の画像準備と
 地表0m基準と不透明Surfaceの影対応を含むWorld/Engineへ接続。実機未確認。
 
 影のちらつき比較のため共通Engine/Worldの25cmバイアス試験版へ接続。Builderの移動・カメラ球面化は今回対象外。恒久採用は未決定。
+
+2026-12-28：World共通化後の不要なローカルJavaScript 70ファイル（maps 26、建物41、駐車場3）を参照調査のうえ撤去。Builder `8fa970f` のActions・Pagesは成功。樹木・地図原本・編集UI・mock・テスト・固定依存は維持。削除後の実機回帰確認は未実施。
