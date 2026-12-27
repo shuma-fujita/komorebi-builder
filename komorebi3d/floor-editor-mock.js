@@ -1,5 +1,5 @@
 import {splitLevel} from './maps/floor-level.js?v=osm-level-20261227';
-import {buildTenantLayout} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8e89f9fe0c6c8f02d674ccb576f0ad83028d8ae2/komorebi3d/objects/buildings/tenant-layout.js';
+import {buildTenantLayout} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@603ee76d0812b0129cf88788223db4c34bf6996f/komorebi3d/objects/buildings/tenant-layout.js';
 // Mock fixture only; editor operations are shared with the product.
 import {mountFloorEditor} from './maps/floor-editor.js?v=osm-level-20261227';
 const outline=[[0,0],[240,0],[240,55],[275,55],[275,190],[0,190]];
