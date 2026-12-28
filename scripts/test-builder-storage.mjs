@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {restoreBuilderSettings,saveBuilderSettings} from '../komorebi3d/builder-settings.js?v=unified-test-settings-20261210';
-import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e0aeae07e825015f6664b2edc91d7ad0aa159101/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {recordConfirmedOsmTagChanges,readEditorOsmChange,releaseEditorOsmChange,saveEditorOsmChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false,tenantFacades:'off'};
+const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
 assert.deepEqual(restoreBuilderSettings(defaults),defaults);
 const changed=structuredClone(defaults);changed.renderMode='A';changed.worldId='free';changed.screens.A.map='new';changed.mapVisible=true;changed.labelDebugVisible=true;
 assert(saveBuilderSettings(changed));assert.deepEqual(restoreBuilderSettings(defaults),changed);
@@ -87,7 +87,7 @@ assert.throws(()=>apiModule.createOsmApi({...envModule.OSM_PRODUCTION}),/環境�
 await import('../komorebi3d/maps/osm-production-write.js?v=osm-persistent-login-20261219');
 console.log('Actual OSM transport/auth module identity PASS');
 
-for(const tenantFacades of ['off','logo','all']){assert(saveBuilderSettings({...defaults,tenantFacades}));assert.equal(restoreBuilderSettings(defaults).tenantFacades,'off');assert(!Object.hasOwn(JSON.parse(localStorage.getItem('komorebi-builder-test-settings-v1')),'tenantFacades'));}
+
 
 const {saveUnifiedOsmEdit,saveUnifiedNodeDraft,startUnifiedNodeSend,finishUnifiedNodeSend}=await import('../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219');
 const draftId='draft/builder-test';

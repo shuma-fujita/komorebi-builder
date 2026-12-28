@@ -1,4 +1,4 @@
-import {parseIntegerLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e0aeae07e825015f6664b2edc91d7ad0aa159101/komorebi3d/maps/osm-level-format.js';
+import {parseIntegerLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/osm-level-format.js';
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=node-cleanup-20261227';
 import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=strict-level-20261228';
@@ -15,7 +15,7 @@ export function mount(host){
  const subscribeLogoRegistryEntries=host.worldPreview.subscribeLogoRegistryEntries;
  if(typeof subscribeLogoRegistryEntries!=='function')throw TypeError('Missing host World Registry subscription');
  const overlay=createSavedOverlayBridge(host);
- let changed=false,sessionGame=null,sessionTenantFacades=null;
+ let changed=false,sessionGame=null;
  const connection=mountEditorHost({...host,
   getEditorContext:side=>host.captureGameState?.(side),
   getFloorTenants:host.getBuildingOccupants??host.getFloorTenants,
@@ -42,11 +42,11 @@ export function mount(host){
   getProductionBaseTags:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.baseTags??null,
   getProductionOsmSource:(side,item)=>host.getElementState?.(side,item.osmType,item.osmId)?.osmSource??null,
   onEditing:(open,details,side)=>{
-   if(open){sessionGame=host.captureGameState?.(side)??oauthLoginResume?.game??null;sessionTenantFacades=host.getTenantFacades?.()??'off';host.onEditing?.(true,details,side);rendering?.open();}
-   else{rendering?.close();sessionGame=null;sessionTenantFacades=null;if(changed){changed=false;connection.clearSelection();}host.onEditing?.(false,details,side);}
+   if(open){sessionGame=host.captureGameState?.(side)??oauthLoginResume?.game??null;host.onEditing?.(true,details,side);rendering?.open();}
+   else{rendering?.close();sessionGame=null;if(changed){changed=false;connection.clearSelection();}host.onEditing?.(false,details,side);}
   },
   createLabels:createMapLabels,previewOptions:{
-  createPreview:(building,shops,draft,floorTenants,editorFacadeDecision)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft,draft?.floorDraft?'all':sessionTenantFacades??host.getTenantFacades?.()??'off',floorTenants,editorFacadeDecision),
+  createPreview:(building,shops,draft,floorTenants,editorFacadeDecision)=>createBuildingEditorPreview(building,shops,host.createMeshGeometry,draft,floorTenants,editorFacadeDecision),
   applyLogos:(preview,ids)=>applyBuildingEditorPreviewLogos(preview,ids,host.createMeshGeometry),
   preloadLogo:rendering?id=>rendering.preloadLogo(id):host.preloadLogo,subscribeRegistry:listener=>{
    // Read-only connections do not need the editor preview's Registry subscription.
