@@ -1,17 +1,11 @@
 name: Sync published World map
 on:
-  schedule:
-    # Temporary daily fallback until World dispatch credentials are verified.
-    - cron: '43 12 * * *'
   workflow_dispatch:
     inputs:
       publication_sha:
         description: 'World publication SHA (empty for manual recovery)'
         required: false
         type: string
-  push:
-    branches: [main]
-    paths: ['.github/workflows/sync-world-map.yml']
 permissions:
   contents: write
   actions: write
@@ -86,7 +80,6 @@ jobs:
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "common: Sync newly published World map"
           git push origin HEAD:main
       - name: Ensure normal checks and Pages deployment are triggered
-        if: github.event_name != 'push' || steps.target.outputs.sha != ''
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLICATION_SHA: ${{ inputs.publication_sha }}
@@ -96,7 +89,7 @@ jobs:
           head=$(git rev-parse HEAD)
           for workflow in builder-check.yml deploy-builder-pages.yml; do
             # GITHUB_TOKEN pushes do not start ordinary push-triggered workflows.
-            # A subsequent schedule also repairs a missing dispatch after a successful push.
+            # Re-dispatch or manually run this workflow to recover a missing deployment.
             count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$head&per_page=1" --jq .total_count)
             if [[ "$count" == 0 || ( "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$PUBLICATION_SHA" ) ]]; then
               gh workflow run "$workflow" --ref main
