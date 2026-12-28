@@ -1,4 +1,4 @@
-import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/frame-rate-indicator.js';
+import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@0c21d195dda1afe5328bf258398ec23ee36ac1f9/komorebi3d/frame-rate-indicator.js';
 import {mountTestControlsPanel,mountMockTouchInput} from './dev-panel-components.js?v=all-tenants-20261228';
 /* Mock-only: reflect the display mode in the black game surface. */
 function renderFauxGame(state){
@@ -45,7 +45,7 @@ function renderFauxGame(state){
 // The game mock is a simple black-green A/B placeholder; no OSM editor overlays.
 
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js?v=engine-panel-mock-20261208';
-import {mountLocalStorageManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/local-storage-panel.js';
+import {mountLocalStorageManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@0c21d195dda1afe5328bf258398ec23ee36ac1f9/komorebi3d/local-storage-panel.js';
 // Initialize the hidden optional panel before the layout parks it.
 mountLocalStorageManager(document,{readOnly:true});
 
