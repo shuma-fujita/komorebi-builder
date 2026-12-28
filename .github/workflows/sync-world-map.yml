@@ -1,8 +1,14 @@
 name: Sync published World map
 on:
   schedule:
-    - cron: '43 * * * *'
+    # Temporary daily fallback until World dispatch credentials are verified.
+    - cron: '43 12 * * *'
   workflow_dispatch:
+    inputs:
+      publication_sha:
+        description: 'World publication SHA (empty for manual recovery)'
+        required: false
+        type: string
   push:
     branches: [main]
     paths: ['.github/workflows/sync-world-map.yml']
@@ -83,6 +89,7 @@ jobs:
         if: github.event_name != 'push' || steps.target.outputs.sha != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLICATION_SHA: ${{ inputs.publication_sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -91,7 +98,7 @@ jobs:
             # GITHUB_TOKEN pushes do not start ordinary push-triggered workflows.
             # A subsequent schedule also repairs a missing dispatch after a successful push.
             count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$head&per_page=1" --jq .total_count)
-            if [[ "$count" == 0 || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ "$count" == 0 || ( "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$PUBLICATION_SHA" ) ]]; then
               gh workflow run "$workflow" --ref main
             fi
           done
