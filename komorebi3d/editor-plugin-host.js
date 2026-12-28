@@ -2,7 +2,7 @@ import {parseIntegerLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komore
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
 import {mountEditorHost} from './maps/builder-editor-host.js?v=node-cleanup-20261227';
 import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=strict-level-20261228';
-import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=strict-preview-level-20261228';
+import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=all-tenants-20261228';
 export {oauthLoginResume,osmProductionOAuthReturn};
 import {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource} from './maps/osm-login-resume.js?v=osm-level-20261227';
 export {saveOsmLoginResume,captureOsmEditorPreviewSource,isOsmEditorPreviewSource};

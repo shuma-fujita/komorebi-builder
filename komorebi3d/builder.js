@@ -11,8 +11,8 @@ import {mapCameraRenderPose} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komo
 import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/map-motion.js';
 import {uenoOpeningPose} from './builder-opening-view.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/map-filename-indicator.js';
-import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/map-builder.js?v=strict-level-20261228';
-import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=strict-level-20261228';
+import {createMapBuildSteps} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/map-builder.js?v=all-tenants-20261228';
+import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=all-tenants-20261228';
 import {loadLogoRegistryCatalog} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {worldPreview,getBuildingOccupants,getBuildingFacadeDecision} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/editor-world-access.js';
 import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@604d14ee4be13eed4fa6f7e324987ac02082e42c/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
@@ -24,7 +24,7 @@ import {getOsmSourceElement} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komo
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js?v=unified-test-settings-20261210';
 import {InvisibleTouchAdapter,mountGameScrollGuard} from './builder-touch.js?v=ground-back-v1';
 import {InputManager} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/controller/input/InputManager.js';
-import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=tenant-modes-mock-20261217';
+import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './dev-panel-components.js?v=all-tenants-20261228';
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=node-cleanup-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
