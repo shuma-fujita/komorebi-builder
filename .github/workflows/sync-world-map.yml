@@ -1,0 +1,85 @@
+name: Sync published World map
+on:
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: sync-world-map
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve a newer validated World map publication
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          path=komorebi3d/maps/data/tiles-2km-geofabrik/index.json
+          api=https://api.github.com/repos/shuma-fujita/komorebi-world
+          raw=https://raw.githubusercontent.com/shuma-fujita/komorebi-world
+          current=$(node scripts/world-pin.mjs --sha)
+          target=$(curl -fsSL --retry 3 "$api/commits?sha=main&path=$path&per_page=1" | jq -er '.[0].sha')
+          [[ "$current" =~ ^[0-9a-f]{40}$ && "$target" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL --retry 3 "$raw/$current/$path" > "$RUNNER_TEMP/current-map.json"
+          curl -fsSL --retry 3 "$raw/$target/$path" > "$RUNNER_TEMP/target-map.json"
+          node --input-type=module - "$RUNNER_TEMP/current-map.json" "$RUNNER_TEMP/target-map.json" <<'JS'
+          import fs from 'node:fs';
+          const [old, next] = process.argv.slice(2).map(p => JSON.parse(fs.readFileSync(p)));
+          for (const m of [old, next]) {
+            if (!Number.isFinite(Date.parse(m.generatedAt)) || !Number.isFinite(Date.parse(m.pbfDownloadedAt)) ||
+                !/^[0-9a-f]{64}$/.test(m.pbfSha256) || !Number.isSafeInteger(m.bRunId) ||
+                Object.keys(m.tiles || {}).sort().join(',') !== '-6_-4,0_0') throw Error('Invalid map provenance');
+          }
+          JS
+          old=$(jq -r .generatedAt "$RUNNER_TEMP/current-map.json")
+          new=$(jq -r .generatedAt "$RUNNER_TEMP/target-map.json")
+          if [[ "$new" == "$old" || "$new" < "$old" ]]; then
+            echo "No newer published map."
+            exit 0
+          fi
+          [[ "$(curl -fsSL --retry 3 "$api/compare/$current...$target" | jq -er .status)" == ahead ]]
+          echo "sha=$target" >> "$GITHUB_OUTPUT"
+      - name: Generate and validate World references
+        if: steps.target.outputs.sha != ''
+        env:
+          WORLD_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p="dependencies.json"; const d=JSON.parse(fs.readFileSync(p)); d.world=process.env.WORLD_SHA; fs.writeFileSync(p,JSON.stringify(d,null,2)+"\n");'
+          node scripts/world-pin.mjs --write
+          node scripts/world-pin.mjs --check
+          node scripts/test-world-pin.mjs
+          node scripts/check-world-pin-independent.mjs
+          git diff --check
+      - uses: actions/checkout@v4
+        if: steps.target.outputs.sha != ''
+        with:
+          repository: shuma-fujita/komorebi-world
+          ref: ${{ steps.target.outputs.sha }}
+          path: .world-ci
+          persist-credentials: false
+      - run: node scripts/test-tap-logo-wiring.mjs
+        if: steps.target.outputs.sha != ''
+      - name: Commit the manifest and generated references together
+        if: steps.target.outputs.sha != ''
+        run: |
+          git add --update
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "common: Sync newly published World map"
+          git push origin HEAD:main
+      - name: Trigger normal checks and Pages deployment
+        if: steps.target.outputs.sha != '' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run builder-check.yml --ref main
+          gh workflow run deploy-builder-pages.yml --ref main
