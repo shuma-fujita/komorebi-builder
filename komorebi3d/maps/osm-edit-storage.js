@@ -1,6 +1,6 @@
 import {diffOsmTags} from './osm-tag-review.js?v=node-cleanup-20261227';
 // Builder owns the editor's persistent writes and manual release.
-import {readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges,normalizeNodePosition,sameNodePosition} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d75ee6679c48ac7808c7ccc684516ec20c986d56/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+import {readOsmChange,writeOsmChange,osmChangeStorageKey,beginOsmCreation,confirmOsmCreation,listOsmChanges,applyOsmTagChanges,normalizeNodePosition,sameNodePosition} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@34309671bfc876d59a7504944f99d6a9418c7ebc/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  const version=Number(value?.version);
  if(!Number.isSafeInteger(version)||version<1)throw Error('OSM versionが不正です。');

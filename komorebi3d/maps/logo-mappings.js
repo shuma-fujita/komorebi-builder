@@ -1,2 +1,2 @@
 // Read-only compatibility entry. Editing and authenticated writes are Builder-only.
-export * from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d75ee6679c48ac7808c7ccc684516ec20c986d56/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+export * from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@34309671bfc876d59a7504944f99d6a9418c7ebc/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
