@@ -5,20 +5,33 @@ import {mountBuilderEditor} from './builder-editor-connection.js?v=lazy-floor-20
 // The host provides viewport snapshots and rendering, never OSM editor internals.
 export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPointerCount,
  createLabels,previewOptions,onEditing,onReviewStorageChange,onConfirmedOsmTagSave,
- getProductionBaseTags,getProductionOsmSource,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getBuildingFacadeDecision,getFloorTenants,buildTenantLayout,getEditorContext=null,getDebugAnchors=null}){
+ getProductionBaseTags,getProductionOsmSource,onOsmLoginRedirect,canDetach=()=>true,allowEditing=()=>true,onDiagnostic=null,pickBuilding,getBuildingFacadeDecision,getFloorTenants,buildTenantLayout,getEditorContext=null,getDebugAnchors=null,prepareEditingHit=null}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
  // Unsaved floor drafts belong to the host session, not disposable viewport DOM.
  const draftSessions=new Map();
  function draftsFor(snapshot){const key=JSON.stringify([snapshot.source,snapshot.tileId]);if(!draftSessions.has(key))draftSessions.set(key,new Map());return draftSessions.get(key);}
- let editing=null,hidden=false,disposed=false;
+ let editing=null,hidden=false,disposed=false,opening=null;
  const report=event=>onDiagnostic?.(event);
  const layer=side=>connection.layers[side].current;
  for(const side of ['A','B'])screens[side]={
   hit:(x,y)=>layer(side)?.hitTest(x,y),
   pane:(x,y)=>layer(side)?.scrollPaneAt(x,y),
   select:(x,y)=>Boolean(layer(side)?.selectTappedBuildingAt(x,y)),
-  openHit:hit=>allowEditing()&&layer(side)?.openHit(hit),
+  openHit:hit=>{
+   if(!allowEditing()||opening)return false;
+   if(!prepareEditingHit)return layer(side)?.openHit(hit);
+   const record=records[side],current=layer(side);
+   if(!record||!current)return false;
+   const controller=new AbortController();
+   opening=controller;
+   Promise.resolve().then(()=>prepareEditingHit(side,hit,{signal:controller.signal})).then(prepared=>{
+    if(!disposed&&!editing&&!controller.signal.aborted&&records[side]===record&&layer(side)===current&&allowEditing()&&isVisible(side)&&prepared)
+     current.openHit(prepared);
+   }).catch(error=>{if(!controller.signal.aborted)report({event:'editing-source-error',side,error:String(error)});})
+    .finally(()=>{if(opening===controller)opening=null;});
+   return true;
+  },
   isTagHidden:()=>layer(side)?.isTagHidden()??hidden,
   clearTappedBuilding:()=>layer(side)?.clearTappedBuilding()
  };
@@ -72,10 +85,10 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   get editing(){return editing;},
   get preview(){return connection.preview;},
   frame(){if(disposed)return;if(editing){connection.preview.refresh();return;}for(const side of ['A','B'])sync(side);},
-  clearSelection(){if(disposed)return;hidden=true;for(const side of ['A','B']){layer(side)?.clearTappedBuilding();layer(side)?.setTagHidden(true);}},
+  clearSelection(){if(disposed)return;opening?.abort();opening=null;hidden=true;for(const side of ['A','B']){layer(side)?.clearTappedBuilding();layer(side)?.setTagHidden(true);}},
   refresh(){if(disposed)return;for(const side of ['A','B']){layer(side)?.refreshPendingTags();layer(side)?.refreshPendingTenants();sync(side);}},
   scrollPaneAt(x,y){if(disposed||editing)return null;for(const side of ['A','B'])if(isVisible(side)){const pane=screens[side].pane(x,y);if(pane)return pane;}return null;},
   restore(side,snapshot,gesture,detached=false){if(disposed||editing||!allowEditing()||!['A','B'].includes(side))return false;sync(side,detached?snapshot:null);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
-  dispose(){if(disposed)return true;if(!connection.dispose())return false;disposed=true;draftSessions.clear();records.A=records.B=null;return true;}
+  dispose(){if(disposed)return true;if(!connection.dispose())return false;disposed=true;opening?.abort();opening=null;draftSessions.clear();records.A=records.B=null;return true;}
  };
 }
