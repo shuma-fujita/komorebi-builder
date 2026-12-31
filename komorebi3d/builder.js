@@ -118,6 +118,9 @@ function makeScreen(screen){
   activeSource=config.map;activeTile=config.tile;
   const instance=createWorldView({canvas,appName:'Builder',attachEnvironment:false,onStatus:status,onMapLoaded:map=>{applyFreeOpening(map);filenameIndicator.setFilename(map.tileFilename);}});
   worldView=instance;
+  // TODO(REMOVE-LEGACY-JSON): Switch Builder's ordinary map to Play's MVT
+  // World path, then delete old/new JSON choices, fixed 2km bounds and loader
+  // usage. Retain exact OSM edit originals via an independent source lookup.
   try{await instance.load({source:config.map,tileId:config.tile,backend:'A'});globalThis.komorebiOAuthTrace?.('map-ready');}
   catch(error){instance.dispose();if(isCurrentMap()&&!releaseRequested){loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}else releaseRequested=true;}
   finally{busy=false;if(releaseRequested){releaseMapResources();releaseRequested=false;}else if(!loadFailed){for(const request of deferredReviewKeys.values()){try{applyChange(request);}catch(error){console.warn('Deferred element update failed',error);}}deferredReviewKeys.clear();syncSavedDrafts();}sync();}
