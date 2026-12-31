@@ -1,4 +1,4 @@
-import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@35a45c75d22bf23381f84b629656639b8f9da699/komorebi3d/maps/osm-level-format.js';
+import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@3a3945eadacfe2ad534a2555d6799a9c2547dd9b/komorebi3d/maps/osm-level-format.js';
 // Display adapter only: all tenant partitioning is supplied by World.
 const EPS=1e-6;
 const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
