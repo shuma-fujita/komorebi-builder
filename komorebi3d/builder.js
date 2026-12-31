@@ -61,6 +61,7 @@ const screens={};
 const editorConnection=mountEditor({
  surface:host,view,createMeshGeometry,worldPreview,isVisible,loadLogoRegistryCatalog,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
  getViewport:side=>screens[side]?.getViewport(),
+ prepareEditingHit:(side,hit,options)=>screens[side]?.prepareEditingHit(hit,options),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
  getBuildingOccupants:(side,feature)=>screens[side]?.getBuildingOccupants(feature),
  getBuildingFacadeDecision:(side,feature)=>screens[side]?.getBuildingFacadeDecision(feature),
@@ -107,6 +108,20 @@ function makeScreen(screen){
   return worldView.updateElement({source:activeSource,tileId:activeTile,type:request.type,id:request.id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})});
  }
  function syncSavedDrafts(){worldView?.refreshSavedDrafts?.();}
+ async function prepareEditingHit(hit,{signal}={}){
+  const instance=worldView;
+  const viewport=instance?.getMapViewState();
+  if(!viewport||!isCurrentMap())return null;
+  if(viewport.source!=='mvt')return hit;
+  const item=hit.editItem||hit.owner||hit;
+  if(!item.osmType||!item.osmId)throw Error('編集対象のOSM IDがありません');
+  try{
+   await instance.loadBuildingEditingSource(item.osmType,item.osmId,{signal});
+   if(signal?.aborted||worldView!==instance||!isCurrentMap())return null;
+   if(!instance.getElementState(item.osmType,item.osmId)?.osmSource)throw Error('編集原本を確認できません');
+   return hit;
+  }catch(error){if(!signal?.aborted)status('編集原本取得失敗: '+error.message);throw error;}
+ }
  function getViewport(){
   const snapshot=worldView?.getMapViewState();if(!snapshot||!isCurrentMap())return null;
   return {...snapshot,identity:worldView,canvas,ready:true};
@@ -130,7 +145,7 @@ function makeScreen(screen){
   try{if(worldView.render(camera(),{focus:{x:poseState.x,y:poseState.altitude,z:poseState.z}}))frameRate.frame(now);}
   catch(error){frameRate.reset();loadFailed=true;status('描画失敗: '+error.message);console.error(error);worldView.dispose();}
  }
- return {syncSavedDrafts,getBuildingOccupants:feature=>worldView?.getBuildingOccupants(feature),getBuildingFacadeDecision:feature=>worldView?.getBuildingFacadeDecision(feature),load,releaseMap,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,getViewport,captureGameState,pickBuilding:(...args)=>worldView?.pickBuildingAt(...args),previewFrame:now=>frameRate.frame(now),get busy(){return busy;},matches(c){return Boolean(worldView||loadFailed)&&activeSource===c.map&&activeTile===c.tile;},setVisible(value){if(!value)frameRate.reset();},paint(){const features=isCurrentMap()?worldView?.getMapFeatures():null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+ return {syncSavedDrafts,getBuildingOccupants:feature=>worldView?.getBuildingOccupants(feature),getBuildingFacadeDecision:feature=>worldView?.getBuildingFacadeDecision(feature),load,releaseMap,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,prepareEditingHit,getViewport,captureGameState,pickBuilding:(...args)=>worldView?.pickBuildingAt(...args),previewFrame:now=>frameRate.frame(now),get busy(){return busy;},matches(c){return Boolean(worldView||loadFailed)&&activeSource===c.map&&activeTile===c.tile;},setVisible(value){if(!value)frameRate.reset();},paint(){const features=isCurrentMap()?worldView?.getMapFeatures():null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
 function applyElementChange(request){
