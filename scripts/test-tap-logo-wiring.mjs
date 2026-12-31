@@ -4,14 +4,14 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync((p.startsWith('objects/')?'.world-ci/':'')+'komorebi3d/'+p,'utf8');
 const b=read('builder.js');
 for(const [path,pattern] of [
- ['objects/buildings/brand-facade.js',/map-facade-textures\\.js\\?v=startup-direct-20261207/],
- ['objects/buildings/logos/osm-adapter.js',/map-facade-textures\\.js\\?v=startup-direct-20261207/],
- ['builder.js',/maps\\/editor-world-access\\.js/],
+ ['objects/buildings/brand-facade.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
+ ['objects/buildings/logos/osm-adapter.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
+ ['builder.js',/maps\/editor-world-access\.js/],
  ['builder.js',/createWorldView/]
 ])assert.match(read(path),pattern,path);
 const worldViewCode=readFileSync('.world-ci/komorebi3d/world-view.js','utf8');
-assert.match(worldViewCode,/map-facade-textures\\.js\\?v=startup-direct-20261207/);
-assert.match(worldViewCode,/map-logo-controller\\.js/);
+assert.match(worldViewCode,/map-facade-textures\.js\?v=startup-direct-20261207/);
+assert.match(worldViewCode,/map-logo-controller\.js/);
 // The shared access bundle must use the same Registry module instance as the running map.
 const access=readFileSync('.world-ci/komorebi3d/maps/editor-world-access.js','utf8');
 const controller=readFileSync('.world-ci/komorebi3d/maps/map-logo-controller.js','utf8');
