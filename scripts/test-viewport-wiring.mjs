@@ -3,19 +3,36 @@ import {readFileSync} from 'node:fs';
 const b=readFileSync('komorebi3d/builder.js','utf8');
 const l=readFileSync('komorebi3d/maps/map-labels.js','utf8');
 const sync=b.slice(b.indexOf('function sync(){'),b.indexOf('function change(fn)'));
-assert(!sync.includes('await '));assert(sync.includes('view.setRenderMode(state.renderMode)'));assert(sync.includes('void target.load(config)'));
-assert.match(b,/finally\s*\{\s*loadController=null;\s*busy=false;.*?sync\(\);\s*\}/);assert(b.includes('target.releaseMap()'));
+assert(!sync.includes('await '));
+assert(sync.includes('view.setRenderMode(state.renderMode)'));
+assert(sync.includes('void target.load(config)'));
+assert(sync.includes('target.cancelStaleLoad()'));
+assert(sync.includes('if(editorScreen||resume)return;'));
 assert(b.includes('mountGameScrollGuard(view)'));
-assert(l.includes('!viewportVisible'));assert(l.includes("host.querySelector('#panel-'+side.toLowerCase()+' > canvas')"));
-console.log('Builder viewport wiring regression check PASS');
-
-assert(b.includes("renderMode:'B'"));assert(b.includes("state.renderMode='compare'"));assert(!b.includes('ensureEditorRenderer'));assert(b.includes('independentPreview:true'));assert(sync.includes('if(editorScreen||resume)return;'));assert(b.includes('editorConnection.restoreDetached('));assert(b.includes('osmProductionOAuthReturn.then('));assert(b.includes("state.renderMode=editorModeBefore||'B'"));assert(!b.includes('createRenderer(activeBackend'));
-
-// Minimap must paint during generation, not only when world.ready becomes true.
+assert(b.includes('const instance=createWorldView('));
+assert(b.includes("await instance.load({source:config.map,tileId:config.tile,backend:'A'})"));
+assert(b.includes('worldView.render(camera(),{focus:'));
+assert(b.includes('getMapViewState()'));
+assert(b.includes('worldView?.dispose()'));
+assert(!b.includes('createMapBuildSteps('));
+assert(!b.includes('createRenderer('));
+assert(b.includes('target.releaseMap()'));
+assert(l.includes('!viewportVisible'));
+assert(l.includes("host.querySelector('#panel-'+side.toLowerCase()+' > canvas')"));
+assert(b.includes("renderMode:'B'"));
+assert(b.includes("state.renderMode='compare'"));
+assert(b.includes('independentPreview:true'));
+assert(b.includes('editorConnection.restoreDetached('));
+assert(b.includes('osmProductionOAuthReturn.then('));
+assert(b.includes("state.renderMode=editorModeBefore||'B'"));
 const paint=b.slice(b.indexOf('paint(){'),b.indexOf('function applyElementChange'));
-assert(!paint.includes('if(world?.ready)'));assert(paint.includes('world?.mapFeatures'));assert(paint.includes('features:features??[]'));assert(b.includes('setMapVisible(v){change(()=>{state.mapVisible=Boolean(v);});}'));assert(sync.includes('view.setMapVisible(!editorScreen&&state.mapVisible)'));assert(sync.includes('paintVisibleMaps();'));assert(b.includes('activeTile===tile&&activeSource===source'));
-
-assert(b.includes('loadController?.abort()'));assert(b.includes('signal:controller.signal'));assert(b.includes('checkCurrent();\n   const result=steps.next(control)'));assert(b.includes('(!editorScreen&&!isCurrentMap())'));assert(b.includes('target.cancelStaleLoad()'));
+assert(paint.includes('worldView?.getMapFeatures()'));
+assert(paint.includes('features:features??[]'));
+assert(b.includes('setMapVisible(v){change(()=>{state.mapVisible=Boolean(v);});}'));
+assert(sync.includes('view.setMapVisible(!editorScreen&&state.mapVisible)'));
+assert(sync.includes('paintVisibleMaps();'));
+assert(b.includes('(!editorScreen&&!isCurrentMap())'));
+console.log('Builder delegates map lifecycle, clipping and render resources to World View PASS');
 
 const previewModule=readFileSync('komorebi3d/maps/builder-editor-preview-session.js','utf8');
 const {createBuilderEditorPreview}=await import('data:text/javascript;base64,'+Buffer.from(previewModule).toString('base64'));
@@ -36,12 +53,13 @@ function checkPreview(factory,assert){
 checkPreview(createBuilderEditorPreview,(ok,msg)=>assert.ok(ok,msg));
 console.log('Builder preview lifecycle checks PASS');
 
-assert(b.includes('coordinates:createMapCoordinates(map.tile)'));
-assert(b.includes('mapCameraRenderPose(world?.coordinates,camera(),poseState.x,poseState.z)'));
+assert(b.includes('const snapshot=worldView?.getMapViewState()'));
+assert(b.includes('return {...snapshot,identity:worldView,canvas,ready:true}'));
+assert(b.includes('pickBuilding:(...args)=>worldView?.pickBuildingAt(...args)'));
 assert(l.includes('camera.up??[0,1,0]'));
 assert(l.includes('placeObjectPoint(focusedBuilding.pose,'));
 assert(l.includes('vx*rx+vy*ry+vz*rz'));
-console.log('Builder curved camera and label wiring PASS');
+console.log('Shared World curved camera and on-demand selection wiring PASS');
 
 assert(b.includes('import {createMapMotion}'));
 assert(b.includes('mapMotion=createMapMotion(coordinates'));

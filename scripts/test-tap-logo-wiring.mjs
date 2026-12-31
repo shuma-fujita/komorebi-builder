@@ -4,12 +4,14 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync((p.startsWith('objects/')?'.world-ci/':'')+'komorebi3d/'+p,'utf8');
 const b=read('builder.js');
 for(const [path,pattern] of [
- ['builder.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
- ['objects/buildings/brand-facade.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
- ['objects/buildings/logos/osm-adapter.js',/map-facade-textures\.js\?v=startup-direct-20261207/],
- ['builder.js',/maps\/editor-world-access\.js/],
- ['builder.js',/map-logo-controller\.js/]
+ ['objects/buildings/brand-facade.js',/map-facade-textures\\.js\\?v=startup-direct-20261207/],
+ ['objects/buildings/logos/osm-adapter.js',/map-facade-textures\\.js\\?v=startup-direct-20261207/],
+ ['builder.js',/maps\\/editor-world-access\\.js/],
+ ['builder.js',/createWorldView/]
 ])assert.match(read(path),pattern,path);
+const worldViewCode=readFileSync('.world-ci/komorebi3d/world-view.js','utf8');
+assert.match(worldViewCode,/map-facade-textures\\.js\\?v=startup-direct-20261207/);
+assert.match(worldViewCode,/map-logo-controller\\.js/);
 // The shared access bundle must use the same Registry module instance as the running map.
 const access=readFileSync('.world-ci/komorebi3d/maps/editor-world-access.js','utf8');
 const controller=readFileSync('.world-ci/komorebi3d/maps/map-logo-controller.js','utf8');
@@ -25,7 +27,8 @@ assert(b.includes('clearTappedBuildings()'));
 assert(!b.includes('if(!ready||busy||edit)return false'));
 console.log('Builder tap and module identity checks PASS');
 
-assert(b.includes('logos.start()'));assert(b.includes('logos.publishBatch(step.batch)'));assert(b.includes('logos.refresh()'));assert(!b.includes('function refreshLogos('));
+assert(!b.includes('logos.start()'));assert(!b.includes('logos.publishBatch(step.batch)'));assert(!b.includes('logos.refresh()'));
+assert(worldViewCode.includes('logos.start()'));assert(worldViewCode.includes('logos.publishBatch(step.batch)'));assert(worldViewCode.includes('logos.refresh()'));
 
 // Verify the interaction contract and complete listener removal, without a browser.
 const {mountBuilderTap}=await import('data:text/javascript;base64,'+Buffer.from(tap).toString('base64'));
@@ -95,19 +98,18 @@ checkConnection(mountBuilderEditor,(ok,msg)=>assert.ok(ok,msg),()=>new EventTarg
 console.log('Builder integrated editor connection checks PASS');
 
 
-const live=read('maps/map-live-osm-changes.js');
-for(const name of ['localContext','rebuildOne','removeOriginalTriangles','ownerBuildings','updatePoiLabel'])assert(!live.includes('function '+name+'('),name+' must remain World-owned');
-assert(b.includes('import {updateMapElement}'));
-assert(b.includes('updateMapElement(world,{type,id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})},createMeshGeometry)'));
-assert(b.includes("if((request.source!=null&&activeSource!==request.source)||(request.tileId!=null&&activeTile!==request.tileId))"));
-assert(!read("maps/saved-overlay-bridge.js").includes("tileId:"));
-assert(b.includes('logos.publishBatch({genericLogoCandidates:result.genericLogoCandidates,mapFeatures:[]})'));
-assert(live.includes('updateMapElement(world,'));
+assert(b.includes('worldView.updateElement({source:activeSource'));
+assert(b.includes('worldView?.getElementState(type,id)'));
+assert(b.includes('worldView?.refreshSavedDrafts?.()'));
+assert(!b.includes('updateMapElement('));
+assert(!b.includes('createMapBuildSteps('));
+assert(worldViewCode.includes('updateMapElement(world,request,createMeshGeometry)'));
+assert(!read('maps/saved-overlay-bridge.js').includes('tileId:'));
 const shared=readFileSync('.world-ci/komorebi3d/maps/map-building-update.js','utf8');
 assert(shared.includes('export function updateMapElement('));
-const pins=[...new Set([b,live,read('maps/building-editor-preview-host.js'),read('maps/map-labels.js'),read('maps/logo-mapping-editor.js'),read('maps/osm-review-storage-check.js')].flatMap(code=>[...code.matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])))];
+const pins=[...new Set([b,read('maps/building-editor-preview-host.js'),read('maps/map-labels.js'),read('maps/logo-mapping-editor.js'),read('maps/osm-review-storage-check.js')].flatMap(code=>[...code.matchAll(/komorebi-world@([a-f0-9]{40})/g)].map(m=>m[1])))];
 assert.deepEqual(pins,[worldSha]);
-console.log('Builder shared map update and World module identity PASS');
+console.log('World-owned map updates, overlays, logos and module identity PASS');
 
 const labelCode=read('maps/map-labels.js');
 assert(labelCode.includes('if(!canCloseEditor())return false;'));
@@ -161,9 +163,10 @@ assert(publicEntry.includes("side==='A'?comparison.before:comparison.after"));
 assert(publicEntry.includes('buildingEditorCamera(shared,width/Math.max(1,height),connection.preview.gesture)'));
 console.log('Public editor preview scene bridge PASS');
 
-assert(b.includes('pickBuilding:(x,y,width,height)=>selectMapBuilding(world,lastMapPose,x,y,width,height)'));
-assert(b.includes('world.labels.push(...(step.batch.labels||[]))'));
-assert(b.includes('lastMapPose=pose'));
+assert(b.includes('pickBuilding:(...args)=>worldView?.pickBuildingAt(...args)'));
+assert(b.includes('getViewport:side=>screens[side]?.getViewport()'));
+assert(!b.includes('world.labels.push(...(step.batch.labels||[]))'));
+assert(!b.includes('lastMapPose=pose'));
 assert(!b.includes('editorLayer.current.appendLabels('));
 assert(!b.includes('editorLayer.current.setBuildingFeatures('));
 assert(!b.includes('editorLayer.current.reconcileLabels('));
