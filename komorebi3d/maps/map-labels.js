@@ -953,11 +953,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
          const bounds=pane?.getBoundingClientRect();
          if(bounds&&(r.bottom<=bounds.top||r.top>=bounds.bottom))continue;
         }
-        return node._osmHit||(node._osmHit={owner:measured,editItem:node._osmItem});
+        return {owner:measured,editItem:node._osmItem,editingTile:tappedBuilding?.editingTile};
        }
       }
      }
-     return measured;
+     return Object.assign(measured,{editingTile:tappedBuilding?.editingTile});
     }
    }
   }
@@ -1105,7 +1105,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    setBuildingFeatures([selection.building]);
    setLabels([...(selection.label?[selection.label]:[]),...selection.shops]);
    selectedShops=selection.shops;
-   tappedBuilding={key:selection.key,hitPoint:selection.hitPoint};
+   tappedBuilding={key:selection.key,hitPoint:selection.hitPoint,editingTile:selection.editingTile};
    setTagHidden(false);return true;
   }
   return false;
