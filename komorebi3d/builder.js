@@ -116,7 +116,9 @@ function makeScreen(screen){
   const item=hit.editItem||hit.owner||hit;
   if(!item.osmType||!item.osmId)throw Error('編集対象のOSM IDがありません');
   try{
-   await instance.loadBuildingEditingSource(item.osmType,item.osmId,{signal});
+   const owner=hit.owner||item;
+   if(!owner.osmType||!owner.osmId)throw Error('所属建物のOSM IDがありません');
+   await instance.loadBuildingEditingSource(owner.osmType,owner.osmId,{signal,editingTile:hit.editingTile});
    if(signal?.aborted||worldView!==instance||!isCurrentMap())return null;
    if(!instance.getElementState(item.osmType,item.osmId)?.osmSource)throw Error('編集原本を確認できません');
    return hit;
