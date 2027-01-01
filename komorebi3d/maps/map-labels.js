@@ -667,8 +667,18 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const selectedKey=item.kind==='building'?item.osmType+':'+item.osmId:(restore?.ownerKey??displayedSelection().key);
   const cachedPreview=restore?.preview;
   const useCached=isOsmEditorPreviewSource(cachedPreview,selectedKey);
-  const selectedFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||
+  const sourceFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||
    (useCached?cachedPreview.building:null);
+  let selectedFeature=sourceFeature;
+  if(mapSource==='new'&&sourceFeature?.previewSource&&sourceFeature?.previewTile){
+   const project=createMapCoordinates(sourceFeature.previewTile).xy;
+   const geometry=sourceFeature.previewSource.geometry||[];
+   const points=geometry.map(project).filter(p=>Array.isArray(p)&&p.every(Number.isFinite));
+   if(points.length>=3){
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+    selectedFeature={...sourceFeature,points,bounds:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]};
+   }
+  }
   const selectedShops=useCached?cachedPreview.shops:
    selectedFeature?shopsForFocus(selectedKey):[];
   const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
@@ -684,7 +694,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   function readFloorTenants(){
    if(useCached&&Array.isArray(cachedPreview.floorTenants))return cachedPreview.floorTenants;
    if(typeof getFloorTenants!=='function')throw Error('店舗情報の接続がありません');
-   const value=getFloorTenants(selectedFeature);
+   const value=mapSource==='new'&&Array.isArray(selectedFeature?.previewFloorTenants)?selectedFeature.previewFloorTenants:getFloorTenants(selectedFeature);
    if(!Array.isArray(value))throw Error('平面図データ未準備');
    return value;
   }
