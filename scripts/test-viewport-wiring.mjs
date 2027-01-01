@@ -177,6 +177,29 @@ assert(entry.includes('overlay.notify(change.review.osm)'));
 assert(entry.includes('overlay.notify(result.entry)'));
 console.log('Persisted MVT changes refresh World; legacy JSON updater stays isolated PASS');
 
+{
+ const start=b.indexOf('function applyChange(request){'),end=b.indexOf('function syncSavedDrafts(){',start);
+ assert(start>=0&&end>start);
+ const factory=new Function('worldView','isCurrentMap','getElementState','activeWorld','busy','deferredReviewKeys',b.slice(start,end)+';return applyChange;');
+ const request={type:'way',id:'42',resolve:()=>assert.fail('MVT must not resolve legacy JSON tags')};
+ let refreshed=0,legacy=0;
+ const view={ready:true,getMapViewState:()=>({source:'mvt'}),refreshSavedDrafts:()=>refreshed++,updateElement:()=>legacy++};
+ const apply=factory(view,()=>true,()=>assert.fail('MVT must not access legacy element state'),'matsudo',false,new Map());
+ assert.deepEqual(apply(request),{applied:true,pending:true});
+ assert.equal(refreshed,1);assert.equal(legacy,0);
+ assert.deepEqual(apply({...request,worldId:'free'}),{applied:false,reason:'地図が異なります'});
+ assert.equal(refreshed,1);
+ const queued=new Map(),loading=factory(view,()=>true,()=>null,'matsudo',true,queued);
+ assert.equal(loading(request).applied,false);
+ assert.equal(queued.get('way/42'),request);
+ assert.equal(refreshed,1);
+ const notReady=factory({...view,ready:false},()=>true,()=>null,'matsudo',false,new Map());
+ assert.equal(notReady(request).applied,false);
+ assert.equal(refreshed,1);
+ console.log('MVT saved changes refresh ready map, defer loading updates and reject wrong world PASS');
+}
+
+
 
 const dispatchStart=b.indexOf('function applyElementChange(request){');
 const dispatchEnd=b.indexOf("window.addEventListener('komorebi:local-storage-deleted'",dispatchStart);
