@@ -90,10 +90,12 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function shopsForFocus(key){
   if(tappedBuilding?.key!==key)return [];
   const owner=buildings.find(b=>b.osmType+':'+b.osmId===key);
-  const registered=mapSource==='new'?ked1Directory(owner):null;
+  const registered=mapSource==='new'?(hydratedTenantsByBuilding.get(key)??ked1Directory(owner)):null;
   return [...(registered??selectedShops??[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)];
  }
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
+ // Keep the verified KED1 directory independently of transient MVT feature objects.
+ const hydratedTenantsByBuilding=new Map();
  function saveUnifiedReview(item,value){
   if(!/^draft\/[1-9]\d*-[A-Z]+$/.test(item.osmId))throw Error('仮nodeの識別子が不正です。');
   const {lat,lon}=value.payload.osm.node;
@@ -702,6 +704,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const selectedShops=useCached?cachedPreview.shops:
    selectedFeature?shopsForFocus(selectedKey):[];
   const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
+  if(mapSource==='new'&&item.kind==='building'&&Array.isArray(sourceFeature?.previewFloorTenants)){
+   hydratedTenantsByBuilding.set(selectedKey,ked1Directory(sourceFeature)??[]);
+  }
   let floorTenants=null;
   const details={building:selectedFeature,shops:selectedShops,screen,floorTenants:null,editorFacadeDecision:useCached?cachedPreview.editorFacadeDecision:null};
   function reportFloor(error,stage){
@@ -725,7 +730,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const inventory=document.createElement('p');
    inventory.setAttribute('role','status');
    inventory.style.cssText='font:600 12px/1.5 system-ui;color:#a3f0df;margin:8px 0';
-   inventory.textContent=Array.isArray(floorTenants)?'編集用バイナリの入居施設 '+floorTenants.length+'件':'編集用バイナリの入居施設：取得・検証できません';
+   const directory=hydratedTenantsByBuilding.get(selectedKey);
+   inventory.textContent=Array.isArray(floorTenants)?'KED1原本 '+floorTenants.length+'件 / 一覧変換 '+(directory?.length??0)+'件':'KED1原本：取得・検証できません';
    form.append(inventory);
   }
   onEditorStateChange?.(true,details);
@@ -1074,7 +1080,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const heightLimit=Math.max(1,Math.floor(rect.height-42));
    const topInset=Math.min(28,Math.max(8,Math.floor(rect.height*.06)));
    const {item}=ranked[0];
-   const signature=selectedKey+'|building:'+tenantIsPending(item)+'|'+
+   const signature=selectedKey+'|building:'+tenantIsPending(item)+'|KED1:'+(focusedBuilding?.previewFloorTenants?.length??'unloaded')+'|'+
     shops.map(shop=>shop.osmType+':'+shop.osmId+':'+shop.name+':'+
      (shop.tags?.level??'')+':'+(shop.outsideFootprint?'outside':'inside')+':'+
      tenantIsPending(shop)+':'+JSON.stringify(shop.floorPositionEdit??null)).join('|');
