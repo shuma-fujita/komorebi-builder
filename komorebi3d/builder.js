@@ -18,6 +18,7 @@ import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=node-cleanup-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const validEditorScreen=screen=>screen==='A'||screen==='B'?screen:'B';
 const MAP_ORIGINS={matsudo:{latitude:35.78444,longitude:139.90061},free:{latitude:35.7088,longitude:139.7744}};
 const defaults={worldId:'matsudo',renderMode:'B',mapVisible:false,labelDebugVisible:false};
 globalThis.komorebiOAuthTrace?.('game-start');
@@ -173,7 +174,7 @@ function sync(){
 }
 function change(fn){if(editorScreen)return;fn();saveBuilderSettings(state);notify();void sync();}
 Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);resetWorldPose();});},setWorld(v){if(!['matsudo','free'].includes(v))return;change(()=>{if(state.worldId!==v){state.worldId=v;resetWorldPose();clearTappedBuildings();}});},setRenderMode(v){change(()=>state.renderMode=v);},setMapVisible(v){change(()=>{state.mapVisible=Boolean(v);});},setLabelDebugVisible(v){change(()=>{state.labelDebugVisible=Boolean(v);});}});
-if(resume?.game?.world==='builder'){const g=resume.game,screen=['A','B'].includes(g.screen)?g.screen:'B';state.renderMode=screen;state.worldId=['matsudo','free'].includes(g.worldId)?g.worldId:(g.tile==='-6_-4'?'free':'matsudo');if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;for(const key of ['yaw','pitch','altitude'])if(Number.isFinite(g[key]))poseState[key]=g[key];}}else resume=null;
+if(resume?.game?.world==='builder'){const g=resume.game,screen=validEditorScreen(g.screen);state.renderMode=screen;state.worldId=['matsudo','free'].includes(g.worldId)?g.worldId:(g.tile==='-6_-4'?'free':'matsudo');if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;for(const key of ['yaw','pitch','altitude'])if(Number.isFinite(g[key]))poseState[key]=g[key];}}else resume=null;
 resetMapMotion();
 mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelector('[data-panel-id="runtime"]'),api);mountLocalStorageManager(document);mountDefaultPanelLayoutEditor(document);
 // Preserve upstream building selection, shared suppression and label editing.
@@ -187,4 +188,4 @@ function tick(now){if(!firstFrameLogged){firstFrameLogged=true;globalThis.komore
  if(now-lastStatus>250){lastStatus=now;publish('pos','X '+poseState.x.toFixed(1)+' / Z '+poseState.z.toFixed(1));publish('map-source-status','🗺️ '+(state.worldId==='free'?'フリー（上野）':'松戸'));}
 }
 publish('status','Builder：固定の簡易描画');publish('input-status','🎮 Engine Input接続');publish('camera-status','📷 右スワイプ・2指ピンチ');publish('renderer-status','🎨 WebGL');document.addEventListener('visibilitychange',()=>{for(const screen of ['A','B'])screens[screen].resetFrameRate();});globalThis.komorebiOAuthTrace?.('game-scheduled');requestAnimationFrame(tick);
-if(resume){const saved=resume;void osmProductionOAuthReturn.then(()=>{try{globalThis.komorebiOAuthTrace?.('restore-start');if(editorConnection.restoreDetached(['A','B'].includes(saved.game.screen)?saved.game.screen:'B',saved.editor,saved.game.gesture)){editorModeBefore=saved.game.renderMode;globalThis.komorebiOAuthTrace?.('restore-ok');}else globalThis.komorebiOAuthTrace?.('restore-failed');}finally{resume=null;if(!editorScreen)sync();}}).catch(()=>{resume=null;sync();});}else void sync();
+if(resume){const saved=resume;void osmProductionOAuthReturn.then(()=>{try{globalThis.komorebiOAuthTrace?.('restore-start');if(editorConnection.restoreDetached(validEditorScreen(saved.game.screen),saved.editor,saved.game.gesture)){editorModeBefore=saved.game.renderMode;globalThis.komorebiOAuthTrace?.('restore-ok');}else globalThis.komorebiOAuthTrace?.('restore-failed');}finally{resume=null;if(!editorScreen)sync();}}).catch(()=>{resume=null;sync();});}else void sync();

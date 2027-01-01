@@ -228,9 +228,10 @@ const restoreStart=b.indexOf("if(resume?.game?.world==='builder'){");
 const restoreEnd=b.indexOf('function tick(',restoreStart);
 assert(restoreStart>0);
 const restoreLine=b.slice(restoreStart,b.indexOf('\n',restoreStart));
-const restoreFactory=new Function('resume','defaults','poseState','adapter','clamp',`let state={...defaults};${restoreLine};return {state,poseState,adapter,resume};`);
+const validEditorScreen=screen=>screen==='A'||screen==='B'?screen:'B';
+const restoreFactory=new Function('resume','defaults','poseState','adapter','clamp','validEditorScreen',`let state={...defaults};${restoreLine};return {state,poseState,adapter,resume};`);
 const defaultsForResume={worldId:'matsudo',renderMode:'B'};
-const restoreGame=game=>restoreFactory({game:{world:'builder',screen:'B',x:12,z:34,distance:150,yaw:1,pitch:.2,altitude:5,...game}},defaultsForResume,{x:0,z:0,distance:160,yaw:0,pitch:0,altitude:0},{zoomFactor:1},(n,min,max)=>Math.max(min,Math.min(max,n)));
+const restoreGame=game=>restoreFactory({game:{world:'builder',screen:'B',x:12,z:34,distance:150,yaw:1,pitch:.2,altitude:5,...game}},defaultsForResume,{x:0,z:0,distance:160,yaw:0,pitch:0,altitude:0},{zoomFactor:1},(n,min,max)=>Math.max(min,Math.min(max,n)),validEditorScreen);
 const restoredFree=restoreGame({worldId:'free',tile:'-5_-5'});
 assert.equal(restoredFree.state.worldId,'free');
 assert.equal(restoredFree.state.renderMode,'B');
@@ -244,5 +245,9 @@ assert.equal(restoreGame({screen:'compare'}).state.renderMode,'B','invalid saved
 assert.equal(restoreGame({screen:'A'}).state.renderMode,'A');
 console.log('OAuth resume prioritizes MVT worldId and retains legacy snapshot compatibility PASS');
 
-assert(b.includes("editorConnection.restoreDetached(['A','B'].includes(saved.game.screen)?saved.game.screen:'B',saved.editor,saved.game.gesture)"));
+assert(b.includes('editorConnection.restoreDetached(validEditorScreen(saved.game.screen),saved.editor,saved.game.gesture)'));
 console.log('OAuth editor restoration uses validated screen identity PASS');
+
+assert(b.includes('const validEditorScreen=screen=>'));
+assert.equal(validEditorScreen('compare'),'B');
+assert.equal(validEditorScreen('A'),'A');
