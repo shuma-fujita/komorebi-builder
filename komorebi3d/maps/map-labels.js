@@ -97,15 +97,15 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // Keep the verified KED1 directory independently of transient MVT feature objects.
  const hydratedTenantsByBuilding=new Map();
  // Visible build marker: unlike URL query parameters, this is compiled into deployed JS.
- const diagnosticBuild='KED1-DIAG-20270101-A';
+ const diagnosticBuild='KED1-DIAG-20270101-B';
  const diagnosticPanel=document.createElement('div');
  diagnosticPanel.setAttribute('role','status');
  diagnosticPanel.setAttribute('aria-live','polite');
- diagnosticPanel.style.cssText='position:fixed;bottom:calc(88px + env(safe-area-inset-bottom,0px));left:10px;right:10px;max-width:460px;margin:auto;z-index:2147483646;background:rgba(9,28,26,.94);color:#d7fff0;border:1px solid #48c5a5;border-radius:9px;padding:8px 10px;font:12px/1.5 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;display:none;box-shadow:0 4px 18px #0008';
+ diagnosticPanel.style.cssText='position:fixed;top:calc(72px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:460px;margin:auto;z-index:2147483646;background:rgba(9,28,26,.94);color:#d7fff0;border:1px solid #48c5a5;border-radius:9px;padding:8px 10px;font:12px/1.5 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;display:none;box-shadow:0 4px 18px #0008';
  document.body.appendChild(diagnosticPanel);
  function showKed1Diagnostic(message){
   diagnosticPanel.style.display='block';
-  diagnosticPanel.textContent='診断 '+diagnosticBuild+'\\n'+message;
+  diagnosticPanel.textContent='診断 '+diagnosticBuild+'\n'+message;
  }
 
  function saveUnifiedReview(item,value){
@@ -697,6 +697,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editorKeyboardLayout=attachEditorKeyboardLayout({host,mask,sheet:form});
   editorScrollGuard=guardSheetScroll(mask,form,handle);
   const selectedKey=item.kind==='building'?item.osmType+':'+item.osmId:(restore?.ownerKey??displayedSelection().key);
+  showKed1Diagnostic('編集開始 '+selectedKey+' / 編集原本を確認中');
   const cachedPreview=restore?.preview;
   const useCached=isOsmEditorPreviewSource(cachedPreview,selectedKey);
   const sourceFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||
@@ -721,11 +722,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const selectedShops=useCached?cachedPreview.shops:
    selectedFeature?shopsForFocus(selectedKey):[];
   const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
+  showKed1Diagnostic('編集 '+selectedKey+' / KED1原本 '+(sourceFeature?.previewSource?'あり':'なし')+' / タイル '+(sourceFeature?.previewTile?'あり':'なし')+' / テナント '+(Array.isArray(sourceFeature?.previewFloorTenants)?sourceFeature.previewFloorTenants.length+'件':'未取得')+' / 平面図 '+(floorEligible?'有効':'無効'));
   let floorTenants=null;
   const details={building:selectedFeature,shops:selectedShops,screen,floorTenants:null,editorFacadeDecision:useCached?cachedPreview.editorFacadeDecision:null};
   function reportFloor(error,stage){
    const message=String(error?.message||error);
    console.warn('Floor editor '+stage,message);
+   showKed1Diagnostic('編集 '+selectedKey+' / 平面図 '+stage+' エラー: '+message);
    onDiagnostic?.({event:'floor-editor-error',side:screen,stage,message});
    return message;
   }
@@ -747,7 +750,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     }
    }catch(error){reportFloor(error,'data');}
   }
-  if(mapSource==='new'&&floorEligible){
+  if(mapSource==='new'&&item.kind==='building'){
    const inventory=document.createElement('p');
    inventory.setAttribute('role','status');
    inventory.style.cssText='font:600 12px/1.5 system-ui;color:#a3f0df;margin:8px 0';
