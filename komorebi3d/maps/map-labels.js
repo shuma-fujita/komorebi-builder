@@ -1111,6 +1111,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      (shop.tags?.level??'')+':'+(shop.outsideFootprint?'outside':'inside')+':'+
      tenantIsPending(shop)+':'+JSON.stringify(shop.floorPositionEdit??null)).join('|');
    if(viewport.summary?.signature!==signature){
+    onDiagnostic?.({event:'ked1-tag-render',side:screen,building:selectedKey,listed:hydratedTenantsByBuilding.get(selectedKey)?.length??null,tag:shops.filter(shop=>!shop.draftNode).length});
     viewport.summary?.el.remove();
     viewport.summary=createItem(item,widthLimit,heightLimit);
     viewport.summary.signature=signature;
@@ -1227,7 +1228,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const key=feature?.osmType+':'+feature?.osmId;
   if(!feature||!Array.isArray(feature.previewFloorTenants)||tappedBuilding?.key!==key)return false;
   hydratedTenantsByBuilding.set(key,ked1Directory(feature)??[]);
-  console.debug('[KED1] building directory hydrated',{key,original:feature.previewFloorTenants.length,listed:hydratedTenantsByBuilding.get(key).length});
+  const listed=hydratedTenantsByBuilding.get(key).length;
+  onDiagnostic?.({event:'ked1-directory',side:screen,building:key,original:feature.previewFloorTenants.length,listed,tag:shopsForFocus(key).filter(shop=>!shop.draftNode).length});
+  console.debug('[KED1] building directory hydrated',{key,original:feature.previewFloorTenants.length,listed});
   return true;
  }
  return {applySelectedBuildingSource,setViewportVisible,restoreEditor,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,canDispose:()=>canCloseEditor(),dispose(){if(!closeEditor())return false;layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();return true;}};
