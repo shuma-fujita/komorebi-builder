@@ -10,12 +10,6 @@ export function renderScreenSettingsUI(root,state){
  for(const card of settings.querySelectorAll('[data-screen]')){
   const screen=card.dataset.screen;
   card.hidden=!comparing&&screen!==mode;
-  for(const kind of ['map']){
-   const group=card.querySelector('[data-setting="'+kind+'"]');
-   const different=comparing&&screens.A[kind]!==screens.B[kind];
-   group?.classList.toggle('is-different',different);
-   for(const input of group?.querySelectorAll('input')||[])input.checked=screens[screen][kind]===input.value;
-  }
  }
  for(const button of root.querySelectorAll('[data-mode]')){
   const selected=button.dataset.mode===mode;
@@ -245,12 +239,6 @@ export function mountTestControlsPanel(root,api){
  });
  for(const [id,mode] of [['mode-a','A'],['mode-b','B'],['mode-compare','compare']])
   bind(find(id),'click',()=>act('setRenderMode',mode));
- for(const input of root.querySelectorAll('.screen-settings input[type="radio"]'))bind(input,'change',()=>{
-  if(!input.checked)return;
-  const screen=input.closest('[data-screen]')?.dataset.screen;
-  const setting=input.closest('[data-setting]')?.dataset.setting;
-  if(screen&&setting)act('setScreenConfig',{screen,setting,value:input.value});
- });
  bind(find('npc-render-limit'),'input',e=>act('setNpcRenderLimit',e.currentTarget.value));
  bind(find('npc-render-distance'),'input',e=>act('setNpcRenderDistance',e.currentTarget.value));
  for(const button of root.querySelectorAll('[data-step-target]')){
