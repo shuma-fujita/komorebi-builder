@@ -7,7 +7,7 @@ import {createMapCoordinateFrame} from 'https://cdn.jsdelivr.net/gh/shuma-fujita
 import {createCoverageConstraint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8ed9436e3c622d435bd965ab2c7978a849762dff/komorebi3d/maps/map-coverage.js';
 import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8ed9436e3c622d435bd965ab2c7978a849762dff/komorebi3d/maps/map-motion.js';
 import {createMapFilenameIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8ed9436e3c622d435bd965ab2c7978a849762dff/komorebi3d/maps/map-filename-indicator.js';
-import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=ked1-tag-90-20270101';
+import {mount as mountEditor,oauthLoginResume,osmProductionOAuthReturn} from './editor-plugin-host.js?v=tenant-level-desc-20270101';
 import {loadLogoRegistryCatalog} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8ed9436e3c622d435bd965ab2c7978a849762dff/komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {worldPreview} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8ed9436e3c622d435bd965ab2c7978a849762dff/komorebi3d/maps/editor-world-access.js';
 import {restoreBuilderSettings,saveBuilderSettings} from './builder-settings.js?v=unified-test-settings-20261210';
