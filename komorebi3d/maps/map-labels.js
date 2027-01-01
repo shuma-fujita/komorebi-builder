@@ -97,7 +97,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // Keep the verified KED1 directory independently of transient MVT feature objects.
  const hydratedTenantsByBuilding=tenantDirectoryCache??new Map();
  // Visible build marker: unlike URL query parameters, this is compiled into deployed JS.
- const diagnosticBuild='KED1-DIAG-20270101-C';
+ const diagnosticBuild='KED1-DIAG-20270101-D';
  const diagnosticPanel=document.createElement('div');
  diagnosticPanel.setAttribute('role','status');
  diagnosticPanel.setAttribute('aria-live','polite');
@@ -210,7 +210,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editorPreviewGestures?.destroy();editorPreviewGestures=null;
   editor.remove();editor=null;
   canCloseEditor=()=>true;
-  if(editingBuildingKey){const k=editingBuildingKey;showKed1Diagnostic('編集終了 '+k+' / KED1一覧 '+(hydratedTenantsByBuilding.get(k)?.length??'未取得')+'件（建物を再選択するとビルタグに反映）');editingBuildingKey=null;}
+  if(editingBuildingKey){const k=editingBuildingKey;showKed1Diagnostic('編集終了 '+k+' / KED1一覧 '+(hydratedTenantsByBuilding.get(k)?.length??'未取得')+'件（建物を再選択して確認）');editingBuildingKey=null;}
   onEditorStateChange?.(false);
   return true;
  }
@@ -1182,7 +1182,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    setLabels([...(selection.label?[selection.label]:[]),...selection.shops]);
    selectedShops=selection.shops;
    tappedBuilding={key:selection.key,hitPoint:selection.hitPoint,editingTile:selection.editingTile};
-   showKed1Diagnostic('選択 '+selection.key+' / MVT入居 '+(selection.shops?.length??0)+'件 / KED1 '+(hydratedTenantsByBuilding.has(selection.key)?'取得済み '+hydratedTenantsByBuilding.get(selection.key).length+'件':'未取得'));
+   showKed1Diagnostic('選択 '+selection.key+' / MVT入居 '+(selection.shops?.length??0)+'件 / KED1 '+(hydratedTenantsByBuilding.has(selection.key)?'一覧 '+hydratedTenantsByBuilding.get(selection.key).length+'件':'未取得')+' / ビルタグ '+shopsForFocus(selection.key).length+'件');
    setTagHidden(false);return true;
   }
   onDiagnostic?.({event:'pick-debug',screen,reason:'canvas-outside',canvasCount:viewports.length});
