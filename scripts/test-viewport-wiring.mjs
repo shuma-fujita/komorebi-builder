@@ -240,4 +240,6 @@ assert.equal(restoredFree.adapter.zoomFactor,150/160);
 assert.equal(restoreGame({worldId:'matsudo',tile:'-6_-4'}).state.worldId,'matsudo','worldId must override legacy tile');
 assert.equal(restoreGame({worldId:'invalid',tile:'-6_-4'}).state.worldId,'free','old OAuth snapshots remain readable');
 assert.equal(restoreGame({worldId:'invalid',tile:'-5_-5'}).state.worldId,'matsudo');
+assert.equal(restoreGame({screen:'compare'}).state.renderMode,'B','invalid saved screen must not restore compare mode');
+assert.equal(restoreGame({screen:'A'}).state.renderMode,'A');
 console.log('OAuth resume prioritizes MVT worldId and retains legacy snapshot compatibility PASS');
