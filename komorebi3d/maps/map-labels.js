@@ -34,7 +34,7 @@ export const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d8002820a0801889e20e101542d3c0b7c7f3fc00/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true,draftBuildings=new Map(),tenantDirectoryCache=null}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true,draftBuildings=new Map(),tenantDirectoryCache=null,onBuildingSelected=null}={}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
@@ -97,7 +97,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // Keep the verified KED1 directory independently of transient MVT feature objects.
  const hydratedTenantsByBuilding=tenantDirectoryCache??new Map();
  // Visible build marker: unlike URL query parameters, this is compiled into deployed JS.
- const diagnosticBuild='KED1-DIAG-20270101-E';
+ const diagnosticBuild='KED1-DIAG-20270101-F';
  const diagnosticPanel=document.createElement('div');
  diagnosticPanel.setAttribute('role','status');
  diagnosticPanel.setAttribute('aria-live','polite');
@@ -1185,7 +1185,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    selectedShops=selection.shops;
    tappedBuilding={key:selection.key,hitPoint:selection.hitPoint,editingTile:selection.editingTile};
    showKed1Diagnostic('選択 '+selection.key+' / MVT入居 '+(selection.shops?.length??0)+'件 / KED1 '+(hydratedTenantsByBuilding.has(selection.key)?'一覧 '+hydratedTenantsByBuilding.get(selection.key).length+'件':'未取得')+' / ビルタグ '+shopsForFocus(selection.key).length+'件');
-   setTagHidden(false);return true;
+   setTagHidden(false);
+   onBuildingSelected?.(selection);
+   return true;
   }
   onDiagnostic?.({event:'pick-debug',screen,reason:'canvas-outside',canvasCount:viewports.length});
   return false;
@@ -1230,5 +1232,12 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   openEditor(item,snapshot);
   return Boolean(editor);
  }
- return {setViewportVisible,restoreEditor,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,canDispose:()=>canCloseEditor(),dispose(){if(!closeEditor())return false;layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();return true;}};
+ function applySelectedBuildingSource(feature){
+  const key=feature?.osmType+':'+feature?.osmId;
+  if(!feature||!Array.isArray(feature.previewFloorTenants)||tappedBuilding?.key!==key)return false;
+  hydratedTenantsByBuilding.set(key,ked1Directory(feature)??[]);
+  showKed1Diagnostic('選択 '+key+' / KED1原本 '+feature.previewFloorTenants.length+'件 / 一覧 '+hydratedTenantsByBuilding.get(key).length+'件 / ビルタグ '+shopsForFocus(key).length+'件');
+  return true;
+ }
+ return {applySelectedBuildingSource,setViewportVisible,restoreEditor,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,canDispose:()=>canCloseEditor(),dispose(){if(!closeEditor())return false;layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();return true;}};
 }
