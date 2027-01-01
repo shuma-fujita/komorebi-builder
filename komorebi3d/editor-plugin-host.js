@@ -1,6 +1,6 @@
 import {parseIntegerLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@cabc0049e853e4f6988958fc4a8b050182fadf61/komorebi3d/maps/osm-level-format.js';
 // Public optional Builder module. Import from Builder Pages, not the Play source tree.
-import {mountEditorHost} from './maps/builder-editor-host.js?v=tenant-level-desc-20270101';
+import {mountEditorHost} from './maps/builder-editor-host.js?v=play-tap-route-20270102';
 import {createMapLabels,oauthLoginResume,osmProductionOAuthReturn} from './maps/map-labels.js?v=tenant-level-desc-20270101';
 import {createBuildingEditorPreviewTools} from './maps/building-editor-preview-host.js?v=all-tenants-20261228';
 export {oauthLoginResume,osmProductionOAuthReturn};
