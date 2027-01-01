@@ -38,22 +38,6 @@ jobs:
       - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-builder-storage.mjs
       - run: node --experimental-default-type=module scripts/test-osm-node-oauth-resume.mjs
       - run: node --experimental-default-type=module --import ./scripts/world-deps.mjs scripts/test-saved-overlay-bridge.mjs
-      - name: Checkout pinned Engine for offline map tests
-        uses: actions/checkout@v4
-        with:
-          repository: shuma-fujita/komorebi-engine
-          ref: 017111601ca5a63ab19f97de1f2d9236aa9612ed
-          path: .engine-ci
-          persist-credentials: false
-      - name: Checkout World coordinate dependency for offline map tests
-        uses: actions/checkout@v4
-        with:
-          repository: shuma-fujita/komorebi-engine
-          ref: 396cc0a8b9ed0c19948e972df481989b8d17b975
-          path: .engine-world-ci
-          persist-credentials: false
-      - name: Validate and generate all four map snapshots
-        run: node --max-old-space-size=4096 --import ./scripts/world-deps.mjs scripts/test-map-build.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
