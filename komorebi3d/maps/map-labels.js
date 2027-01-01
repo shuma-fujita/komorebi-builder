@@ -1093,13 +1093,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   return {total:entries.length,inRange:ranked.length,inView,shown};
  }
  function selectTappedBuildingAt(clientX,clientY){
-  if(editor||!lastCamera||!layer.isConnected)return false;
+  if(editor||!lastCamera||!layer.isConnected){onDiagnostic?.({event:'pick-debug',screen,reason:editor?'editor-open':!lastCamera?'camera-missing':'layer-disconnected'});return false;}
   for(const viewport of viewports){
    if(!viewport.canvas.isConnected)continue;
    const rect=viewport.canvas.getBoundingClientRect();
    if(clientX<rect.left||clientX>rect.right||clientY<rect.top||clientY>rect.bottom)continue;
    const selection=pickBuilding(clientX-rect.left,clientY-rect.top,rect.width,rect.height);
-   if(!selection?.building)return false;
+   if(!selection?.building){onDiagnostic?.({event:'pick-debug',screen,reason:'no-building-hit',x:Math.round(clientX-rect.left),y:Math.round(clientY-rect.top),width:Math.round(rect.width),height:Math.round(rect.height),mapSource});return false;}
    if(!tagHidden&&tappedBuilding?.key===selection.key){setTagHidden(true);return true;}
    clearTappedBuilding();
    setBuildingFeatures([selection.building]);
@@ -1108,6 +1108,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    tappedBuilding={key:selection.key,hitPoint:selection.hitPoint,editingTile:selection.editingTile};
    setTagHidden(false);return true;
   }
+  onDiagnostic?.({event:'pick-debug',screen,reason:'canvas-outside',canvasCount:viewports.length});
   return false;
  }
  function clearTappedBuilding(){
