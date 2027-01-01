@@ -223,6 +223,26 @@ const aborted=editingFactory(()=>{},()=>true,()=>({...instance,loadBuildingEditi
 assert.equal(await aborted(hit,{signal:{aborted:true}}),null);
 console.log('MVT editing resolves owner originals and rejects missing, stale or aborted sources PASS');
 
+// A selection can become stale while its binary source is still in flight.
+let completeLoad;
+const pendingLoad=new Promise(resolve=>{completeLoad=resolve;});
+let currentInstance=instance;
+const delayedInstance={...instance,loadBuildingEditingSource:()=>pendingLoad};
+currentInstance=delayedInstance;
+const delayedPrepare=editingFactory(()=>{},()=>true,()=>currentInstance);
+const delayedHit=delayedPrepare(hit);
+currentInstance=instance;
+completeLoad();
+assert.equal(await delayedHit,null,'replaced World instance must invalidate an in-flight edit selection');
+let currentMap=true;
+const mapChangingInstance={...instance,loadBuildingEditingSource:()=>Promise.resolve()};
+const mapChangingPrepare=editingFactory(()=>{},()=>currentMap,()=>mapChangingInstance);
+const changingHit=mapChangingPrepare(hit);
+currentMap=false;
+assert.equal(await changingHit,null,'world switch during source loading must invalidate selection');
+console.log('In-flight MVT editing rejects replaced World instances and switched maps PASS');
+
+
 
 const restoreStart=b.indexOf("if(resume?.game?.world==='builder'){");
 const restoreEnd=b.indexOf('function tick(',restoreStart);
