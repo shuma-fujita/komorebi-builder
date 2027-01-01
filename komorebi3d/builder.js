@@ -3,7 +3,6 @@ import {createFrameRateMeter} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/kom
 import {createFrameRateIndicator} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e60619deaf84c961c5d5ae7c123a9fe2a3a5d030/komorebi3d/frame-rate-indicator.js';
 import {adaptiveNearPlane} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/AdaptiveNearPlane.js';
 import {createMeshGeometry} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/MeshRenderSnapshot.js';
-const TEST_TILE_ID='0_0',FREE_TILE_ID='-6_-4';
 import {createMapCoordinateFrame} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e60619deaf84c961c5d5ae7c123a9fe2a3a5d030/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
 import {createCoverageConstraint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e60619deaf84c961c5d5ae7c123a9fe2a3a5d030/komorebi3d/maps/map-coverage.js';
 import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e60619deaf84c961c5d5ae7c123a9fe2a3a5d030/komorebi3d/maps/map-motion.js';
@@ -20,7 +19,7 @@ import {mountLocalStorageManager} from './local-storage-panel.js?v=node-cleanup-
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const MAP_ORIGINS={matsudo:{latitude:35.78444,longitude:139.90061},free:{latitude:35.7088,longitude:139.7744}};
-const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
+const defaults={worldId:'matsudo',renderMode:'B',mapVisible:false,labelDebugVisible:false};
 globalThis.komorebiOAuthTrace?.('game-start');
 let state=restoreBuilderSettings(defaults),resume=oauthLoginResume,editorScreen=null;
 let editorModeBefore=null;
@@ -83,22 +82,22 @@ function makeScreen(screen){
  const panel=$('panel-'+screen.toLowerCase());
  const filenameIndicator=createMapFilenameIndicator(panel);
  const frameRate=createFrameRateMeter(createFrameRateIndicator(panel).setFps);
- let canvas=screen==='A'?view.canvasA:view.canvasB,worldView=null,busy=false,loadFailed=false,activeSource=null,activeTile=null,releaseRequested=false;
+ let canvas=screen==='A'?view.canvasA:view.canvasB,worldView=null,busy=false,loadFailed=false,activeWorld=null,releaseRequested=false;
  const deferredReviewKeys=new Map();
  const status=s=>report(screen,s);
- function desiredConfig(){return {map:state.screens[screen].map,tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};}
- function isCurrentMap(){const c=desiredConfig();return activeSource===c.map&&activeTile===c.tile;}
+ function desiredConfig(){return {worldId:state.worldId};}
+ function isCurrentMap(){const c=desiredConfig();return activeWorld===c.worldId;}
  function cancelStaleLoad(){if(!isCurrentMap()){worldView?.dispose();canvas.style.visibility='hidden';if(!busy)releaseMapResources();}}
- function releaseMapResources(){worldView?.dispose();worldView=null;activeSource=null;activeTile=null;loadFailed=false;deferredReviewKeys.clear();}
+ function releaseMapResources(){worldView?.dispose();worldView=null;activeWorld=null;loadFailed=false;deferredReviewKeys.clear();}
  function releaseMap(){releaseRequested=true;worldView?.dispose();if(!busy){releaseMapResources();releaseRequested=false;}frameRate.reset();}
- function captureGameState(){return activeSource&&activeTile?{world:'builder',screen,source:activeSource,tile:activeTile,backend:'A',renderMode:editorModeBefore||state.renderMode,...poseState}:null;}
+ function captureGameState(){return activeWorld?{world:'builder',screen,worldId:activeWorld,backend:'A',renderMode:editorModeBefore||state.renderMode,...poseState}:null;}
  function getElementState(type,id){return worldView?.getElementState(type,id)??null;}
  function applyChange(request){
-  if((request.source!=null&&activeSource!==request.source)||(request.tileId!=null&&activeTile!==request.tileId))return {applied:false,reason:'地図が異なります'};
+  if((request.worldId!=null&&activeWorld!==request.worldId))return {applied:false,reason:'地図が異なります'};
   if(!worldView?.ready||busy){if(busy)deferredReviewKeys.set(request.type+'/'+request.id,request);return {applied:false,reason:'地図生成完了後に反映します'};}
   const current=getElementState(request.type,request.id);if(!current)return {applied:false,reason:'対象要素が地図にありません'};
   const next=request.resolve(current);if('applied' in next)return next;
-  return worldView.updateElement({source:activeSource,tileId:activeTile,type:request.type,id:request.id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})});
+  return worldView.updateElement({type:request.type,id:request.id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})});
  }
  function syncSavedDrafts(){worldView?.refreshSavedDrafts?.();}
  async function prepareEditingHit(hit,{signal}={}){
@@ -125,7 +124,7 @@ function makeScreen(screen){
  async function load(config){
   if(busy||editorScreen)return;busy=true;loadFailed=false;releaseRequested=false;
   releaseMapResources();canvas=view.replaceCanvas(screen);canvas.style.visibility='';filenameIndicator.setFilename('');
-  activeSource=config.map;activeTile=config.tile;
+  activeWorld=config.worldId;
   const instance=createWorldView({canvas,appName:'Builder',attachEnvironment:false,onStatus:status});
   worldView=instance;
   // TODO(REMOVE-LEGACY-JSON): Switch Builder's ordinary map to Play's MVT
@@ -140,7 +139,7 @@ function makeScreen(screen){
   try{if(worldView.render(camera(),{focus:{x:poseState.x,y:poseState.altitude,z:poseState.z}}))frameRate.frame(now);}
   catch(error){frameRate.reset();loadFailed=true;status('描画失敗: '+error.message);console.error(error);worldView.dispose();}
  }
- return {syncSavedDrafts,getBuildingOccupants:feature=>worldView?.getBuildingOccupants(feature),getBuildingFacadeDecision:feature=>worldView?.getBuildingFacadeDecision(feature),load,releaseMap,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,prepareEditingHit,getViewport,captureGameState,pickBuilding:(...args)=>worldView?.pickBuildingAt(...args),previewFrame:now=>frameRate.frame(now),getMapCoverage:()=>isCurrentMap()?worldView?.getMapCoverage():null,get busy(){return busy;},matches(c){return Boolean(worldView||loadFailed)&&activeSource===c.map&&activeTile===c.tile;},setVisible(value){if(!value)frameRate.reset();},paint(){const features=isCurrentMap()?worldView?.getMapFeatures():null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
+ return {syncSavedDrafts,getBuildingOccupants:feature=>worldView?.getBuildingOccupants(feature),getBuildingFacadeDecision:feature=>worldView?.getBuildingFacadeDecision(feature),load,releaseMap,render,resetFrameRate:()=>frameRate.reset(),cancelStaleLoad,applyChange,getElementState,prepareEditingHit,getViewport,captureGameState,pickBuilding:(...args)=>worldView?.pickBuildingAt(...args),previewFrame:now=>frameRate.frame(now),getMapCoverage:()=>isCurrentMap()?worldView?.getMapCoverage():null,get busy(){return busy;},matches(c){return Boolean(worldView||loadFailed)&&activeWorld===c.worldId;},setVisible(value){if(!value)frameRate.reset();},paint(){const features=isCurrentMap()?worldView?.getMapFeatures():null;view.paintMap({screen,worldId:state.worldId,playerX:poseState.x,playerZ:poseState.z,features:features??[],mapSpan:2000});}};
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
 function applyElementChange(request){
@@ -165,14 +164,14 @@ function sync(){
  for(const target of Object.values(screens))target.cancelStaleLoad();
  for(const screen of ['A','B']){
   if(!isVisible(screen))continue;
-  const config={...state.screens[screen],tile:state.worldId==='free'?FREE_TILE_ID:TEST_TILE_ID};
+  const config={worldId:state.worldId};
   const target=screens[screen];
   if(!target.busy&&!target.matches(config))void target.load(config);
  }
 }
 function change(fn){if(editorScreen)return;fn();saveBuilderSettings(state);notify();void sync();}
-Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);resetWorldPose();});},setWorld(v){if(!['matsudo','free'].includes(v))return;change(()=>{if(state.worldId!==v){state.worldId=v;resetWorldPose();clearTappedBuildings();}});},setRenderMode(v){change(()=>state.renderMode=v);},setScreenConfig({screen,setting,value}){if(setting==='map')change(()=>state.screens[screen].map=value);},setMapVisible(v){change(()=>{state.mapVisible=Boolean(v);});},setLabelDebugVisible(v){change(()=>{state.labelDebugVisible=Boolean(v);});}});
-if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=g.tile===FREE_TILE_ID?'free':'matsudo';if(['old','new'].includes(g.source))state.screens[screen].map=g.source;if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;for(const key of ['yaw','pitch','altitude'])if(Number.isFinite(g[key]))poseState[key]=g[key];}}else resume=null;
+Object.assign(api,{reset(){change(()=>{state=structuredClone(defaults);resetWorldPose();});},setWorld(v){if(!['matsudo','free'].includes(v))return;change(()=>{if(state.worldId!==v){state.worldId=v;resetWorldPose();clearTappedBuildings();}});},setRenderMode(v){change(()=>state.renderMode=v);},setMapVisible(v){change(()=>{state.mapVisible=Boolean(v);});},setLabelDebugVisible(v){change(()=>{state.labelDebugVisible=Boolean(v);});}});
+if(resume?.game?.world==='builder'){const g=resume.game,screen=g.screen||'A';state.renderMode=screen;state.worldId=['matsudo','free'].includes(g.worldId)?g.worldId:(g.tile==='-6_-4'?'free':'matsudo');if([g.x,g.z,g.distance].every(Number.isFinite)){poseState.x=g.x;poseState.z=g.z;poseState.distance=clamp(g.distance,15,800);adapter.zoomFactor=poseState.distance/160;for(const key of ['yaw','pitch','altitude'])if(Number.isFinite(g[key]))poseState[key]=g[key];}}else resume=null;
 resetMapMotion();
 mountTestControlsPanel(controls,api);mountRuntimeStatusPanel(document.querySelector('[data-panel-id="runtime"]'),api);mountLocalStorageManager(document);mountDefaultPanelLayoutEditor(document);
 // Preserve upstream building selection, shared suppression and label editing.

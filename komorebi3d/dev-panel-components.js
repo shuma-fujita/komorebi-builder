@@ -5,7 +5,7 @@ export function renderScreenSettingsUI(root,state){
  const settings=root.querySelector('.screen-settings');
  if(!settings)return;
  const mode=['A','B','compare'].includes(state.renderMode)?state.renderMode:'compare';
- const comparing=mode==='compare',screens=state.screens;
+ const comparing=mode==='compare';
  settings.dataset.visible=mode;
  for(const card of settings.querySelectorAll('[data-screen]')){
   const screen=card.dataset.screen;
@@ -168,7 +168,6 @@ export function mountTestControlsPanel(root,api){
   npcRenderDistance:Number(find('npc-render-distance')?.defaultValue ?? 70),
   renderMode:find('mode-a')?.getAttribute('aria-pressed')==='true'?'A':
    find('mode-compare')?.getAttribute('aria-pressed')==='true'?'compare':'B',
-  screens:{A:{map:'old',engine:'B'},B:{map:'new',engine:'B'}},
   mapVisible:find('map-toggle')?.getAttribute('aria-pressed')==='true',
   labelDebugVisible:false
  });
@@ -176,13 +175,7 @@ export function mountTestControlsPanel(root,api){
  const readState=()=>api?api.getState():localState;
  const act=(method,value)=>{
   if(api)return api[method](value);
-  if(method==='reset')localState={...initial,screens:{A:{...initial.screens.A},B:{...initial.screens.B}}};
-  else if(method==='setScreenConfig'){
-   const {screen,setting,value:next}=value||{};
-   if(['A','B'].includes(screen)&&['map','engine'].includes(setting)&&
-      (setting==='map'?['old','new']:['A','B']).includes(next))
-    localState={...localState,screens:{...localState.screens,[screen]:{...localState.screens[screen],[setting]:next}}};
-  }
+  if(method==='reset')localState={...initial};
   else if(method==='setWorld')localState.worldId=value;
   else if(method==='setRenderMode')localState.renderMode=value;
   else if(method==='setNpcCount')localState.npcCount=value;
