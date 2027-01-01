@@ -21,7 +21,7 @@ const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameVi
 // Temporary non-interactive diagnostics for the KED1-to-building-tag data path.
 const ked1Panel=document.createElement('div');
 ked1Panel.setAttribute('role','status');
-ked1Panel.style.cssText='position:absolute;left:10px;bottom:54px;z-index:1000;max-width:min(330px,calc(100% - 20px));padding:7px 9px;border:1px solid rgba(110,230,200,.75);border-radius:7px;background:rgba(7,27,25,.84);color:#d8fff3;font:11px/1.5 system-ui;white-space:pre-wrap;pointer-events:none;overflow-wrap:anywhere';
+ked1Panel.style.cssText='position:absolute;left:10px;top:12px;z-index:1000;max-width:min(330px,calc(100% - 20px));padding:7px 9px;border:1px solid rgba(110,230,200,.75);border-radius:7px;background:rgba(7,27,25,.84);color:#d8fff3;font:11px/1.5 system-ui;white-space:pre-wrap;pointer-events:none;overflow-wrap:anywhere';
 ked1Panel.textContent='KED1調査 | 建物を選択してください';
 host.appendChild(ked1Panel);
 const ked1State={building:null,fetch:'未開始',original:null,listed:null,tag:null,rendered:null,error:null};
