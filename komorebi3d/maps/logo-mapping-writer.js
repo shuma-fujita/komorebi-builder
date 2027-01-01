@@ -1,5 +1,5 @@
 // Builder owns all logo editing and authenticated writes. World owns schema and public data.
-import {validLogoDomain,logoMappingKey,parseLogoMappings,displaySettings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e60619deaf84c961c5d5ae7c123a9fe2a3a5d030/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {validLogoDomain,logoMappingKey,parseLogoMappings,displaySettings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@6c6b73bdb349bd660ace4e019e31cd162546417d/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
 const REPO_API='https://api.github.com/repos/shuma-fujita/komorebi-world';
 const FILE='komorebi3d/maps/logo-mappings.json';
 export const LOGO_PICKER_URL='https://shuma-fujita.github.io/chappy-devkit/logo-registry/index.html';
