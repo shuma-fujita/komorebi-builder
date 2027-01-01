@@ -75,7 +75,7 @@ checkLayer(createBuilderEditorLayer,(ok,msg)=>assert.ok(ok,msg));
 console.log('Builder editor layer lifecycle checks PASS');
 
 const asModule=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-const connectionSource=read('maps/builder-editor-connection.js').replace('./builder-editor-layer.js',asModule(layerSource)).replace(/\.\/builder-editor-preview-session\.js(?:\?[^'"\s]*)?/,asModule(read('maps/builder-editor-preview-session.js'))).replace('./builder-tap.js?v=diagnostic-v1',asModule(tap));
+const connectionSource=read('maps/builder-editor-connection.js').replace('./builder-editor-layer.js',asModule(layerSource)).replace(/\.\/builder-editor-preview-session\.js(?:\?[^'"\s]*)?/,asModule(read('maps/builder-editor-preview-session.js'))).replace(/\.\/builder-tap\.js(?:\?[^'"\s]*)?/,asModule(tap));
 const {mountBuilderEditor}=await import(asModule(connectionSource));
 function checkConnection(factory,assert,makeZone,fire){
  let closed=0,unsubscribed=0,selects=0,open=false,hostIdle=true;
