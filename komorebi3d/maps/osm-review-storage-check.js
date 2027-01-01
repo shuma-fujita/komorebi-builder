@@ -3,7 +3,7 @@ import {diffOsmTags} from './osm-tag-review.js?v=node-cleanup-20261227';
 // now use the SAME key, release function and tag-change storage module.
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmChangeStorageKey,listOsmChanges}
- from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@f25586ce0e57acc7ceefecfb6ab54a3ca7a581ea/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
+ from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@bd432814c646a5f7227e1f995317d8f9af1a2671/komorebi3d/maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 import {saveEditorOsmChange,releaseEditorOsmChange,readEditorOsmChange} from './osm-edit-storage.js?v=confirmed-save-20261227';
 const samePoint=(a,b)=>Boolean(a&&b&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)&&a.lat===b.lat&&a.lon===b.lon);
 const reviewKey=review=>osmChangeStorageKey(review?.osm?.type,review?.osm?.id);
