@@ -337,7 +337,7 @@ console.log('KED1-only editor preview geometry and orbit origin contract PASS');
 
 // KED1 directory is hydrated only after explicit editor loading, never from MVT.
 assert(l.includes('function ked1Directory(feature)'));
-assert(l.includes("const registered=mapSource==='new'?(hydratedTenantsByBuilding.get(key)??ked1Directory(owner)):null;"));
+assert(l.includes("const registered=hydratedTenantsByBuilding.get(key)??(mapSource==='new'?ked1Directory(owner):null);"));
 assert(l.includes('hydratedTenantsByBuilding.set(selectedKey,ked1Directory(sourceFeature)??[])'));
 assert(l.includes("hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId)"));
 assert(l.includes("KED1登録分 / 原本 "));
