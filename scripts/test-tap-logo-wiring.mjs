@@ -98,7 +98,7 @@ checkConnection(mountBuilderEditor,(ok,msg)=>assert.ok(ok,msg),()=>new EventTarg
 console.log('Builder integrated editor connection checks PASS');
 
 
-assert(b.includes('worldView.updateElement({source:activeSource'));
+assert(b.includes('worldView.updateElement({type:request.type'));
 assert(b.includes('worldView?.getElementState(type,id)'));
 assert(b.includes('worldView?.refreshSavedDrafts?.()'));
 assert(!b.includes('updateMapElement('));
