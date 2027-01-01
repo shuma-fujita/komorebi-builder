@@ -97,7 +97,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // Keep the verified KED1 directory independently of transient MVT feature objects.
  const hydratedTenantsByBuilding=tenantDirectoryCache??new Map();
  // Visible build marker: unlike URL query parameters, this is compiled into deployed JS.
- const diagnosticBuild='KED1-DIAG-20270101-D';
+ const diagnosticBuild='KED1-DIAG-20270101-E';
  const diagnosticPanel=document.createElement('div');
  diagnosticPanel.setAttribute('role','status');
  diagnosticPanel.setAttribute('aria-live','polite');
@@ -722,6 +722,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    hydratedTenantsByBuilding.set(selectedKey,ked1Directory(sourceFeature)??[]);
   }
   const selectedShops=useCached?cachedPreview.shops:
+   mapSource==='new'&&hydratedTenantsByBuilding.has(selectedKey)?[...hydratedTenantsByBuilding.get(selectedKey),...draftShops(selectedKey)]:
    selectedFeature?shopsForFocus(selectedKey):[];
   const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
   showKed1Diagnostic('編集 '+selectedKey+' / KED1原本 '+(sourceFeature?.previewSource?'あり':'なし')+' / タイル '+(sourceFeature?.previewTile?'あり':'なし')+' / テナント '+(Array.isArray(sourceFeature?.previewFloorTenants)?sourceFeature.previewFloorTenants.length+'件':'未取得')+' / 平面図 '+(floorEligible?'有効':'無効'));
@@ -748,7 +749,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     // The floor editor and directory must consume the same resolved KED1 array.
     if(mapSource==='new'&&Array.isArray(floorTenants)){
      hydratedTenantsByBuilding.set(selectedKey,ked1Directory({osmId:selectedFeature.osmId,previewFloorTenants:floorTenants})??[]);
-     details.shops=shopsForFocus(selectedKey);
+     // Editor entry clears tappedBuilding; resolve from the verified KED1 cache directly.
+     details.shops=[...(hydratedTenantsByBuilding.get(selectedKey)??[]),...draftShops(selectedKey)];
     }
    }catch(error){reportFloor(error,'data');}
   }
