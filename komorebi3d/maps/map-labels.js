@@ -78,7 +78,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // KED1 is authoritative after editor hydration. The MVT selection has no tenant directory.
  function ked1Directory(feature){
   if(!Array.isArray(feature?.previewFloorTenants))return null;
-  return feature.previewFloorTenants.filter(t=>!t.sameBuilding).flatMap(t=>{
+  return feature.previewFloorTenants.flatMap(t=>{
    const name=String(t.tags?.['name:ja']||t.tags?.name||'').trim();
    if(!name)return [];
    const base={osmType:t.type,osmId:t.id,osmVersion:t.version,name,tags:{...t.tags}};
