@@ -196,6 +196,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   }
  }
  let saveDraftEditor=null;
+ let editingBuildingKey=null;
  function closeEditor(){
   if(!canCloseEditor())return false;
   saveDraftEditor?.();saveDraftEditor=null;
@@ -209,7 +210,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editorPreviewGestures?.destroy();editorPreviewGestures=null;
   editor.remove();editor=null;
   canCloseEditor=()=>true;
-  if(tappedBuilding?.key){const k=tappedBuilding.key;showKed1Diagnostic('編集終了 '+k+' / KED1一覧 '+(hydratedTenantsByBuilding.get(k)?.length??'未取得')+'件（次の建物タップで表示）');}
+  if(editingBuildingKey){const k=editingBuildingKey;showKed1Diagnostic('編集終了 '+k+' / KED1一覧 '+(hydratedTenantsByBuilding.get(k)?.length??'未取得')+'件（建物を再選択するとビルタグに反映）');editingBuildingKey=null;}
   onEditorStateChange?.(false);
   return true;
  }
@@ -697,6 +698,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editorKeyboardLayout=attachEditorKeyboardLayout({host,mask,sheet:form});
   editorScrollGuard=guardSheetScroll(mask,form,handle);
   const selectedKey=item.kind==='building'?item.osmType+':'+item.osmId:(restore?.ownerKey??displayedSelection().key);
+  editingBuildingKey=selectedKey;
   showKed1Diagnostic('編集開始 '+selectedKey+' / 編集原本を確認中');
   const cachedPreview=restore?.preview;
   const useCached=isOsmEditorPreviewSource(cachedPreview,selectedKey);
