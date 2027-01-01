@@ -27,7 +27,7 @@ host.appendChild(ked1Panel);
 const ked1State={building:null,fetch:'未開始',original:null,listed:null,tag:null,rendered:null};
 function showKed1State(){
  const n=v=>v===null?'—':String(v);
- ked1Panel.textContent='KED1調査 | '+(ked1State.building??'未選択')+'\\n取得: '+ked1State.fetch+' | 原本: '+n(ked1State.original)+'件\\n一覧: '+n(ked1State.listed)+'件 | ビルタグ: '+n(ked1State.tag)+'件\\n描画: '+n(ked1State.rendered)+'件';
+ ked1Panel.textContent='KED1調査 | '+(ked1State.building??'未選択')+'\n取得: '+ked1State.fetch+' | 原本: '+n(ked1State.original)+'件\n一覧: '+n(ked1State.listed)+'件 | ビルタグ: '+n(ked1State.tag)+'件\n描画: '+n(ked1State.rendered)+'件';
 }
 function onKed1Diagnostic(detail){
  const side=detail.side??detail.screen;
