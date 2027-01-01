@@ -176,3 +176,28 @@ assert(entry.includes('onReviewStorageChange:change=>'));
 assert(entry.includes('overlay.notify(change.review.osm)'));
 assert(entry.includes('overlay.notify(result.entry)'));
 console.log('Persisted MVT changes refresh World; legacy JSON updater stays isolated PASS');
+
+
+const dispatchStart=b.indexOf('function applyElementChange(request){');
+const dispatchEnd=b.indexOf("window.addEventListener('komorebi:local-storage-deleted'",dispatchStart);
+const dispatch=new Function('screens',b.slice(dispatchStart,dispatchEnd)+';return applyElementChange;');
+const notified=[];
+const applyBoth=dispatch({A:{applyChange:request=>{notified.push('A:'+request.type+'/'+request.id);return {applied:true,pending:true};}},B:{applyChange:request=>{notified.push('B:'+request.type+'/'+request.id);return {applied:true,pending:true};}}});
+assert.deepEqual(applyBoth({type:'way',id:'42'}),{applied:true,pending:true});
+assert.deepEqual(notified,['A:way/42','B:way/42'],'both A/B maps must receive saved edits');
+const deletionStart=b.indexOf("window.addEventListener('komorebi:local-storage-deleted'");
+const deletionEnd=b.indexOf('// Layout is synchronous;',deletionStart);
+const deletionEvents=new Map(),deletionCalls=[];
+new Function('window','screens','editorConnection','publish',b.slice(deletionStart,deletionEnd))(
+ {addEventListener:(name,fn)=>deletionEvents.set(name,fn)},
+ {A:{syncSavedDrafts:()=>deletionCalls.push('A')},B:{syncSavedDrafts:()=>deletionCalls.push('B')}},
+ {notifySavedChange:osm=>deletionCalls.push(osm.type+'/'+osm.id),clearSelection:()=>deletionCalls.push('clear')},
+ ()=>assert.fail('deletion should not publish errors')
+);
+const onDelete=deletionEvents.get('komorebi:local-storage-deleted');
+onDelete({detail:{osm:{type:'way',id:'42'}}});
+assert.deepEqual(deletionCalls,['way/42','clear']);
+deletionCalls.length=0;
+onDelete({detail:{key:'komorebi:floor-node-drafts:v1:42'}});
+assert.deepEqual(deletionCalls,['A','B','clear']);
+console.log('Saved edits reach both screens; OSM deletion and floor draft deletion refresh maps PASS');
