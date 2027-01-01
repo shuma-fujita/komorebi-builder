@@ -193,10 +193,22 @@ console.log('Persisted MVT changes refresh World; legacy JSON updater stays isol
  const queued=new Map(),loading=factory(view,()=>true,()=>null,'matsudo',true,queued);
  assert.equal(loading(request).applied,false);
  assert.equal(queued.get('way/42'),request);
+ const latest={...request,resolve:()=>assert.fail('MVT should not use legacy resolver')};
+ assert.equal(loading(latest).applied,false);
+ assert.equal(queued.size,1,'repeated loading edits coalesce by OSM identity');
+ assert.equal(queued.get('way/42'),latest,'latest saved edit wins while loading');
+ assert.deepEqual(loading({...request,worldId:'free'}),{applied:false,reason:'地図が異なります'});
+ assert.equal(queued.size,1,'wrong-world edit must not be queued');
+
  assert.equal(refreshed,1);
  const notReady=factory({...view,ready:false},()=>true,()=>null,'matsudo',false,new Map());
  assert.equal(notReady(request).applied,false);
  assert.equal(refreshed,1);
+ const legacyUpdates=[];
+ const legacyView={ready:true,getMapViewState:()=>({source:'json'}),updateElement:value=>{legacyUpdates.push(value);return {applied:true};}};
+ const legacyApply=factory(legacyView,()=>true,()=>({version:1,tags:{name:'old'}}),'matsudo',false,new Map());
+ assert.deepEqual(legacyApply({...request,resolve:()=>({version:2,tags:{name:'new'}})}),{applied:true});
+ assert.deepEqual(legacyUpdates,[{type:'way',id:'42',version:2,tags:{name:'new'}}]);
  console.log('MVT saved changes refresh ready map, defer loading updates and reject wrong world PASS');
 }
 
