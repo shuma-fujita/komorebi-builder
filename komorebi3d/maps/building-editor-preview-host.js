@@ -71,7 +71,10 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
  const editingBuilding=!!draft?.tags&&draft.osmType===feature.osmType&&
   String(draft.osmId)===String(feature.osmId);
  const buildingTags={...(editingBuilding?draft.tags:e.tags||{})};
- let previewHeight=feature.height;
+ // Recompute the baseline from KED1 tags, never from the MVT display height.
+ const originalHeight=Number(buildingTags.height);
+ const originalLevels=Number(buildingTags['building:levels']);
+ let previewHeight=validBuildingHeight(originalHeight)?originalHeight:estimateBuildingHeight(Number.isFinite(originalLevels)&&originalLevels>0?originalLevels:null);
  if(editingBuilding){
   const h=Number(buildingTags.height);
   const floors=Number(buildingTags['building:levels']);
@@ -91,10 +94,10 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
   if(maxLevel>=0){
    const explicitLevels=Number(buildingTags['building:levels']);
    const explicitCount=Number.isSafeInteger(explicitLevels)&&explicitLevels>0?explicitLevels:null;
-   const baseCount=explicitCount??Math.max(1,Math.round(feature.height/DEFAULT_STOREY_HEIGHT_M));
-   const floorHeight=explicitCount?feature.height/explicitCount:DEFAULT_STOREY_HEIGHT_M;
+   const baseCount=explicitCount??Math.max(1,Math.round(previewHeight/DEFAULT_STOREY_HEIGHT_M));
+   const floorHeight=explicitCount?previewHeight/explicitCount:DEFAULT_STOREY_HEIGHT_M;
    const count=Math.max(baseCount,maxLevel+1);
-   previewHeight=Math.max(feature.height,count*floorHeight);
+   previewHeight=Math.max(previewHeight,count*floorHeight);
    buildingTags.height=String(previewHeight);
    buildingTags['building:levels']=String(count);
   }
@@ -128,13 +131,16 @@ function createBuildingEditorPreview(feature,shops,createMeshGeometry,draft=null
    buildingSlices.set(ownerKey,{meshIndex:indices.get(slice.meshIndex),start:slice.start,end:slice.end});
  }
  if(!meshes.length)return null;
+ const rebuilt=result.mapFeatures.find(f=>f.type==='building'&&f.osmType===feature.osmType&&String(f.osmId)===String(feature.osmId));
+ if(!rebuilt?.bounds||!Number.isFinite(rebuilt.height))return null;
+ const [actualMinX,actualMaxX,actualMinZ,actualMaxZ]=rebuilt.bounds;
  const logoCandidates=[...new Set(result.displayBatches.flatMap(batch=>
   (batch.genericLogoCandidates||[]).filter(candidate=>candidate.osmKey===ownerKey)
    .flatMap(candidate=>candidate.ids||[])))];
  return {geometry:meshes,meshes,liveMeshes:new Map(),buildingSlices,sourceMap:map,
   genericReady:new Map(),ownerKey,logoCandidates,mapFeatures:result.mapFeatures,
-  texturedFaces:result.texturedFaces,pose:result.mapFeatures.find(f=>f.type==='building'&&String(f.osmId)===String(feature.osmId))?.pose,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,
-  width:Math.max(3,maxX-minX),depth:Math.max(3,maxZ-minZ),height:Math.max(3,result.mapFeatures.find(f=>f.type==='building'&&String(f.osmId)===String(feature.osmId))?.height??previewHeight)};
+  texturedFaces:result.texturedFaces,pose:rebuilt.pose,centerX:(actualMinX+actualMaxX)/2,centerZ:(actualMinZ+actualMaxZ)/2,
+  width:Math.max(3,actualMaxX-actualMinX),depth:Math.max(3,actualMaxZ-actualMinZ),height:Math.max(3,rebuilt.height)};
 }
 
 // Apply ONLY logos eligible for this isolated building. The identical
