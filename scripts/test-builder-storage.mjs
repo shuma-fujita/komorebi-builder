@@ -5,11 +5,14 @@ import {readOsmChange,planOsmChanges} from 'https://cdn.jsdelivr.net/gh/shuma-fu
 import {recordConfirmedOsmTagChanges,readEditorOsmChange,releaseEditorOsmChange,saveEditorOsmChange} from '../komorebi3d/maps/osm-edit-storage.js?v=persistent-storage-only-20261219';
 const store=new Map();
 globalThis.localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
-const defaults={worldId:'matsudo',renderMode:'B',screens:{A:{map:'old',engine:'A'},B:{map:'new',engine:'A'}},mapVisible:false,labelDebugVisible:false};
+const defaults={worldId:'matsudo',renderMode:'B',mapVisible:false,labelDebugVisible:false};
 assert.deepEqual(restoreBuilderSettings(defaults),defaults);
-const changed=structuredClone(defaults);changed.renderMode='A';changed.worldId='free';changed.screens.A.map='new';changed.mapVisible=true;changed.labelDebugVisible=true;
+const changed=structuredClone(defaults);changed.renderMode='A';changed.worldId='free';changed.mapVisible=true;changed.labelDebugVisible=true;
 assert(saveBuilderSettings(changed));assert.deepEqual(restoreBuilderSettings(defaults),changed);
 assert.deepEqual([...store.keys()],['komorebi-builder-test-settings-v1']);
+assert(!JSON.parse(localStorage.getItem('komorebi-builder-test-settings-v1')).screens,'Legacy map source settings must not be persisted');
+localStorage.setItem('komorebi-builder-test-settings-v1',JSON.stringify({worldId:'free',renderMode:'A',screens:{A:{map:'old'},B:{map:'new'}},mapVisible:true,labelDebugVisible:true}));
+assert.deepEqual(restoreBuilderSettings(defaults),changed,'Legacy map selection must be ignored');
 localStorage.setItem('komorebi3d-render-mode-dev','compare');assert.equal(restoreBuilderSettings(defaults).renderMode,'A');
 localStorage.removeItem('komorebi-builder-test-settings-v1');assert.deepEqual(restoreBuilderSettings(defaults),defaults);
 assert.equal(localStorage.getItem('komorebi3d-render-mode-dev'),'compare');
