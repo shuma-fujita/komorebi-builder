@@ -272,3 +272,17 @@ console.log('OAuth editor restoration uses validated screen identity PASS');
 assert(b.includes('const validEditorScreen=screen=>'));
 assert.equal(validEditorScreen('compare'),'B');
 assert.equal(validEditorScreen('A'),'A');
+
+
+const deletionStart=b.indexOf("window.addEventListener('komorebi:local-storage-deleted',event=>{");
+const deletionEnd=b.indexOf("\n});",deletionStart);
+assert(deletionStart>=0&&deletionEnd>deletionStart,'storage deletion listener exists');
+const makeDeletionHandler=new Function('screens','editorConnection','publish','return '+b.slice(deletionStart+"window.addEventListener('komorebi:local-storage-deleted',".length,deletionEnd+2));
+let synced=0,deletedNotified=[],cleared=0,reported=[];
+const deleteHandler=makeDeletionHandler({A:{syncSavedDrafts:()=>synced++},B:{syncSavedDrafts:()=>synced++}},{notifySavedChange:osm=>deletedNotified.push(osm),clearSelection:()=>cleared++},(...args)=>reported.push(args));
+deleteHandler({detail:{key:'komorebi:floor-node-drafts:v1:way/123'}});
+assert.equal(synced,2);assert.equal(cleared,1);assert.deepEqual(deletedNotified,[]);
+deleteHandler({detail:{key:'osm-change:way:123',osm:{type:'way',id:123}}});
+assert.deepEqual(deletedNotified,[{type:'way',id:123}]);assert.equal(cleared,2);
+deleteHandler({detail:{key:'unrelated'}});assert.equal(cleared,2);assert.equal(reported.length,0);
+console.log('Storage deletion refreshes both MVT screens or forwards OSM removal PASS');
