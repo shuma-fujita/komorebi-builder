@@ -97,6 +97,7 @@ function makeScreen(screen){
   if(!worldView?.ready||busy){if(busy)deferredReviewKeys.set(request.type+'/'+request.id,request);return {applied:false,reason:'地図生成完了後に反映します'};}
   const current=getElementState(request.type,request.id);if(!current)return {applied:false,reason:'対象要素が地図にありません'};
   const next=request.resolve(current);if('applied' in next)return next;
+  if(worldView.getMapViewState()?.source==='mvt')return {applied:false,reason:'MVTの編集原本は取得できますが、描画への変更反映は未対応です'};
   return worldView.updateElement({type:request.type,id:request.id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})});
  }
  function syncSavedDrafts(){worldView?.refreshSavedDrafts?.();}
