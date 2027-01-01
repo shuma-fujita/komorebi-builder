@@ -53,6 +53,7 @@ function isVisible(screen){return state.renderMode==='compare'||state.renderMode
 const screens={};
 const editorConnection=mountEditor({
  surface:host,view,createMeshGeometry,worldPreview,isVisible,loadLogoRegistryCatalog,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
+ onDiagnostic:detail=>{if(!['up','building-hit','building-miss','viewport'].includes(detail.event))return;const side=detail.side??(isVisible('B')?'B':'A');const message=detail.event==='up'?(!detail.tracked?'タップ未検出':detail.blocked?'タップ移動として判定':detail.distance>8?'タップ移動距離超過':'タップ受信'):detail.event==='building-hit'?'建物選択成功':detail.event==='building-miss'?'建物判定なし':detail.ready?'編集レイヤー準備完了':'編集レイヤー待機中';report(side,'編集診断: '+message);},
  getViewport:side=>screens[side]?.getViewport(),
  prepareEditingHit:(side,hit,options)=>screens[side]?.prepareEditingHit(hit,options),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
