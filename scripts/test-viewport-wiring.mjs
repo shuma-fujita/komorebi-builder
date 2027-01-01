@@ -10,7 +10,7 @@ assert(sync.includes('target.cancelStaleLoad()'));
 assert(sync.includes('if(editorScreen||resume)return;'));
 assert(b.includes('mountGameScrollGuard(view)'));
 assert(b.includes('const instance=createWorldView('));
-assert(b.includes("await instance.load({backend:'A',origin:MAP_ORIGINS[config.worldId]})"));
+assert(b.includes("await instance.load({backend:'A',kind:'mvt',origin:MAP_ORIGINS[config.worldId]})"));
 assert(!b.includes("await instance.load({backend:'A',origin:MAP_ORIGINS[state.worldId]})"));
 assert(b.includes('worldView.render(camera(),{focus:'));
 assert(b.includes('getMapViewState()'));
