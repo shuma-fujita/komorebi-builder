@@ -725,7 +725,14 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    return value;
   }
   if(floorEligible){
-   try{floorTenants=readFloorTenants();details.floorTenants=floorTenants;}catch(error){reportFloor(error,'data');}
+   try{
+    floorTenants=readFloorTenants();details.floorTenants=floorTenants;
+    // The floor editor and directory must consume the same resolved KED1 array.
+    if(mapSource==='new'&&Array.isArray(floorTenants)){
+     hydratedTenantsByBuilding.set(selectedKey,ked1Directory({osmId:selectedFeature.osmId,previewFloorTenants:floorTenants})??[]);
+     details.shops=shopsForFocus(selectedKey);
+    }
+   }catch(error){reportFloor(error,'data');}
   }
   if(mapSource==='new'&&floorEligible){
    const inventory=document.createElement('p');
