@@ -670,7 +670,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const sourceFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||
    (useCached?cachedPreview.building:null);
   // MVT identifies the selected OSM element, but is never the editor's geometry source.
-  let selectedFeature=mapSource==='new'&&!sourceFeature?.previewSource?null:sourceFeature;
+  let selectedFeature=mapSource==='new'?null:sourceFeature;
   if(mapSource==='new'&&sourceFeature?.previewSource&&sourceFeature?.previewTile){
    const project=createMapCoordinates(sourceFeature.previewTile).xy;
    const geometry=sourceFeature.previewSource.geometry||[];
