@@ -1,2 +1,2 @@
 // Compatibility export: one World capability bundle for all hosts.
-export {worldPreview} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8282929309db72420c4c0a9d69a5476a2a5f9ea6/komorebi3d/maps/editor-world-access.js';
+export {worldPreview} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@59c82602c0843c851e1c3ebd07eeac320797a8f6/komorebi3d/maps/editor-world-access.js';
