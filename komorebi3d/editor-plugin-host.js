@@ -18,6 +18,7 @@ export function mount(host){
  let changed=false,sessionGame=null;
  const connection=mountEditorHost({...host,
   getEditorContext:side=>host.captureGameState?.(side),
+  prepareEditingHit:host.prepareEditingHit,
   getFloorTenants:host.getBuildingOccupants??host.getFloorTenants,
   buildTenantLayout:host.worldPreview.buildTenantLayout??host.buildTenantLayout,
   onOsmLoginRedirect:(value,editing,gesture)=>{
