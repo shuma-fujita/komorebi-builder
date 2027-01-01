@@ -18,8 +18,6 @@ import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=node-cleanup-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 // Capture real touch input before the movement/controller handlers, including missed pad events.
-const tapProbe=document.createElement('div');tapProbe.setAttribute('role','status');tapProbe.style.cssText='position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;padding:8px 12px;max-width:90%;border-radius:8px;background:rgba(10,29,24,.9);color:white;font:600 13px/1.4 system-ui;pointer-events:none;text-align:center';tapProbe.textContent='編集診断：入力待機中';host.appendChild(tapProbe);
-host.addEventListener('pointerdown',event=>{tapProbe.textContent='編集診断：タッチ検出 ('+(event.target?.id||event.target?.className||'game')+')';},{capture:true});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const validEditorScreen=screen=>screen==='A'||screen==='B'?screen:'B';
 const MAP_ORIGINS={matsudo:{latitude:35.78444,longitude:139.90061},free:{latitude:35.7088,longitude:139.7744}};
@@ -56,7 +54,7 @@ function isVisible(screen){return state.renderMode==='compare'||state.renderMode
 const screens={};
 const editorConnection=mountEditor({
  surface:host,view,createMeshGeometry,worldPreview,isVisible,loadLogoRegistryCatalog,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
- onDiagnostic:detail=>{if(!['down','up','building-hit','building-miss','viewport','pick-debug'].includes(detail.event))return;const side=detail.side??detail.screen??(isVisible('B')?'B':'A');const message=detail.event==='pick-debug'?'建物判定: '+detail.reason+(detail.reason==='no-building-hit'?' ('+detail.x+','+detail.y+' / '+detail.width+'×'+detail.height+')':''):detail.event==='down'?'タッチ開始':detail.event==='up'?(!detail.tracked?'タップ未検出':detail.blocked?'移動操作として判定':detail.distance>8?'移動距離超過':'タップ受信'):detail.event==='building-hit'?'建物選択成功':detail.event==='building-miss'?'建物判定なし':detail.ready?'編集レイヤー準備完了':'編集レイヤー待機中';report(side,'編集診断: '+message);if(detail.event==='viewport')return;let notice=document.getElementById('builder-tap-diagnostic');if(!notice){notice=document.createElement('div');notice.id='builder-tap-diagnostic';notice.setAttribute('role','status');notice.style.cssText='position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;padding:8px 12px;max-width:90%;border-radius:8px;background:rgba(10,29,24,.9);color:white;font:600 13px/1.4 system-ui;pointer-events:none;text-align:center';host.appendChild(notice);}if(detail.event==='pick-debug'){notice.dataset.pickReason=message;notice.textContent='編集診断：'+message;}else if(detail.event==='building-miss'&&notice.dataset.pickReason){notice.textContent='編集診断：'+notice.dataset.pickReason;}else{if(detail.event==='down'||detail.event==='building-hit')delete notice.dataset.pickReason;notice.textContent='編集診断：'+message;}},
+ onDiagnostic:detail=>{if(detail.event==='ked1-fetch-error'||detail.event==='editing-source-error')console.warn('[Builder editor]',detail);},
  getViewport:side=>screens[side]?.getViewport(),
  prepareEditingHit:(side,hit,options)=>screens[side]?.prepareEditingHit(hit,options),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
