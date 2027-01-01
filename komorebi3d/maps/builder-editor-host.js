@@ -14,6 +14,26 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
  const tenantDirectoryCache=new Map();
  function draftsFor(snapshot){const key=JSON.stringify([snapshot.source,snapshot.tileId]);if(!draftSessions.has(key))draftSessions.set(key,new Map());return draftSessions.get(key);}
  let editing=null,hidden=false,disposed=false,opening=null;
+ let selectedSource=null;
+ function clearSelectedSource(){selectedSource?.controller.abort();selectedSource=null;}
+ function onBuildingSelected(side,selection){
+  clearSelectedSource();
+  if(!prepareEditingHit||!allowEditing())return;
+  const controller=new AbortController();
+  const hit={owner:{osmType:selection.building.osmType,osmId:selection.building.osmId,source:selection.building},editingTile:selection.editingTile};
+  const entry={side,key:selection.key,controller,hit,promise:null};
+  selectedSource=entry;
+  report({event:'ked1-fetch-start',side,building:entry.key});
+  entry.promise=Promise.resolve().then(()=>prepareEditingHit(side,hit,{signal:controller.signal})).then(prepared=>{
+   if(selectedSource!==entry||controller.signal.aborted||disposed||!prepared)return null;
+   layer(side)?.applySelectedBuildingSource(selection.building);
+   report({event:'ked1-fetch-success',side,building:entry.key,count:selection.building.previewFloorTenants?.length??null});
+   return prepared;
+  }).catch(error=>{
+   if(selectedSource===entry&&!controller.signal.aborted)report({event:'ked1-fetch-error',side,building:entry.key,error:String(error)});
+   return null;
+  });
+ }
  const report=event=>onDiagnostic?.(event);
  const layer=side=>connection.layers[side].current;
  for(const side of ['A','B'])screens[side]={
@@ -27,7 +47,9 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
    if(!record||!current)return false;
    const controller=new AbortController();
    opening=controller;
-   Promise.resolve().then(()=>prepareEditingHit(side,hit,{signal:controller.signal})).then(prepared=>{
+   const key=(hit.owner||hit)?.osmType+':'+(hit.owner||hit)?.osmId;
+   const reusable=selectedSource?.side===side&&selectedSource.key===key?selectedSource:null;
+   Promise.resolve().then(()=>reusable?reusable.promise:prepareEditingHit(side,hit,{signal:controller.signal})).then(prepared=>{
     if(!disposed&&!editing&&!controller.signal.aborted&&records[side]===record&&layer(side)===current&&allowEditing()&&isVisible(side)&&prepared)
      current.openHit(prepared);
    }).catch(error=>{if(!controller.signal.aborted)report({event:'editing-source-error',side,error:String(error)});})
@@ -54,7 +76,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   let record=records[side];
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,draftBuildings:draftsFor(snapshot),tenantDirectoryCache,
-    pickBuilding:(...args)=>pickBuilding(side,...args),allowEditing,
+    pickBuilding:(...args)=>pickBuilding(side,...args),onBuildingSelected:selection=>onBuildingSelected(side,selection),allowEditing,
     getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
     buildTenantLayout,editorContext:getEditorContext?.(side),onDiagnostic:report,onFloorTenants:tenants=>connection.preview.setFloorTenants(tenants),
     onEditorStateChange(open,details){
@@ -87,7 +109,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   get editing(){return editing;},
   get preview(){return connection.preview;},
   frame(){if(disposed)return;if(editing){connection.preview.refresh();return;}for(const side of ['A','B'])sync(side);},
-  clearSelection(){if(disposed)return;opening?.abort();opening=null;hidden=true;for(const side of ['A','B']){layer(side)?.clearTappedBuilding();layer(side)?.setTagHidden(true);}},
+  clearSelection(){if(disposed)return;opening?.abort();opening=null;clearSelectedSource();hidden=true;for(const side of ['A','B']){layer(side)?.clearTappedBuilding();layer(side)?.setTagHidden(true);}},
   refresh(){if(disposed)return;for(const side of ['A','B']){layer(side)?.refreshPendingTags();layer(side)?.refreshPendingTenants();sync(side);}},
   scrollPaneAt(x,y){if(disposed||editing)return null;for(const side of ['A','B'])if(isVisible(side)){const pane=screens[side].pane(x,y);if(pane)return pane;}return null;},
   restore(side,snapshot,gesture,detached=false){if(disposed||editing||!allowEditing()||!['A','B'].includes(side))return false;sync(side,detached?snapshot:null);if(!layer(side)?.restoreEditor(snapshot))return false;connection.preview.setGesture(gesture||{});return true;},
