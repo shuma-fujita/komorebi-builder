@@ -327,3 +327,10 @@ assert(previewHost.includes('pose:rebuilt.pose,centerX:(actualMinX+actualMaxX)/2
 assert(previewHost.includes('height:Math.max(3,rebuilt.height)'));
 assert(previewHost.includes('let previewHeight=validBuildingHeight(originalHeight)?originalHeight:estimateBuildingHeight('));
 console.log('KED1-only editor preview geometry and orbit origin contract PASS');
+
+// KED1 directory is hydrated only after explicit editor loading, never from MVT.
+assert(l.includes('function ked1Directory(feature)'));
+assert(l.includes("const registered=mapSource==='new'?ked1Directory(owner):null;"));
+assert(l.includes("item.source?.previewFloorTenants?'入居施設 "));
+assert(l.includes('selectedFeature.previewFloorTenants:getFloorTenants(selectedFeature)'));
+console.log('KED1 tenant directory, floor plan and count wiring PASS');
