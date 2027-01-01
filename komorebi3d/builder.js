@@ -133,7 +133,7 @@ function makeScreen(screen){
   activeWorld=config.worldId;
   const instance=createWorldView({canvas,appName:'Builder',attachEnvironment:false,onStatus:status});
   worldView=instance;
-  try{await instance.load({backend:'A',origin:MAP_ORIGINS[state.worldId]});globalThis.komorebiOAuthTrace?.('map-ready');}
+  try{await instance.load({backend:'A',origin:MAP_ORIGINS[config.worldId]});globalThis.komorebiOAuthTrace?.('map-ready');}
   catch(error){instance.dispose();if(isCurrentMap()&&!releaseRequested){loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}else releaseRequested=true;}
   finally{busy=false;if(releaseRequested){releaseMapResources();releaseRequested=false;}else if(!loadFailed){for(const request of deferredReviewKeys.values()){try{applyChange(request);}catch(error){console.warn('Deferred element update failed',error);}}deferredReviewKeys.clear();syncSavedDrafts();}sync();}
  }
