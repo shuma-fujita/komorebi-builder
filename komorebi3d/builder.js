@@ -17,6 +17,9 @@ import {mountTestControlsPanel,createGameView,mountRuntimeStatusPanel} from './d
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=node-cleanup-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
+// Capture real touch input before the movement/controller handlers, including missed pad events.
+const tapProbe=document.createElement('div');tapProbe.setAttribute('role','status');tapProbe.style.cssText='position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;padding:8px 12px;max-width:90%;border-radius:8px;background:rgba(10,29,24,.9);color:white;font:600 13px/1.4 system-ui;pointer-events:none;text-align:center';tapProbe.textContent='編集診断：入力待機中';host.appendChild(tapProbe);
+host.addEventListener('pointerdown',event=>{tapProbe.textContent='編集診断：タッチ検出 ('+(event.target?.id||event.target?.className||'game')+')';},{capture:true});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const validEditorScreen=screen=>screen==='A'||screen==='B'?screen:'B';
 const MAP_ORIGINS={matsudo:{latitude:35.78444,longitude:139.90061},free:{latitude:35.7088,longitude:139.7744}};
