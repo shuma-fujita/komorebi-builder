@@ -274,6 +274,7 @@ assert.equal(validEditorScreen('compare'),'B');
 assert.equal(validEditorScreen('A'),'A');
 
 
+{
 const deletionStart=b.indexOf("window.addEventListener('komorebi:local-storage-deleted',event=>{");
 const deletionEnd=b.indexOf("\n});",deletionStart);
 assert(deletionStart>=0&&deletionEnd>deletionStart,'storage deletion listener exists');
@@ -286,3 +287,5 @@ deleteHandler({detail:{key:'osm-change:way:123',osm:{type:'way',id:123}}});
 assert.deepEqual(deletedNotified,[{type:'way',id:123}]);assert.equal(cleared,2);
 deleteHandler({detail:{key:'unrelated'}});assert.equal(cleared,2);assert.equal(reported.length,0);
 console.log('Storage deletion refreshes both MVT screens or forwards OSM removal PASS');
+
+}
