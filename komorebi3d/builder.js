@@ -18,6 +18,31 @@ import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=node-cleanup-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 // Capture real touch input before the movement/controller handlers, including missed pad events.
+// Temporary non-interactive diagnostics for the KED1-to-building-tag data path.
+const ked1Panel=document.createElement('div');
+ked1Panel.setAttribute('role','status');
+ked1Panel.style.cssText='position:absolute;left:10px;bottom:54px;z-index:1000;max-width:min(330px,calc(100% - 20px));padding:7px 9px;border:1px solid rgba(110,230,200,.75);border-radius:7px;background:rgba(7,27,25,.84);color:#d8fff3;font:11px/1.5 system-ui;white-space:pre-wrap;pointer-events:none;overflow-wrap:anywhere';
+ked1Panel.textContent='KED1調査 | 建物を選択してください';
+host.appendChild(ked1Panel);
+const ked1State={building:null,fetch:'未開始',original:null,listed:null,tag:null,rendered:null};
+function showKed1State(){
+ const n=v=>v===null?'—':String(v);
+ ked1Panel.textContent='KED1調査 | '+(ked1State.building??'未選択')+'\\n取得: '+ked1State.fetch+' | 原本: '+n(ked1State.original)+'件\\n一覧: '+n(ked1State.listed)+'件 | ビルタグ: '+n(ked1State.tag)+'件\\n描画: '+n(ked1State.rendered)+'件';
+}
+function onKed1Diagnostic(detail){
+ const side=detail.side??detail.screen;
+ if(!['ked1-fetch-start','ked1-fetch-success','ked1-fetch-error','ked1-directory','ked1-tag-render'].includes(detail.event))return;
+ if(detail.event==='ked1-fetch-start'){
+  Object.assign(ked1State,{building:detail.building,fetch:'取得中',original:null,listed:null,tag:null,rendered:null});
+ }else{
+  if(detail.building!==ked1State.building)return;
+  if(detail.event==='ked1-fetch-success')ked1State.fetch='成功';
+  if(detail.event==='ked1-fetch-error'){ked1State.fetch='失敗';console.warn('[KED1]',side,detail);}
+  if(detail.event==='ked1-directory')Object.assign(ked1State,{original:detail.original,listed:detail.listed,tag:detail.tag});
+  if(detail.event==='ked1-tag-render'){ked1State.rendered=detail.tag;if(detail.listed!==null)ked1State.listed=detail.listed;}
+ }
+ showKed1State();
+}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const validEditorScreen=screen=>screen==='A'||screen==='B'?screen:'B';
 const MAP_ORIGINS={matsudo:{latitude:35.78444,longitude:139.90061},free:{latitude:35.7088,longitude:139.7744}};
@@ -54,7 +79,7 @@ function isVisible(screen){return state.renderMode==='compare'||state.renderMode
 const screens={};
 const editorConnection=mountEditor({
  surface:host,view,createMeshGeometry,worldPreview,isVisible,loadLogoRegistryCatalog,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
- onDiagnostic:detail=>{if(detail.event==='ked1-fetch-error'||detail.event==='editing-source-error')console.warn('[Builder editor]',detail);},
+ onDiagnostic:detail=>{onKed1Diagnostic(detail);if(detail.event==='editing-source-error')console.warn('[Builder editor]',detail)},
  getViewport:side=>screens[side]?.getViewport(),
  prepareEditingHit:(side,hit,options)=>screens[side]?.prepareEditingHit(hit,options),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
