@@ -88,7 +88,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   });
  }
  function shopsForFocus(key){
-  if(tappedBuilding?.key!==key)return [];
+  // Directory lookup is independent of whether the visible tag is currently hidden.
   const owner=buildings.find(b=>b.osmType+':'+b.osmId===key);
   const registered=mapSource==='new'?(hydratedTenantsByBuilding.get(key)??ked1Directory(owner)):null;
   return [...(registered??selectedShops??[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)];
@@ -97,16 +97,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // Keep the verified KED1 directory independently of transient MVT feature objects.
  const hydratedTenantsByBuilding=tenantDirectoryCache??new Map();
  // Visible build marker: unlike URL query parameters, this is compiled into deployed JS.
- const diagnosticBuild='KED1-DIAG-20270101-F';
- const diagnosticPanel=document.createElement('div');
- diagnosticPanel.setAttribute('role','status');
- diagnosticPanel.setAttribute('aria-live','polite');
- diagnosticPanel.style.cssText='position:fixed;top:calc(72px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:460px;margin:auto;z-index:2147483646;background:rgba(9,28,26,.94);color:#d7fff0;border:1px solid #48c5a5;border-radius:9px;padding:8px 10px;font:12px/1.5 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;display:none;box-shadow:0 4px 18px #0008';
- document.body.appendChild(diagnosticPanel);
- function showKed1Diagnostic(message){
-  diagnosticPanel.style.display='block';
-  diagnosticPanel.textContent='診断 '+diagnosticBuild+'\n'+message;
- }
+ function showKed1Diagnostic(message){console.debug('[KED1]',message);}
 
  function saveUnifiedReview(item,value){
   if(!/^draft\/[1-9]\d*-[A-Z]+$/.test(item.osmId))throw Error('仮nodeの識別子が不正です。');
@@ -1236,7 +1227,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const key=feature?.osmType+':'+feature?.osmId;
   if(!feature||!Array.isArray(feature.previewFloorTenants)||tappedBuilding?.key!==key)return false;
   hydratedTenantsByBuilding.set(key,ked1Directory(feature)??[]);
-  showKed1Diagnostic('選択 '+key+' / KED1原本 '+feature.previewFloorTenants.length+'件 / 一覧 '+hydratedTenantsByBuilding.get(key).length+'件 / ビルタグ '+shopsForFocus(key).length+'件');
+  console.debug('[KED1] building directory hydrated',{key,original:feature.previewFloorTenants.length,listed:hydratedTenantsByBuilding.get(key).length});
   return true;
  }
  return {applySelectedBuildingSource,setViewportVisible,restoreEditor,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,canDispose:()=>canCloseEditor(),dispose(){if(!closeEditor())return false;layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();return true;}};
