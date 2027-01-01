@@ -75,7 +75,24 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // A session-only position change is unsent even if a prior PUT is awaiting Geofabrik.
  const tenantIsPending=item=>mapSource==='new'&&
   (item.floorPositionEdit?pendingOsmLabel({osmVersion:null}):pendingTenantKeys.get(item.osmType+'/'+item.osmId)||'');
- function shopsForFocus(key){return tappedBuilding?.key===key?[...(selectedShops||[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)]:[];}
+ // KED1 is authoritative after editor hydration. The MVT selection has no tenant directory.
+ function ked1Directory(feature){
+  if(!Array.isArray(feature?.previewFloorTenants))return null;
+  return feature.previewFloorTenants.filter(t=>!t.sameBuilding).flatMap(t=>{
+   const name=String(t.tags?.['name:ja']||t.tags?.name||'').trim();
+   if(!name)return [];
+   const base={osmType:t.type,osmId:t.id,osmVersion:t.version,name,tags:{...t.tags}};
+   if(t.type==='node'&&Array.isArray(t.point))return [{...base,kind:'poi',x:t.point[0],z:t.point[1],y:.9}];
+   if(t.type==='way'&&Array.isArray(t.polygon))return [{...base,kind:'tenant-way',polygon:t.polygon,ownerBuildingId:feature.osmId}];
+   return [];
+  });
+ }
+ function shopsForFocus(key){
+  if(tappedBuilding?.key!==key)return [];
+  const owner=buildings.find(b=>b.osmType+':'+b.osmId===key);
+  const registered=mapSource==='new'?ked1Directory(owner):null;
+  return [...(registered??selectedShops??[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)];
+ }
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  function saveUnifiedReview(item,value){
   if(!/^draft\/[1-9]\d*-[A-Z]+$/.test(item.osmId))throw Error('仮nodeの識別子が不正です。');
@@ -822,7 +839,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     }
     if(item.shopList){
      const count=document.createElement('div');count.style.cssText='font-size:11px;color:#a3f0df;margin:5px 0 4px';
-     count.textContent=mapSource==='new'?'入居施設：未取得（編集開始後に編集用バイナリから取得）': '入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（OSM登録分）'+(item.shopList.some(s=>s.draftNode)?' ＋仮node '+item.shopList.filter(s=>s.draftNode).length+'件':'');
+     count.textContent=mapSource==='new'?(item.source?.previewFloorTenants?'入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（KED1登録分）':'入居施設：未取得（編集開始後に編集用バイナリから取得）'): '入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（OSM登録分）'+(item.shopList.some(s=>s.draftNode)?' ＋仮node '+item.shopList.filter(s=>s.draftNode).length+'件':'');
      card.appendChild(count);
      const pane=document.createElement('div');
      pane.style.cssText='flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;pointer-events:none';
