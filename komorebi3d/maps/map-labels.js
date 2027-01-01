@@ -691,6 +691,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   if(floorEligible){
    try{floorTenants=readFloorTenants();details.floorTenants=floorTenants;}catch(error){reportFloor(error,'data');}
   }
+  if(mapSource==='new'&&floorEligible){
+   const inventory=document.createElement('p');
+   inventory.setAttribute('role','status');
+   inventory.style.cssText='font:600 12px/1.5 system-ui;color:#a3f0df;margin:8px 0';
+   inventory.textContent=Array.isArray(floorTenants)?'編集用バイナリの入居施設 '+floorTenants.length+'件':'編集用バイナリの入居施設：取得・検証できません';
+   form.append(inventory);
+  }
   onEditorStateChange?.(true,details);
   if(selectedFeature)editorPreviewGestures?.startAutoRotate();
   floorRoot=document.createElement('div');floorRoot.hidden=true;form.append(floorRoot);
