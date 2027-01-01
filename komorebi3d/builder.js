@@ -95,9 +95,13 @@ function makeScreen(screen){
  function applyChange(request){
   if((request.worldId!=null&&activeWorld!==request.worldId))return {applied:false,reason:'地図が異なります'};
   if(!worldView?.ready||busy){if(busy)deferredReviewKeys.set(request.type+'/'+request.id,request);return {applied:false,reason:'地図生成完了後に反映します'};}
+  // MVT rebuilds affected geometry from persisted v3 OSM changes in World.
+  if(worldView.getMapViewState()?.source==='mvt'){
+   worldView.refreshSavedDrafts();
+   return {applied:true,pending:true};
+  }
   const current=getElementState(request.type,request.id);if(!current)return {applied:false,reason:'対象要素が地図にありません'};
   const next=request.resolve(current);if('applied' in next)return next;
-  if(worldView.getMapViewState()?.source==='mvt')return {applied:false,reason:'MVTの編集原本は取得できますが、描画への変更反映は未対応です'};
   return worldView.updateElement({type:request.type,id:request.id,version:next.version,tags:next.tags,...(next.position?{position:next.position}:{})});
  }
  function syncSavedDrafts(){worldView?.refreshSavedDrafts?.();}
@@ -128,9 +132,6 @@ function makeScreen(screen){
   activeWorld=config.worldId;
   const instance=createWorldView({canvas,appName:'Builder',attachEnvironment:false,onStatus:status});
   worldView=instance;
-  // TODO(REMOVE-LEGACY-JSON): Switch Builder's ordinary map to Play's MVT
-  // World path, then delete old/new JSON choices, fixed 2km bounds and loader
-  // usage. Retain exact OSM edit originals via an independent source lookup.
   try{await instance.load({backend:'A',origin:MAP_ORIGINS[state.worldId]});globalThis.komorebiOAuthTrace?.('map-ready');}
   catch(error){instance.dispose();if(isCurrentMap()&&!releaseRequested){loadFailed=true;status('読み込み失敗: '+error.message);console.error(error);}else releaseRequested=true;}
   finally{busy=false;if(releaseRequested){releaseMapResources();releaseRequested=false;}else if(!loadFailed){for(const request of deferredReviewKeys.values()){try{applyChange(request);}catch(error){console.warn('Deferred element update failed',error);}}deferredReviewKeys.clear();syncSavedDrafts();}sync();}
@@ -144,7 +145,7 @@ function makeScreen(screen){
 }
 Object.assign(screens,{A:makeScreen('A'),B:makeScreen('B')});
 function applyElementChange(request){
- let result={applied:false,reason:'新2kmの再読み込み時に反映します'};
+ let result={applied:false,reason:'地図の差分反映を待機しています'};
  for(const screen of Object.values(screens)){const next=screen.applyChange(request);if(next.applied)result=next;}
  return result;
 }
