@@ -90,7 +90,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  function shopsForFocus(key){
   // Directory lookup is independent of whether the visible tag is currently hidden.
   const owner=buildings.find(b=>b.osmType+':'+b.osmId===key);
-  const registered=mapSource==='new'?(hydratedTenantsByBuilding.get(key)??ked1Directory(owner)):null;
+  const registered=hydratedTenantsByBuilding.get(key)??(mapSource==='new'?ked1Directory(owner):null);
   return [...(registered??selectedShops??[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)];
  }
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
@@ -871,7 +871,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     }
     if(item.shopList){
      const count=document.createElement('div');count.style.cssText='font-size:11px;color:#a3f0df;margin:5px 0 4px';
-     count.textContent=mapSource==='new'?(Array.isArray(item.source?.previewFloorTenants)||hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId)?'入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（KED1登録分 / 原本 '+(item.source?.previewFloorTenants?.length??'取得済み')+'件）':'入居施設：未取得（編集開始後に編集用バイナリから取得）'): '入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（OSM登録分）'+(item.shopList.some(s=>s.draftNode)?' ＋仮node '+item.shopList.filter(s=>s.draftNode).length+'件':'');
+     count.textContent=(mapSource==='new'||hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId))?(Array.isArray(item.source?.previewFloorTenants)||hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId)?'入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（KED1登録分 / 原本 '+(item.source?.previewFloorTenants?.length??'取得済み')+'件）':'入居施設：未取得（編集開始後に編集用バイナリから取得）'): '入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（OSM登録分）'+(item.shopList.some(s=>s.draftNode)?' ＋仮node '+item.shopList.filter(s=>s.draftNode).length+'件':'');
      card.appendChild(count);
      const pane=document.createElement('div');
      pane.style.cssText='flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;pointer-events:none';
