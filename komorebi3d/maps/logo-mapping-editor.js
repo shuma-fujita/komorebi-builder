@@ -1,4 +1,4 @@
-import {logoMappingKey,getLogoMapping,getLogoMappingDisplay,isLogoHidden,loadPublicLogoMappings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d24957f848ec9e290c2787db3a8dd0f3128a1235/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
+import {logoMappingKey,getLogoMapping,getLogoMappingDisplay,isLogoHidden,loadPublicLogoMappings} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d8002820a0801889e20e101542d3c0b7c7f3fc00/komorebi3d/maps/logo-mappings.js?v=emission-settings-20261208';
 import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,saveLogoMapping} from './logo-mapping-writer.js?v=tag-logo-v3-catalog';
 
 // Optional editor panel; neither the game loop nor OSM tag updates wait for it.
