@@ -161,3 +161,18 @@ const editFactory=new Function('screens','state','input','document','notify','sy
 const editState={renderMode:'B'};const edit=editFactory(fakeScreens,editState,{pause:()=>editEvents.push('pause'),resume:()=>editEvents.push('resume')},{hidden:false},()=>{},()=>editEvents.push('sync'));
 edit('B',true);assert.equal(editState.renderMode,'compare');edit('B',false);assert.equal(editState.renderMode,'B');assert.deepEqual(editEvents,['pause','reset:A','reset:B','sync','resume','sync']);
 console.log('Ordinary edit retains map; only successful OAuth snapshot releases resources PASS');
+
+
+// MVT saved edits must reconcile through World without invoking the JSON-only updater.
+const mvtBranch=b.slice(b.indexOf("if(worldView.getMapViewState()?.source==='mvt'){"),b.indexOf("const current=getElementState(request.type,request.id);"));
+assert(mvtBranch.includes('worldView.refreshSavedDrafts()'));
+assert(mvtBranch.includes('return {applied:true,pending:true}'));
+assert(b.indexOf("if(worldView.getMapViewState()?.source==='mvt'){")<b.indexOf('worldView.updateElement({type:request.type'));
+assert(b.includes('function syncSavedDrafts(){worldView?.refreshSavedDrafts?.();}'));
+const overlayBridge=readFileSync('komorebi3d/maps/saved-overlay-bridge.js','utf8');
+assert(overlayBridge.includes('return host.applyElementChange('));
+assert(overlayBridge.includes('readEditorOsmChange(type,id)'));
+assert(entry.includes('onReviewStorageChange:change=>'));
+assert(entry.includes('overlay.notify(change.review.osm)'));
+assert(entry.includes('overlay.notify(result.entry)'));
+console.log('Persisted MVT changes refresh World; legacy JSON updater stays isolated PASS');
