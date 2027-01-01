@@ -316,3 +316,14 @@ assert.equal(validEditorScreen('compare'),'B');
 assert.equal(validEditorScreen('A'),'A');
 
 
+
+// KED1 is the only geometry authority after MVT selection; orbit uses rebuilt bounds.
+const previewHost=readFileSync('komorebi3d/maps/building-editor-preview-host.js','utf8');
+assert(l.includes("let selectedFeature=mapSource==='new'?null:sourceFeature;"));
+assert(l.includes("const {pose:_displayPose,height:_displayHeight,bounds:_displayBounds,points:_displayPoints,...original}=sourceFeature;"));
+assert(l.includes('sourceFeature.previewSource.geometry'));
+assert(previewHost.includes("const rebuilt=result.mapFeatures.find("));
+assert(previewHost.includes('pose:rebuilt.pose,centerX:(actualMinX+actualMaxX)/2'));
+assert(previewHost.includes('height:Math.max(3,rebuilt.height)'));
+assert(previewHost.includes('let previewHeight=validBuildingHeight(originalHeight)?originalHeight:estimateBuildingHeight('));
+console.log('KED1-only editor preview geometry and orbit origin contract PASS');
