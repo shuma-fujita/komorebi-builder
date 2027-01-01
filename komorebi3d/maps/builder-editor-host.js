@@ -17,7 +17,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
  for(const side of ['A','B'])screens[side]={
   hit:(x,y)=>layer(side)?.hitTest(x,y),
   pane:(x,y)=>layer(side)?.scrollPaneAt(x,y),
-  select:(x,y)=>Boolean(layer(side)?.selectTappedBuildingAt(x,y)),
+  select:(x,y)=>{const current=layer(side);if(!current){report({event:'pick-debug',side,reason:'editor-layer-missing'});return false;}return Boolean(current.selectTappedBuildingAt(x,y));},
   openHit:hit=>{
    if(!allowEditing()||opening)return false;
    if(!prepareEditingHit)return layer(side)?.openHit(hit);
