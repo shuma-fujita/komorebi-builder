@@ -222,3 +222,22 @@ assert.equal(await stale(hit),null,'world switch must reject stale editing hits'
 const aborted=editingFactory(()=>{},()=>true,()=>({...instance,loadBuildingEditingSource:async()=>{}}));
 assert.equal(await aborted(hit,{signal:{aborted:true}}),null);
 console.log('MVT editing resolves owner originals and rejects missing, stale or aborted sources PASS');
+
+
+const restoreStart=b.indexOf("if(resume?.game?.world==='builder'){");
+const restoreEnd=b.indexOf('function tick(',restoreStart);
+assert(restoreStart>0);
+const restoreLine=b.slice(restoreStart,b.indexOf('\n',restoreStart));
+const restoreFactory=new Function('resume','defaults','poseState','adapter','clamp',`let state={...defaults};${restoreLine};return {state,poseState,adapter,resume};`);
+const defaultsForResume={worldId:'matsudo',renderMode:'B'};
+const restoreGame=game=>restoreFactory({game:{world:'builder',screen:'B',x:12,z:34,distance:150,yaw:1,pitch:.2,altitude:5,...game}},defaultsForResume,{x:0,z:0,distance:160,yaw:0,pitch:0,altitude:0},{zoomFactor:1},(n,min,max)=>Math.max(min,Math.min(max,n)));
+const restoredFree=restoreGame({worldId:'free',tile:'-5_-5'});
+assert.equal(restoredFree.state.worldId,'free');
+assert.equal(restoredFree.state.renderMode,'B');
+assert.equal(restoredFree.poseState.x,12);
+assert.equal(restoredFree.poseState.z,34);
+assert.equal(restoredFree.adapter.zoomFactor,150/160);
+assert.equal(restoreGame({worldId:'matsudo',tile:'-6_-4'}).state.worldId,'matsudo','worldId must override legacy tile');
+assert.equal(restoreGame({worldId:'invalid',tile:'-6_-4'}).state.worldId,'free','old OAuth snapshots remain readable');
+assert.equal(restoreGame({worldId:'invalid',tile:'-5_-5'}).state.worldId,'matsudo');
+console.log('OAuth resume prioritizes MVT worldId and retains legacy snapshot compatibility PASS');
