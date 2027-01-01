@@ -24,20 +24,20 @@ ked1Panel.setAttribute('role','status');
 ked1Panel.style.cssText='position:absolute;left:10px;bottom:54px;z-index:1000;max-width:min(330px,calc(100% - 20px));padding:7px 9px;border:1px solid rgba(110,230,200,.75);border-radius:7px;background:rgba(7,27,25,.84);color:#d8fff3;font:11px/1.5 system-ui;white-space:pre-wrap;pointer-events:none;overflow-wrap:anywhere';
 ked1Panel.textContent='KED1調査 | 建物を選択してください';
 host.appendChild(ked1Panel);
-const ked1State={building:null,fetch:'未開始',original:null,listed:null,tag:null,rendered:null};
+const ked1State={building:null,fetch:'未開始',original:null,listed:null,tag:null,rendered:null,error:null};
 function showKed1State(){
  const n=v=>v===null?'—':String(v);
- ked1Panel.textContent='KED1調査 | '+(ked1State.building??'未選択')+'\n取得: '+ked1State.fetch+' | 原本: '+n(ked1State.original)+'件\n一覧: '+n(ked1State.listed)+'件 | ビルタグ: '+n(ked1State.tag)+'件\n描画: '+n(ked1State.rendered)+'件';
+ ked1Panel.textContent='KED1調査 | '+(ked1State.building??'未選択')+'\n取得: '+ked1State.fetch+' | 原本: '+n(ked1State.original)+'件\n一覧: '+n(ked1State.listed)+'件 | ビルタグ: '+n(ked1State.tag)+'件\n描画: '+n(ked1State.rendered)+'件'+(ked1State.error?'\nエラー: '+ked1State.error:'');
 }
 function onKed1Diagnostic(detail){
  const side=detail.side??detail.screen;
  if(!['ked1-fetch-start','ked1-fetch-success','ked1-fetch-error','ked1-directory','ked1-tag-render'].includes(detail.event))return;
  if(detail.event==='ked1-fetch-start'){
-  Object.assign(ked1State,{building:detail.building,fetch:'取得中',original:null,listed:null,tag:null,rendered:null});
+  Object.assign(ked1State,{building:detail.building,fetch:'取得中',original:null,listed:null,tag:null,rendered:null,error:null});
  }else{
   if(detail.building!==ked1State.building)return;
-  if(detail.event==='ked1-fetch-success')ked1State.fetch='成功';
-  if(detail.event==='ked1-fetch-error'){ked1State.fetch='失敗';console.warn('[KED1]',side,detail);}
+  if(detail.event==='ked1-fetch-success'){ked1State.fetch='成功';ked1State.error=null;}
+  if(detail.event==='ked1-fetch-error'){ked1State.fetch='失敗';ked1State.error=String(detail.error??'詳細不明');console.warn('[KED1]',side,detail);}
   if(detail.event==='ked1-directory')Object.assign(ked1State,{original:detail.original,listed:detail.listed,tag:detail.tag});
   if(detail.event==='ked1-tag-render'){ked1State.rendered=detail.tag;if(detail.listed!==null)ked1State.listed=detail.listed;}
  }
