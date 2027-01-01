@@ -87,11 +87,23 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    return [];
   });
  }
+ // Keep tenant order stable within a floor; missing/non-numeric levels come last.
+ function tenantSortLevel(shop){
+  const raw=shop.tags?.level;
+  if(raw===undefined||raw===null||String(raw).trim()==='')return null;
+  const values=String(raw).split(';').map(value=>value.trim()).filter(value=>/^-?\d+(?:\.\d+)?$/.test(value)).map(Number);
+  return values.length?Math.max(...values):null;
+ }
+ function sortTenantsByLevel(shops){
+  return shops.map((shop,index)=>({shop,index,level:tenantSortLevel(shop)}))
+   .sort((a,b)=>a.level===null?(b.level===null?a.index-b.index:1):b.level===null?-1:b.level-a.level||a.index-b.index)
+   .map(entry=>entry.shop);
+ }
  function shopsForFocus(key){
   // Directory lookup is independent of whether the visible tag is currently hidden.
   const owner=buildings.find(b=>b.osmType+':'+b.osmId===key);
   const registered=hydratedTenantsByBuilding.get(key)??(mapSource==='new'?ked1Directory(owner):null);
-  return [...(registered??selectedShops??[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)];
+  return sortTenantsByLevel([...(registered??selectedShops??[]).map(shop=>{const edit=shop.osmType==='node'?readNodeFloorEdit(draftBuildings.get(key),shop.osmId):null;return edit?{...shop,floorPositionEdit:edit}:shop;}),...draftShops(key)]);
  }
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  // Keep the verified KED1 directory independently of transient MVT feature objects.
