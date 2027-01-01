@@ -201,3 +201,24 @@ deletionCalls.length=0;
 onDelete({detail:{key:'komorebi:floor-node-drafts:v1:42'}});
 assert.deepEqual(deletionCalls,['A','B','clear']);
 console.log('Saved edits reach both screens; OSM deletion and floor draft deletion refresh maps PASS');
+
+
+const editingStart=b.indexOf('async function prepareEditingHit(hit,{signal}={}){');
+const editingEnd=b.indexOf('function getViewport(){',editingStart);
+assert(editingStart>0&&editingEnd>editingStart);
+const editingFactory=new Function('status','isCurrentMap','getWorldView','let worldView=getWorldView();'+b.slice(editingStart,editingEnd)+';return prepareEditingHit;');
+const owner={osmType:'way',osmId:'123'},item={osmType:'node',osmId:'456'},hit={owner,editItem:item,editingTile:{publicationSha:'sha',x:1,y:2}};
+let loaded=0,checked=0;
+const instance={getMapViewState:()=>({source:'mvt'}),loadBuildingEditingSource:async(type,id,opts)=>{loaded++;assert.deepEqual([type,id],[owner.osmType,owner.osmId]);assert.equal(opts.editingTile,hit.editingTile);},getElementState:(type,id)=>{checked++;assert.deepEqual([type,id],[item.osmType,item.osmId]);return {osmSource:{type,id,version:7}};}};
+const errors=[];
+const prepare=editingFactory(message=>errors.push(message),()=>true,()=>instance);
+assert.equal(await prepare(hit),hit);
+assert.equal(loaded,1);assert.equal(checked,1);
+const missingOriginal=editingFactory(message=>errors.push(message),()=>true,()=>({...instance,getElementState:()=>null}));
+await assert.rejects(missingOriginal(hit),/編集原本を確認できません/);
+assert(errors.some(x=>x.includes('編集原本取得失敗')));
+const stale=editingFactory(()=>{},()=>false,()=>instance);
+assert.equal(await stale(hit),null,'world switch must reject stale editing hits');
+const aborted=editingFactory(()=>{},()=>true,()=>({...instance,loadBuildingEditingSource:async()=>{}}));
+assert.equal(await aborted(hit,{signal:{aborted:true}}),null);
+console.log('MVT editing resolves owner originals and rejects missing, stale or aborted sources PASS');
