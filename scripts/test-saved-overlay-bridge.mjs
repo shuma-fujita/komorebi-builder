@@ -16,3 +16,14 @@ const pointState={...state,position:at,osmSource:at};
 assert.deepEqual(resolveSavedOverlay(pointState,{osmVersion:null,changes:{},position:to}),{tags:base,version:3,position:to});
 assert.deepEqual(resolveSavedOverlay({...pointState,position:to},null),{tags:base,version:3,position:at});
 assert.deepEqual(resolveSavedOverlay({...pointState,position:to},{osmVersion:null,changes:{},position:to}),{applied:true,noop:true});
+
+const missingHost=createSavedOverlayBridge({});
+assert.deepEqual(missingHost.notify({type:'way',id:1}),{applied:false,reason:'地図更新未接続'});
+const notified=[];
+const forwarding=createSavedOverlayBridge({applyElementChange:request=>{notified.push(request);return {applied:true,pending:true};}});
+for(const osm of [{type:'way',id:123},{type:'node',id:456},{type:'way',id:123}]){
+ assert.deepEqual(forwarding.notify(osm),{applied:true,pending:true});
+}
+assert.deepEqual(notified.map(x=>[x.type,x.id]),[['way','123'],['node','456'],['way','123']]);
+assert(notified.every(x=>x.source==='new'&&typeof x.resolve==='function'));
+console.log('Saved overlay notifications preserve repeated save/delete events and missing-host failure PASS');
