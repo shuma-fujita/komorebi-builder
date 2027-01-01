@@ -701,12 +701,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     selectedFeature={...original,points,bounds:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)],height:Math.max(3,Number(sourceFeature.previewSource.tags?.height)||3)};
    }
   }
-  const selectedShops=useCached?cachedPreview.shops:
-   selectedFeature?shopsForFocus(selectedKey):[];
-  const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
+  // Resolve and persist KED1 tenants before any editor consumers snapshot the directory.
   if(mapSource==='new'&&item.kind==='building'&&Array.isArray(sourceFeature?.previewFloorTenants)){
    hydratedTenantsByBuilding.set(selectedKey,ked1Directory(sourceFeature)??[]);
   }
+  const selectedShops=useCached?cachedPreview.shops:
+   selectedFeature?shopsForFocus(selectedKey):[];
+  const floorEligible=item.kind==='building'&&selectedFeature?.points?.length>=3;
   let floorTenants=null;
   const details={building:selectedFeature,shops:selectedShops,screen,floorTenants:null,editorFacadeDecision:useCached?cachedPreview.editorFacadeDecision:null};
   function reportFloor(error,stage){
@@ -731,7 +732,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    inventory.setAttribute('role','status');
    inventory.style.cssText='font:600 12px/1.5 system-ui;color:#a3f0df;margin:8px 0';
    const directory=hydratedTenantsByBuilding.get(selectedKey);
-   inventory.textContent=Array.isArray(floorTenants)?'KED1原本 '+floorTenants.length+'件 / 一覧変換 '+(directory?.length??0)+'件':'KED1原本：取得・検証できません';
+   const counts=Array.isArray(floorTenants)?{
+    raw:floorTenants.length,named:floorTenants.filter(t=>String(t.tags?.['name:ja']||t.tags?.name||'').trim()).length,
+    located:floorTenants.filter(t=>t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon)).length,
+    directory:directory?.length??0
+   }:null;
+   inventory.textContent=counts?'KED1原本 '+counts.raw+'件 / 名前あり '+counts.named+'件 / 位置あり '+counts.located+'件 / 一覧変換 '+counts.directory+'件':'KED1原本：取得・検証できません';
+   onDiagnostic?.({event:'ked1-tenant-counts',side:screen,building:selectedKey,...counts});
    form.append(inventory);
   }
   onEditorStateChange?.(true,details);
