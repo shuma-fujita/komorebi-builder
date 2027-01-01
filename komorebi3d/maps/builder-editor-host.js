@@ -10,6 +10,8 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
  const records={A:null,B:null},screens={},waiting={A:false,B:false};
  // Unsaved floor drafts belong to the host session, not disposable viewport DOM.
  const draftSessions=new Map();
+ // Editor layers are reattached after closing. Keep verified KED1 directory across that lifecycle.
+ const tenantDirectoryCache=new Map();
  function draftsFor(snapshot){const key=JSON.stringify([snapshot.source,snapshot.tileId]);if(!draftSessions.has(key))draftSessions.set(key,new Map());return draftSessions.get(key);}
  let editing=null,hidden=false,disposed=false,opening=null;
  const report=event=>onDiagnostic?.(event);
@@ -51,7 +53,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   waiting[side]=false;
   let record=records[side];
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
-   const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,draftBuildings:draftsFor(snapshot),
+   const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,draftBuildings:draftsFor(snapshot),tenantDirectoryCache,
     pickBuilding:(...args)=>pickBuilding(side,...args),allowEditing,
     getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
     buildTenantLayout,editorContext:getEditorContext?.(side),onDiagnostic:report,onFloorTenants:tenants=>connection.preview.setFloorTenants(tenants),

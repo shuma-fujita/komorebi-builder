@@ -34,7 +34,7 @@ export const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d8002820a0801889e20e101542d3c0b7c7f3fc00/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true,draftBuildings=new Map()}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true,draftBuildings=new Map(),tenantDirectoryCache=null}={}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
@@ -95,9 +95,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  // Keep the verified KED1 directory independently of transient MVT feature objects.
- const hydratedTenantsByBuilding=new Map();
+ const hydratedTenantsByBuilding=tenantDirectoryCache??new Map();
  // Visible build marker: unlike URL query parameters, this is compiled into deployed JS.
- const diagnosticBuild='KED1-DIAG-20270101-B';
+ const diagnosticBuild='KED1-DIAG-20270101-C';
  const diagnosticPanel=document.createElement('div');
  diagnosticPanel.setAttribute('role','status');
  diagnosticPanel.setAttribute('aria-live','polite');
@@ -209,7 +209,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editorPreviewGestures?.destroy();editorPreviewGestures=null;
   editor.remove();editor=null;
   canCloseEditor=()=>true;
-  if(tappedBuilding?.key){const k=tappedBuilding.key;showKed1Diagnostic('編集終了 '+k+' / KED1一覧 '+(hydratedTenantsByBuilding.get(k)?.length??'未取得')+'件');}
+  if(tappedBuilding?.key){const k=tappedBuilding.key;showKed1Diagnostic('編集終了 '+k+' / KED1一覧 '+(hydratedTenantsByBuilding.get(k)?.length??'未取得')+'件（次の建物タップで表示）');}
   onEditorStateChange?.(false);
   return true;
  }
