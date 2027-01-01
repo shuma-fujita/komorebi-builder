@@ -336,5 +336,6 @@ assert(l.includes("hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId)"))
 assert(l.includes("KED1登録分 / 原本 "));
 assert(l.includes('selectedFeature.previewFloorTenants:getFloorTenants(selectedFeature)'));
 assert(l.includes('hydratedTenantsByBuilding.set(selectedKey,ked1Directory({osmId:selectedFeature.osmId,previewFloorTenants:floorTenants})??[])'));
-assert(l.includes('details.shops=shopsForFocus(selectedKey)'));
+assert(l.includes('details.shops=[...(hydratedTenantsByBuilding.get(selectedKey)??[]),...draftShops(selectedKey)]'));
+assert(l.includes("mapSource==='new'&&hydratedTenantsByBuilding.has(selectedKey)"));
 console.log('KED1 tenant directory, floor plan and count wiring PASS');
