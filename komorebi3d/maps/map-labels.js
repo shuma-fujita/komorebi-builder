@@ -96,6 +96,18 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  let tappedBuilding=null,lastCamera=null,selectedShops=null;
  // Keep the verified KED1 directory independently of transient MVT feature objects.
  const hydratedTenantsByBuilding=new Map();
+ // Visible build marker: unlike URL query parameters, this is compiled into deployed JS.
+ const diagnosticBuild='KED1-DIAG-20270101-A';
+ const diagnosticPanel=document.createElement('div');
+ diagnosticPanel.setAttribute('role','status');
+ diagnosticPanel.setAttribute('aria-live','polite');
+ diagnosticPanel.style.cssText='position:fixed;bottom:calc(88px + env(safe-area-inset-bottom,0px));left:10px;right:10px;max-width:460px;margin:auto;z-index:2147483646;background:rgba(9,28,26,.94);color:#d7fff0;border:1px solid #48c5a5;border-radius:9px;padding:8px 10px;font:12px/1.5 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;display:none;box-shadow:0 4px 18px #0008';
+ document.body.appendChild(diagnosticPanel);
+ function showKed1Diagnostic(message){
+  diagnosticPanel.style.display='block';
+  diagnosticPanel.textContent='診断 '+diagnosticBuild+'\\n'+message;
+ }
+
  function saveUnifiedReview(item,value){
   if(!/^draft\/[1-9]\d*-[A-Z]+$/.test(item.osmId))throw Error('仮nodeの識別子が不正です。');
   const {lat,lon}=value.payload.osm.node;
@@ -197,6 +209,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editorPreviewGestures?.destroy();editorPreviewGestures=null;
   editor.remove();editor=null;
   canCloseEditor=()=>true;
+  if(tappedBuilding?.key){const k=tappedBuilding.key;showKed1Diagnostic('編集終了 '+k+' / KED1一覧 '+(hydratedTenantsByBuilding.get(k)?.length??'未取得')+'件');}
   onEditorStateChange?.(false);
   return true;
  }
@@ -745,6 +758,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     directory:directory?.length??0
    }:null;
    inventory.textContent=counts?'KED1原本 '+counts.raw+'件 / 名前あり '+counts.named+'件 / 位置あり '+counts.located+'件 / 一覧変換 '+counts.directory+'件':'KED1原本：取得・検証できません';
+   showKed1Diagnostic('編集 '+selectedKey+' / '+(counts?'KED1原本 '+counts.raw+'件 / 名前 '+counts.named+'件 / 位置 '+counts.located+'件 / 一覧 '+counts.directory+'件':'KED1取得失敗')+' / 平面図 '+(floorTenants?.length??'なし')+'件');
    onDiagnostic?.({event:'ked1-tenant-counts',side:screen,building:selectedKey,...counts});
    form.append(inventory);
   }
@@ -1163,6 +1177,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    setLabels([...(selection.label?[selection.label]:[]),...selection.shops]);
    selectedShops=selection.shops;
    tappedBuilding={key:selection.key,hitPoint:selection.hitPoint,editingTile:selection.editingTile};
+   showKed1Diagnostic('選択 '+selection.key+' / MVT入居 '+(selection.shops?.length??0)+'件 / KED1 '+(hydratedTenantsByBuilding.has(selection.key)?'取得済み '+hydratedTenantsByBuilding.get(selection.key).length+'件':'未取得'));
    setTagHidden(false);return true;
   }
   onDiagnostic?.({event:'pick-debug',screen,reason:'canvas-outside',canvasCount:viewports.length});
