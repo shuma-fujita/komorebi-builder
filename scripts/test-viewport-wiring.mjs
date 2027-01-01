@@ -243,3 +243,6 @@ assert.equal(restoreGame({worldId:'invalid',tile:'-5_-5'}).state.worldId,'matsud
 assert.equal(restoreGame({screen:'compare'}).state.renderMode,'B','invalid saved screen must not restore compare mode');
 assert.equal(restoreGame({screen:'A'}).state.renderMode,'A');
 console.log('OAuth resume prioritizes MVT worldId and retains legacy snapshot compatibility PASS');
+
+assert(b.includes("editorConnection.restoreDetached(['A','B'].includes(saved.game.screen)?saved.game.screen:'B',saved.editor,saved.game.gesture)"));
+console.log('OAuth editor restoration uses validated screen identity PASS');
