@@ -32,6 +32,7 @@ for(const zone of [view.movePad,view.cameraPad]){
   const current=findLabelHit(e.clientX,e.clientY);
   if(p.label){if(!pointers.size&&current?.side===p.label.side&&current.hit===p.label.hit)screens[current.side].openHit(current.hit);return;}
   if(current||tenantPaneAt(e.clientX,e.clientY))return;
+  onDiagnostic({event:'tap-route',visibleA:isVisible('A'),visibleB:isVisible('B'),x:Math.round(e.clientX),y:Math.round(e.clientY),zone:zone===view.cameraPad?'camera':'move'});
   for(const side of ['A','B'])if(isVisible(side)&&screens[side].select(e.clientX,e.clientY)){
    const hidden=screens[side].isTagHidden();setBuildingTagHidden(hidden);
    onDiagnostic({event:'building-hit',side,hidden});
