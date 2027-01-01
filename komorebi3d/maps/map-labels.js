@@ -669,14 +669,17 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const useCached=isOsmEditorPreviewSource(cachedPreview,selectedKey);
   const sourceFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||
    (useCached?cachedPreview.building:null);
-  let selectedFeature=sourceFeature;
+  // MVT identifies the selected OSM element, but is never the editor's geometry source.
+  let selectedFeature=mapSource==='new'&&!sourceFeature?.previewSource?null:sourceFeature;
   if(mapSource==='new'&&sourceFeature?.previewSource&&sourceFeature?.previewTile){
    const project=createMapCoordinates(sourceFeature.previewTile).xy;
    const geometry=sourceFeature.previewSource.geometry||[];
    const points=geometry.map(project).filter(p=>Array.isArray(p)&&p.every(Number.isFinite));
    if(points.length>=3){
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
-    selectedFeature={...sourceFeature,points,bounds:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]};
+    // The MVT pose/height/bounds describe display geometry and must not leak into KED1 editing.
+    const {pose:_displayPose,height:_displayHeight,bounds:_displayBounds,points:_displayPoints,...original}=sourceFeature;
+    selectedFeature={...original,points,bounds:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)],height:Math.max(3,Number(sourceFeature.previewSource.tags?.height)||3)};
    }
   }
   const selectedShops=useCached?cachedPreview.shops:
