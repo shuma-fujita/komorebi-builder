@@ -1058,7 +1058,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const buildingEntry=anchor?{
    kind:'building',name:'建物（'+selectedKey+'）',osmType:focusedBuilding.osmType,osmId:focusedBuilding.osmId,
    x:anchor[0],z:anchor[2],y:anchor[1],osmVersion:focusedBuilding.osmVersion,tags:focusedBuilding.tags||{},source:focusedBuilding
-  }:selectedEntry??null;
+  }:selectedEntry&&focusedBuilding?{...selectedEntry,source:focusedBuilding}:selectedEntry??null;
   // One building directory retains every matched OSM POI in a scrollable viewport.
   const ranked=buildingEntry?[{i:-1,item:{...buildingEntry,shopList:shops}}]:[];
   let inView=0,shown=0;
