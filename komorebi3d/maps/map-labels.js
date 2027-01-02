@@ -76,11 +76,16 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  const tenantIsPending=item=>mapSource==='new'&&
   (item.floorPositionEdit?pendingOsmLabel({osmVersion:null}):pendingTenantKeys.get(item.osmType+'/'+item.osmId)||'');
  // KED1 is authoritative after editor hydration. The MVT selection has no tenant directory.
+ function editingName(tags,type,id,kind='施設'){
+  for(const key of ['name:ja','name','brand:ja','brand','operator:ja','operator']){
+   const value=String(tags?.[key]??'').trim();if(value)return value;
+  }
+  return kind+'（'+type+':'+id+'）';
+ }
  function ked1Directory(feature){
   if(!Array.isArray(feature?.previewFloorTenants))return null;
   return feature.previewFloorTenants.flatMap(t=>{
-   const name=String(t.tags?.['name:ja']||t.tags?.name||'').trim();
-   if(!name)return [];
+   const name=editingName(t.tags,t.type,t.id);
    const base={osmType:t.type,osmId:t.id,osmVersion:t.version,name,tags:{...t.tags}};
    if(t.type==='node'&&Array.isArray(t.point))return [{...base,kind:'poi',x:t.point[0],z:t.point[1],y:.9}];
    if(t.type==='way'&&Array.isArray(t.polygon))return [{...base,kind:'tenant-way',polygon:t.polygon,ownerBuildingId:feature.osmId}];
@@ -809,7 +814,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     operation='mountFloorEditor';
     const state=draftState(selectedKey);
     const originalSample=tenants.filter(t=>!t.sameBuilding&&(t.type==='node'?Array.isArray(t.point):Array.isArray(t.polygon))).map(t=>{
-     return {id:t.key,level:String(t.level??''),t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:t.tags?.['name:ja']||t.tags?.name||t.tags?.brand||'',color:'#5398df'};
+     return {id:t.key,level:String(t.level??''),t:t.type==='node'?'Node':'Way',p:t.type==='node'?[t.point]:t.polygon,closed:t.type==='way',n:editingName(t.tags,t.type,t.id),color:'#5398df'};
     });
     const {baseline,current:sample}=restoreNodeFloor(state,originalSample);
     const tags=selectedFeature.tags||{},count=Number(tags['building:levels']),below=Number(tags['building:levels:underground']);
@@ -1100,14 +1105,16 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const tanHalf=Math.tan((camera.fovDegrees??45)*Math.PI/360);
   if(!(tanHalf>0))return empty;
   const {key:selectedKey,hitPoint:selectedHit}=displayedSelection();
-  const selectedEntry=selectedKey===null?null:labelByKey.get(selectedKey);
   const focusedBuilding=selectedKey===null?null:buildingByKey.get(selectedKey);
   const shops=focusedBuilding?shopsForFocus(selectedKey):[];
-  const anchor=!selectedEntry&&focusedBuilding?placeObjectPoint(focusedBuilding.pose,[(focusedBuilding.bounds[0]+focusedBuilding.bounds[1])/2,focusedBuilding.height+.9,(focusedBuilding.bounds[2]+focusedBuilding.bounds[3])/2]):null;
+  const anchor=focusedBuilding?placeObjectPoint(focusedBuilding.pose,[(focusedBuilding.bounds[0]+focusedBuilding.bounds[1])/2,focusedBuilding.height+.9,(focusedBuilding.bounds[2]+focusedBuilding.bounds[3])/2]):null;
+  const original=focusedBuilding?.previewSource;
+  const tags=original?.tags??(mapSource==='new'?null:focusedBuilding?.tags);
   const buildingEntry=anchor?{
-   kind:'building',name:'建物（'+selectedKey+'）',osmType:focusedBuilding.osmType,osmId:focusedBuilding.osmId,
-   x:anchor[0],z:anchor[2],y:anchor[1],osmVersion:focusedBuilding.osmVersion,tags:focusedBuilding.tags||{},source:focusedBuilding
-  }:selectedEntry&&focusedBuilding?{...selectedEntry,source:focusedBuilding}:selectedEntry??null;
+   kind:'building',name:tags?editingName(tags,focusedBuilding.osmType,focusedBuilding.osmId,'建物'):'建物（原本未取得）',
+   osmType:focusedBuilding.osmType,osmId:focusedBuilding.osmId,
+   x:anchor[0],z:anchor[2],y:anchor[1],osmVersion:original?.version??focusedBuilding.osmVersion,tags:tags??{},source:focusedBuilding
+  }:null;
   // One building directory retains every matched OSM POI in a scrollable viewport.
   const ranked=buildingEntry?[{i:-1,item:{...buildingEntry,shopList:shops}}]:[];
   let inView=0,shown=0;
@@ -1123,7 +1130,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const heightLimit=Math.max(1,Math.floor(rect.height-42));
    const topInset=Math.min(28,Math.max(8,Math.floor(rect.height*.06)));
    const {item}=ranked[0];
-   const signature=selectedKey+'|building:'+tenantIsPending(item)+'|KED1:'+(focusedBuilding?.previewFloorTenants?.length??'unloaded')+'|'+
+   const signature=selectedKey+'|name:'+item.name+'|building:'+tenantIsPending(item)+'|KED1:'+(focusedBuilding?.previewFloorTenants?.length??'unloaded')+'|'+
     shops.map(shop=>shop.osmType+':'+shop.osmId+':'+shop.name+':'+
      (shop.tags?.level??'')+':'+(shop.outsideFootprint?'outside':'inside')+':'+
      tenantIsPending(shop)+':'+JSON.stringify(shop.floorPositionEdit??null)).join('|');
