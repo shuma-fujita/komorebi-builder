@@ -1,4 +1,4 @@
-import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@fc016a28a8234d99d01d19ba630632d36e40027f/komorebi3d/maps/osm-level-format.js';
+import {splitLevel} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@8c49bbbb4b612606f543db8ce465cf3ba4ad010e/komorebi3d/maps/osm-level-format.js';
 import {createFloorHistory} from './floor-history.js?v=strict-level-20261228';
 import {createNodeRegionDisplay,regionWayPolygon,findWayNodePoint,regionLabelPoint} from './floor-node-regions.js?v=strict-level-20261228';
 import {snapFloorPoint} from './floor-edge-snap.js?v=outline-first-20261219';
