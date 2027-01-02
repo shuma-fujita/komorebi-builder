@@ -1,5 +1,5 @@
 // Host-neutral integration of the existing Builder editor. No game boot or map loading.
-import {mountBuilderEditor} from './builder-editor-connection.js?v=play-tap-route-20270102';
+import {mountBuilderEditor} from './builder-editor-connection.js?v=unified-edit-20270102';
 
 // Inject the actual label factory and preview implementation at the public entry.
 // The host provides viewport snapshots and rendering, never OSM editor internals.
@@ -51,7 +51,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
    const reusable=selectedSource?.side===side&&selectedSource.key===key?selectedSource:null;
    Promise.resolve().then(()=>reusable?reusable.promise:prepareEditingHit(side,hit,{signal:controller.signal})).then(prepared=>{
     if(!disposed&&!editing&&!controller.signal.aborted&&records[side]===record&&layer(side)===current&&allowEditing()&&isVisible(side)&&prepared)
-     current.openHit(prepared);
+     current.openHit(hit);
    }).catch(error=>{if(!controller.signal.aborted)report({event:'editing-source-error',side,error:String(error)});})
     .finally(()=>{if(opening===controller)opening=null;});
    return true;
@@ -76,7 +76,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   let record=records[side];
   if(!record||record.identity!==snapshot.identity||record.source!==snapshot.source||record.tileId!==snapshot.tileId){
    const current=connection.layers[side].attach(surface,{screen:side,mapSource:snapshot.source,draftBuildings:draftsFor(snapshot),tenantDirectoryCache,
-    pickBuilding:(...args)=>pickBuilding(side,...args),onBuildingSelected:selection=>onBuildingSelected(side,selection),allowEditing,
+    pickBuilding:(...args)=>pickBuilding(side,...args),onBuildingSelected:selection=>onBuildingSelected(side,selection),requestOpenHit:hit=>screens[side].openHit(hit),allowEditing,
     getFloorTenants:getFloorTenants?feature=>getFloorTenants(side,feature):undefined,
     buildTenantLayout,editorContext:getEditorContext?.(side),onDiagnostic:report,onFloorTenants:tenants=>connection.preview.setFloorTenants(tenants),
     onEditorStateChange(open,details){

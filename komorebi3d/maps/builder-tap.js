@@ -1,5 +1,9 @@
  // Builder's existing tap behavior, independent of the host app's input adapter.
 export function mountBuilderTap({view,screens,isVisible,isEditorOpen,getCameraPointerCount,setBuildingTagHidden,clearTappedBuildings,onDiagnostic=()=>{}}){
+function sameHit(a,b){
+ const key=h=>{const o=h?.owner??h,t=h?.editItem??o;return o?.osmType&&o?.osmId&&t?.osmType&&t?.osmId?JSON.stringify([o.osmType,String(o.osmId),t.osmType,String(t.osmId)]):null;};
+ const k=key(a);return a===b||(k!==null&&k===key(b));
+}
 function findLabelHit(x,y){
  for(const side of ['A','B'])if(isVisible(side)){
   const hit=screens[side].hit(x,y);if(hit)return {side,hit};
@@ -30,7 +34,7 @@ for(const zone of [view.movePad,view.cameraPad]){
   onDiagnostic({event:'up',tracked:Boolean(p),blocked:Boolean(p?.blocked),distance:p?Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y)):null});
   if(!p||p.blocked||isEditorOpen()||Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y))>8)return;
   const current=findLabelHit(e.clientX,e.clientY);
-  if(p.label){if(!pointers.size&&current?.side===p.label.side&&current.hit===p.label.hit)screens[current.side].openHit(current.hit);return;}
+  if(p.label){if(!pointers.size&&current?.side===p.label.side&&sameHit(current.hit,p.label.hit))screens[current.side].openHit(current.hit);return;}
   if(current||tenantPaneAt(e.clientX,e.clientY))return;
   onDiagnostic({event:'tap-route',visibleA:isVisible('A'),visibleB:isVisible('B'),x:Math.round(e.clientX),y:Math.round(e.clientY),zone:zone===view.cameraPad?'camera':'move'});
   for(const side of ['A','B'])if(isVisible(side)&&screens[side].select(e.clientX,e.clientY)){

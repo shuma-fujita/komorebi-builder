@@ -34,7 +34,7 @@ export const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {placeObjectPoint} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@cabc0049e853e4f6988958fc4a8b050182fadf61/komorebi3d/maps/object-placement.js';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=tag-logo-v3-catalog';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true,draftBuildings=new Map(),tenantDirectoryCache=null,onBuildingSelected=null}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,getProductionOsmSource=null,onOsmLoginRedirect=null,pickBuilding,getFloorTenants,buildTenantLayout,onFloorTenants=null,onDiagnostic=null,editorContext=null,allowEditing=()=>true,draftBuildings=new Map(),tenantDirectoryCache=null,onBuildingSelected=null,requestOpenHit=null}={}){
  if(typeof pickBuilding!=='function')throw Error('Building selection provider is required');
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
@@ -923,7 +923,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      pane.addEventListener('click',event=>{
       event.stopPropagation();
       const row=event.target.closest('[data-osm-key]');
-      if(row&&pane.contains(row))openEditor(row._osmItem);
+      if(row&&pane.contains(row)){const owner=viewports.find(v=>v.summary?.el===el)?.summary;if(owner)(requestOpenHit??openHit)({owner,editItem:row._osmItem,editingTile:tappedBuilding?.editingTile});}
      });
      const wrapper=document.createElement('div');
      wrapper.style.cssText='display:flex;align-items:stretch;gap:6px;min-width:0';
@@ -953,8 +953,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     card.style.maxHeight=heightLimit+'px';
     el.append(card);layer.appendChild(el);
     el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-label',item.name+'を編集');
-    el.addEventListener('click',event=>{event.stopPropagation();openEditor(item);});
-    el.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openEditor(item);}});
+    el.addEventListener('click',event=>{event.stopPropagation();const hit=hitTest(event.clientX,event.clientY);if(hit)(requestOpenHit??openHit)(hit);});
+    el.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();const owner=viewports.find(v=>v.summary?.el===el)?.summary;if(owner)(requestOpenHit??openHit)(Object.assign(owner,{editingTile:tappedBuilding?.editingTile}));}});
     // Measure the complete, wrapped label once (not on every animation frame).
     el.style.display='flex';
     el.style.visibility='hidden';
@@ -1046,9 +1046,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
  function openHit(measured){
   const owner=measured?.owner||measured;
-  if(!owner||editor||!layer.isConnected||owner.el.style.display!=='flex')return false;
-  if(!viewports.some(viewport=>viewport.items.includes(owner)||viewport.summary===owner))return false;
-   openEditor(measured.editItem||owner);
+  if(!owner||editor||!layer.isConnected||tagHidden||tappedBuilding?.key!==owner.osmType+':'+owner.osmId)return false;
+  const live=viewports.map(v=>v.summary).find(v=>v?.el.style.display==='flex'&&v.osmType===owner.osmType&&String(v.osmId)===String(owner.osmId));
+  if(!live)return false;
+  const target=measured.editItem;
+  const item=target?shopsForFocus(tappedBuilding.key).find(t=>t.osmType===target.osmType&&String(t.osmId)===String(target.osmId)):live;
+  if(!item)return false;
+  openEditor(item);
   return Boolean(editor);
  }
  function sizeItem(measured,widthLimit,heightLimit){
