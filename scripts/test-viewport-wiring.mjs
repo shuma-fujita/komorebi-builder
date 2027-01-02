@@ -341,7 +341,11 @@ assert(l.includes("const registered=hydratedTenantsByBuilding.get(key)??(mapSour
 assert(l.includes('hydratedTenantsByBuilding.set(selectedKey,ked1Directory(sourceFeature)??[])'));
 assert(l.includes("hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId)"));
 assert(l.includes("const draftCount=item.shopList.filter(s=>s.draftNode).length;"));
-assert(l.includes("count.textContent=loaded?'入居施設 '+item.shopList.length+'件'+(draftCount?'（うち仮node '+draftCount+'件）':''):'入居施設：未取得';"));
+assert(l.includes("count.textContent=loaded?'入居施設 '+item.shopList.length+'件':'入居施設：未取得';"));
+assert(l.includes("if(loaded&&draftCount){"));
+assert(l.includes("draft.style.color='#ffd08a';"));
+assert(l.includes("draft.textContent='（仮node'+draftCount+'件）';"));
+assert(l.includes("count.append(' ',draft);"));
 assert(!l.includes("KED1登録分 / 原本 "));
 assert(l.includes('selectedFeature.previewFloorTenants:getFloorTenants(selectedFeature)'));
 assert(l.includes('hydratedTenantsByBuilding.set(selectedKey,ked1Directory({osmId:selectedFeature.osmId,previewFloorTenants:floorTenants})??[])'));

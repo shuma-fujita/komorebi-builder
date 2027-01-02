@@ -890,7 +890,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
      const count=document.createElement('div');count.style.cssText='font-size:11px;color:#a3f0df;margin:5px 0 4px';
      const draftCount=item.shopList.filter(s=>s.draftNode).length;
      const loaded=mapSource!=='new'||Array.isArray(item.source?.previewFloorTenants)||hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId);
-     count.textContent=loaded?'入居施設 '+item.shopList.length+'件'+(draftCount?'（うち仮node '+draftCount+'件）':''):'入居施設：未取得';
+     count.textContent=loaded?'入居施設 '+item.shopList.length+'件':'入居施設：未取得';
+     if(loaded&&draftCount){
+      const draft=document.createElement('span');
+      draft.style.color='#ffd08a';
+      draft.textContent='（仮node'+draftCount+'件）';
+      count.append(' ',draft);
+     }
      card.appendChild(count);
      const pane=document.createElement('div');
      pane.style.cssText='flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;pointer-events:none';
