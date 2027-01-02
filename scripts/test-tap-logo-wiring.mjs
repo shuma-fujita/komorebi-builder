@@ -144,7 +144,7 @@ console.log('Optional host editor viewport lifecycle PASS');
 
 const diag=[];const diagnosticZone=new EventTarget();const diagnosticTap=mountBuilderTap({view:{movePad:diagnosticZone,cameraPad:new EventTarget()},screens:{A:{hit:()=>null,pane:()=>false,select:()=>true,isTagHidden:()=>false},B:{clearTappedBuilding(){}}},isVisible:s=>s==='A',isEditorOpen:()=>false,getCameraPointerCount:()=>0,setBuildingTagHidden(){},clearTappedBuildings(){},onDiagnostic:e=>diag.push(e)});
 for(const type of ['pointerdown','pointerup']){const e=new Event(type);Object.assign(e,{pointerId:1,isPrimary:true,pointerType:'touch',button:0,clientX:10,clientY:10});diagnosticZone.dispatchEvent(e);}
-assert.deepEqual(diag.map(e=>e.event),['down','up','building-hit']);diagnosticTap.dispose();
+assert.deepEqual(diag.map(e=>e.event),['down','up','tap-route','building-hit']);diagnosticTap.dispose();
 
 assert(!labelCode.includes('pickFocusedBuilding'));assert(!labelCode.includes('pickBuildingAtScreen'));assert(!hostSource.includes('snapshot.features'));assert(!hostSource.includes('snapshot.labels'));
 assert(labelCode.includes('setBuildingFeatures([selection.building])'));
