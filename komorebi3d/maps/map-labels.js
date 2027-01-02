@@ -888,7 +888,9 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     }
     if(item.shopList){
      const count=document.createElement('div');count.style.cssText='font-size:11px;color:#a3f0df;margin:5px 0 4px';
-     count.textContent=(mapSource==='new'||hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId))?(Array.isArray(item.source?.previewFloorTenants)||hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId)?'入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（KED1登録分 / 原本 '+(item.source?.previewFloorTenants?.length??'取得済み')+'件）':'入居施設：未取得（編集開始後に編集用バイナリから取得）'): '入居施設 '+item.shopList.filter(s=>!s.draftNode).length+'件（OSM登録分）'+(item.shopList.some(s=>s.draftNode)?' ＋仮node '+item.shopList.filter(s=>s.draftNode).length+'件':'');
+     const draftCount=item.shopList.filter(s=>s.draftNode).length;
+     const loaded=mapSource!=='new'||Array.isArray(item.source?.previewFloorTenants)||hydratedTenantsByBuilding.has(item.osmType+':'+item.osmId);
+     count.textContent=loaded?'入居施設 '+item.shopList.length+'件'+(draftCount?'（うち仮node '+draftCount+'件）':''):'入居施設：未取得';
      card.appendChild(count);
      const pane=document.createElement('div');
      pane.style.cssText='flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;pointer-events:none';
