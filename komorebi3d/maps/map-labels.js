@@ -1046,12 +1046,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
  function openHit(measured){
   const owner=measured?.owner||measured;
-  if(!owner||editor||!layer.isConnected||tagHidden||tappedBuilding?.key!==owner.osmType+':'+owner.osmId)return false;
+  if(!owner||editor||!layer.isConnected||tagHidden||tappedBuilding?.key!==owner.osmType+':'+owner.osmId){onDiagnostic?.({event:'edit-rejected',reason:'selection',selected:tappedBuilding?.key,owner:owner?.osmId,hidden:tagHidden});return false;}
   const live=viewports.map(v=>v.summary).find(v=>v?.el.style.display==='flex'&&v.osmType===owner.osmType&&String(v.osmId)===String(owner.osmId));
-  if(!live)return false;
+  if(!live){onDiagnostic?.({event:'edit-rejected',reason:'no-live-label'});return false;}
   const target=measured.editItem;
   const item=target?shopsForFocus(tappedBuilding.key).find(t=>t.osmType===target.osmType&&String(t.osmId)===String(target.osmId)):live;
-  if(!item)return false;
+  if(!item){onDiagnostic?.({event:'edit-rejected',reason:'target-missing',target:target?.osmId});return false;}
+  onDiagnostic?.({event:'edit-enter',target:item.osmId,type:item.osmType});
   openEditor(item);
   return Boolean(editor);
  }

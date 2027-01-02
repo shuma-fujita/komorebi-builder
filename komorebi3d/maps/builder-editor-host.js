@@ -1,5 +1,5 @@
 // Host-neutral integration of the existing Builder editor. No game boot or map loading.
-import {mountBuilderEditor} from './builder-editor-connection.js?v=unified-edit-20270102';
+import {mountBuilderEditor} from './builder-editor-connection.js?v=edit-trace-r6-20270102';
 
 // Inject the actual label factory and preview implementation at the public entry.
 // The host provides viewport snapshots and rendering, never OSM editor internals.
@@ -41,6 +41,7 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
   pane:(x,y)=>layer(side)?.scrollPaneAt(x,y),
   select:(x,y)=>{const current=layer(side);if(!current){report({event:'pick-debug',side,reason:'editor-layer-missing'});return false;}return Boolean(current.selectTappedBuildingAt(x,y));},
   openHit:hit=>{
+   report({event:'edit-request',side,target:(hit.editItem??hit.owner??hit).osmId,allowed:allowEditing(),busy:Boolean(opening)});
    if(!allowEditing()||opening)return false;
    if(!prepareEditingHit)return layer(side)?.openHit(hit);
    const record=records[side],current=layer(side);
@@ -49,9 +50,11 @@ export function mountEditorHost({surface,view,getViewport,isVisible,getCameraPoi
    opening=controller;
    const key=(hit.owner||hit)?.osmType+':'+(hit.owner||hit)?.osmId;
    const reusable=selectedSource?.side===side&&selectedSource.key===key?selectedSource:null;
+   report({event:'edit-source-start',side,key,reuse:Boolean(reusable)});
    Promise.resolve().then(()=>reusable?reusable.promise:prepareEditingHit(side,hit,{signal:controller.signal})).then(prepared=>{
+    report({event:'edit-source-result',side,prepared:Boolean(prepared),sameRecord:records[side]===record,sameLayer:layer(side)===current,visible:isVisible(side),aborted:controller.signal.aborted});
     if(!disposed&&!editing&&!controller.signal.aborted&&records[side]===record&&layer(side)===current&&allowEditing()&&isVisible(side)&&prepared)
-     current.openHit(hit);
+     report({event:'edit-open-result',side,opened:current.openHit(hit)});
    }).catch(error=>{if(!controller.signal.aborted)report({event:'editing-source-error',side,error:String(error)});})
     .finally(()=>{if(opening===controller)opening=null;});
    return true;

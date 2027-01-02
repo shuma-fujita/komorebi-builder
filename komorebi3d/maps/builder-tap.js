@@ -34,7 +34,8 @@ for(const zone of [view.movePad,view.cameraPad]){
   onDiagnostic({event:'up',tracked:Boolean(p),blocked:Boolean(p?.blocked),distance:p?Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y)):null});
   if(!p||p.blocked||isEditorOpen()||Math.max(p.maxDistance,Math.hypot(e.clientX-p.x,e.clientY-p.y))>8)return;
   const current=findLabelHit(e.clientX,e.clientY);
-  if(p.label){if(!pointers.size&&current?.side===p.label.side&&sameHit(current.hit,p.label.hit))screens[current.side].openHit(current.hit);return;}
+  if(p.label){onDiagnostic({event:'edit-tap',side:p.label.side,match:sameHit(current?.hit,p.label.hit),target:(p.label.hit.editItem??p.label.hit).osmId});if(!pointers.size&&current?.side===p.label.side&&sameHit(current.hit,p.label.hit))screens[current.side].openHit(current.hit);return;}
+  if(current)onDiagnostic({event:'edit-tap-no-down-hit'});
   if(current||tenantPaneAt(e.clientX,e.clientY))return;
   onDiagnostic({event:'tap-route',visibleA:isVisible('A'),visibleB:isVisible('B'),x:Math.round(e.clientX),y:Math.round(e.clientY),zone:zone===view.cameraPad?'camera':'move'});
   for(const side of ['A','B'])if(isVisible(side)&&screens[side].select(e.clientX,e.clientY)){
