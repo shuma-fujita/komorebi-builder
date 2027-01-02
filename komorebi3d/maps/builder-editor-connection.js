@@ -1,6 +1,6 @@
 import {createBuilderEditorLayer} from './builder-editor-layer.js';
 import {createBuilderEditorPreview} from './builder-editor-preview-session.js?v=lazy-floor-20261220';
-import {mountBuilderTap} from './builder-tap.js?v=tenant-count-20270102';
+import {mountBuilderTap} from './builder-tap.js?v=tenant-count-r2-20270102';
 
 // Builder-owned connection. The host must permit disposal only while idle.
 export function mountBuilderEditor({createLabels,previewOptions,tapOptions,canDetach}){
