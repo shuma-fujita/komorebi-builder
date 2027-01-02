@@ -18,20 +18,6 @@ import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=node-cleanup-20261227';
 const $=id=>document.getElementById(id),host=$('play-surface'),view=createGameView(document.querySelector('.landscape-game'));
 // Capture real touch input before the movement/controller handlers, including missed pad events.
-// Temporary non-interactive diagnostics for the KED1-to-building-tag data path.
-const ked1Panel=document.createElement('div');
-ked1Panel.setAttribute('role','status');
-ked1Panel.style.cssText='position:absolute;left:10px;top:76px;z-index:1000;max-width:min(330px,calc(100% - 20px));padding:7px 9px;border:1px solid rgba(110,230,200,.75);border-radius:7px;background:rgba(7,27,25,.84);color:#d8fff3;font:11px/1.5 system-ui;white-space:pre-wrap;pointer-events:none;overflow-wrap:anywhere';
-ked1Panel.textContent='Builder 編集診断 R6 | 建物を選択';
-host.appendChild(ked1Panel);
-const editTrace=[];
-function onKed1Diagnostic(detail){
- const evt=detail.event??'unknown';
- if(!/^(edit-|editing-source-error|ked1-fetch-|down$|up$|building-hit$|building-miss$|pick-debug$)/.test(evt))return;
- if(evt==='down')editTrace.length=0;
- editTrace.push(evt+' '+Object.entries(detail).filter(([k])=>k!=='event').map(([k,v])=>k+'='+String(v)).join(' '));
- ked1Panel.textContent='Builder 編集診断 R6\n'+editTrace.slice(-12).join('\n');
-}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const validEditorScreen=screen=>screen==='A'||screen==='B'?screen:'B';
 const MAP_ORIGINS={matsudo:{latitude:35.78444,longitude:139.90061},free:{latitude:35.7088,longitude:139.7744}};
@@ -68,7 +54,7 @@ function isVisible(screen){return state.renderMode==='compare'||state.renderMode
 const screens={};
 const editorConnection=mountEditor({
  surface:host,view,createMeshGeometry,worldPreview,isVisible,loadLogoRegistryCatalog,independentPreview:true,onPreviewError:(side,error)=>report(side,'編集プレビュー初期化失敗: '+error.message),onPreviewFrame:(side,now)=>screens[side]?.previewFrame(now),getCameraPointerCount:()=>adapter.cameraPointers.size,
- onDiagnostic:detail=>{onKed1Diagnostic(detail);if(detail.event==='editing-source-error')console.warn('[Builder editor]',detail)},
+ onDiagnostic:detail=>{if(detail.event==='editing-source-error')console.warn('[Builder editor]',detail)},
  getViewport:side=>screens[side]?.getViewport(),
  prepareEditingHit:(side,hit,options)=>screens[side]?.prepareEditingHit(hit,options),
  pickBuilding:(side,...args)=>screens[side]?.pickBuilding(...args),
