@@ -1,7 +1,7 @@
 import {createRenderer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/RendererFactory.js';
 import {createMeshRenderSnapshot} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/MeshRenderSnapshot.js';
-import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@0dd0a272facd1373c332ff3f6b68ce2b4d57864a/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
-import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@0dd0a272facd1373c332ff3f6b68ce2b4d57864a/komorebi3d/maps/logo-work-queue.js';
+import {createMapFacadeTextureLayer} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@59679127c00d66f6b873b4abf20061c778441920/komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
+import {createLogoWorkQueue} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@59679127c00d66f6b873b4abf20061c778441920/komorebi3d/maps/logo-work-queue.js';
 // Editor-only rendering: no tile loader, map view or map generation.
 export function createEditorPreviewRenderer({view,onError=()=>{},onFrame=()=>{}}){
  const sides=['A','B'];let session=null;
